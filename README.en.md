@@ -231,4 +231,4 @@ forge run ./gradlew :app:assembleDebug --no-daemon
 
 ## License
 
-Intended for open-source release under the **Apache License 2.0** (add the final `LICENSE` file at repository root prior to public publication).
+Licensed under the [Apache License 2.0](./LICENSE).

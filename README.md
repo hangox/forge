@@ -231,4 +231,4 @@ forge run ./gradlew :app:assembleDebug --no-daemon
 
 ## 开源协议
 
-计划采用 **Apache License 2.0** 协议开源（公开仓库前请在根目录补齐正式 `LICENSE` 文件）。
+本项目采用 [Apache License 2.0](./LICENSE) 协议开源。
