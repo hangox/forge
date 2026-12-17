@@ -1,0 +1,8 @@
+{
+  "httpStatus": 403,
+  "body": {
+    "error": "machine-readable code: OPERATION_FORBIDDEN",
+    "code": "OPERATION_FORBIDDEN"
+  },
+  "retryable": false
+}

@@ -1,0 +1,8 @@
+{
+  "httpStatus": 410,
+  "body": {
+    "error": "machine-readable code: LEASE_EXPIRED",
+    "code": "LEASE_EXPIRED"
+  },
+  "retryable": false
+}

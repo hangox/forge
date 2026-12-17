@@ -1,0 +1,8 @@
+{
+  "httpStatus": 409,
+  "body": {
+    "error": "machine-readable code: RELAY_GROUP_TOO_LARGE",
+    "code": "RELAY_GROUP_TOO_LARGE"
+  },
+  "retryable": false
+}

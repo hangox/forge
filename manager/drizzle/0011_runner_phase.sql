@@ -1,0 +1,12 @@
+-- 0011 jobs 表新增 runner 执行阶段列（T7 runnerPhase 可观测性，2026-08-30）。
+--
+-- 迁移号用 0011 而不是 0008：0008/0009/0010 已被其它团队（iOS native / forge 主仓）占用，
+-- drizzle 迁移器按 _journal.json 的 `when` 时间戳单调递增判定（不看 idx），生产库看到已跑过
+-- 的 when 会静默跳过——因此 `when` 显式取 1788163200002，大于 iOS 团队 0010 那条的
+-- 1788163200001，确保本迁移在它们之后执行，不会被永久跳过且无报错。
+--
+-- 纯展示列：image-build/running/collecting 三值（值域与 manager/schema/common.ts::runnerPhase
+-- 一致），nullable——waiting/queued/终态或 runner 尚未上报时是 NULL。
+-- 写入方：/v1/jobs/:id/status 的 assigned ping 与 running/collecting 上报（routes/jobs.ts）、
+-- 心跳 activeJobs.phase 校准（routes/runners.ts）。状态机从不读它，不是状态机拥有的列。
+ALTER TABLE `jobs` ADD `phase` text;

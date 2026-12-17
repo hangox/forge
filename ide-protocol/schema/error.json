@@ -1,0 +1,54 @@
+{
+  "$ref": "#/definitions/error",
+  "definitions": {
+    "error": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "error"
+        },
+        "jobId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^job_[A-Za-z0-9_-]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stage": {
+          "type": "string",
+          "minLength": 1
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "exitCode": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "event",
+        "jobId",
+        "stage",
+        "code",
+        "message",
+        "retryable",
+        "exitCode"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

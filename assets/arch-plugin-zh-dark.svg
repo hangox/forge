@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700" role="img" aria-label="Forge 插件系统运行架构图（暗色）">
+
+  <defs>
+    <pattern id="plg-zh-dark-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.15" fill="#1e293b" opacity="0.85" />
+    </pattern>
+    <filter id="plg-zh-dark-shadow" x="-6%" y="-10%" width="112%" height="126%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.42" />
+    </filter>
+    <filter id="plg-zh-dark-card-shadow" x="-4%" y="-8%" width="108%" height="122%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.42" />
+    </filter>
+    <marker id="plg-zh-dark-arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#60a5fa" />
+    </marker>
+    <marker id="plg-zh-dark-arrow-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#22d3ee" />
+    </marker>
+    <marker id="plg-zh-dark-arrow-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#4ade80" />
+    </marker>
+    <marker id="plg-zh-dark-arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#a78bfa" />
+    </marker>
+    <marker id="plg-zh-dark-arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#fbbf24" />
+    </marker>
+    <style>
+      .sans { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="698" rx="18" fill="#0b0f17" stroke="#1e293b" stroke-width="1.5" />
+  <rect x="2" y="2" width="1196" height="696" rx="17" fill="url(#plg-zh-dark-dots)" />
+
+  <!-- Header -->
+  <g>
+    <rect x="36" y="22" width="34" height="34" rx="8" fill="#16161A" />
+    <path d="M45 31 L63 27 L59 33 L51 35 L51 39 L61 37 L58 42 L51 44 L51 50 L45 50 Z" fill="#A78BFA" />
+    <text x="82" y="37" class="sans" font-size="15" font-weight="700" fill="#f8fafc" letter-spacing="0.02em">FORGE 插件系统与命令虚拟化架构</text>
+    <text x="82" y="54" class="sans" font-size="11.2" fill="#94a3b8">核心引擎保持通用零业务硬编码 · 工程特定诉求统一经由插件按需分发与执行</text>
+
+    <rect x="726" y="21" width="438" height="36" rx="10" fill="#111827" stroke="#243045" stroke-width="1" filter="url(#plg-zh-dark-card-shadow)" />
+    <line x1="744" y1="39" x2="780" y2="39" stroke="#22d3ee" stroke-width="2.8" marker-end="url(#plg-zh-dark-arrow-cyan)" />
+    <text x="790" y="43" class="sans" font-size="11" font-weight="600" fill="#f1f5f9">插件分发与数据流</text>
+    <circle cx="972" cy="39" r="4.5" fill="#4ade80" />
+    <circle cx="986" cy="39" r="4.5" fill="#60a5fa" />
+    <circle cx="1000" cy="39" r="4.5" fill="#f87171" />
+    <text x="1012" y="43" class="sans" font-size="11" font-weight="600" fill="#f1f5f9">容器内命令分流决策</text>
+  </g>
+
+  <!-- Layer 01: End-to-End Plugin Pipeline -->
+  <g filter="url(#plg-zh-dark-shadow)">
+    <rect x="36" y="78" width="1128" height="366" rx="14" fill="#111827" stroke="#243045" stroke-width="1.2" />
+  </g>
+  <rect x="52" y="92" width="22" height="18" rx="5" fill="#2e1065" stroke="#6d28d9" stroke-width="1" />
+  <text x="63" y="104.5" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#a78bfa">01</text>
+  <text x="82" y="105" class="sans" font-size="11.5" font-weight="700" fill="#94a3b8" letter-spacing="0.04em">端到端插件运行闭环（托管分发 → 本地采集 → 容器虚拟化执行）</text>
+  <text x="1146" y="105" text-anchor="end" class="mono" font-size="10.5" fill="#94a3b8">双层 SHA-256 校验 · 静态零依赖 shim</text>
+
+  <!-- Step 1 Card: Manager Plugin Hub -->
+  <g filter="url(#plg-zh-dark-card-shadow)">
+    <rect x="52" y="122" width="318" height="302" rx="12" fill="#161f30" stroke="#1d4ed8" stroke-width="1.2" />
+    <rect x="52" y="122" width="318" height="5" rx="2.5" fill="#60a5fa" />
+  </g>
+  <text x="72" y="152" class="sans" font-size="13.8" font-weight="700" fill="#f1f5f9">1. Manager 插件分发中心</text>
+  <text x="72" y="172" class="sans" font-size="11" fill="#94a3b8">统一托管版本化插件包与校验清单</text>
+
+  <rect x="72" y="192" width="278" height="44" rx="8" fill="#172554" stroke="#1d4ed8" stroke-width="1" />
+  <text x="86" y="218" class="mono" font-size="11" font-weight="600" fill="#60a5fa">公开下载面：/v1/plugins</text>
+
+  <rect x="72" y="248" width="278" height="44" rx="8" fill="#111827" stroke="#28354d" stroke-width="1" />
+  <text x="86" y="274" class="mono" font-size="11" fill="#cbd5e1">CI 发布管理：/v1/admin/plugins</text>
+
+  <rect x="72" y="304" width="278" height="44" rx="8" fill="#111827" stroke="#28354d" stroke-width="1" />
+  <text x="86" y="330" class="mono" font-size="11" fill="#cbd5e1">管理会话面：/api/plugins</text>
+
+  <text x="72" y="396" class="sans" font-size="10.8" font-weight="600" fill="#60a5fa">插件独立版本演进 · 无需重编核心引擎</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="374" y1="272" x2="408" y2="272" stroke="#22d3ee" stroke-width="3" marker-end="url(#plg-zh-dark-arrow-cyan)" />
+
+  <!-- Step 2 Card: Client Verify & Collect -->
+  <g filter="url(#plg-zh-dark-card-shadow)">
+    <rect x="414" y="122" width="322" height="302" rx="12" fill="#161f30" stroke="#0e7490" stroke-width="1.2" />
+    <rect x="414" y="122" width="322" height="5" rx="2.5" fill="#22d3ee" />
+  </g>
+  <text x="434" y="152" class="sans" font-size="13.8" font-weight="700" fill="#f1f5f9">2. Client 本地校验缓存与采集</text>
+  <text x="434" y="172" class="sans" font-size="11" fill="#94a3b8">按需自动下载并采集工程只读快照</text>
+
+  <rect x="434" y="192" width="282" height="44" rx="8" fill="#083344" stroke="#0e7490" stroke-width="1" />
+  <text x="448" y="218" class="mono" font-size="10.8" font-weight="600" fill="#22d3ee">双层 SHA-256 校验 → ~/.forge/plugins/</text>
+
+  <rect x="434" y="248" width="282" height="44" rx="8" fill="#111827" stroke="#28354d" stroke-width="1" />
+  <text x="448" y="274" class="sans" font-size="11" fill="#cbd5e1">示例：forge-plugin-git 采集只读 Git 状态</text>
+
+  <rect x="434" y="304" width="282" height="44" rx="8" fill="#111827" stroke="#28354d" stroke-width="1" />
+  <text x="448" y="330" class="mono" font-size="10.6" fill="#cbd5e1">按 ${FORGE_WORKSPACE} 归一化路径与分支</text>
+
+  <text x="434" y="396" class="sans" font-size="10.8" font-weight="600" fill="#22d3ee">快照随构建任务安全下发至远端槽位</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="740" y1="272" x2="774" y2="272" stroke="#22d3ee" stroke-width="3" marker-end="url(#plg-zh-dark-arrow-cyan)" />
+
+  <!-- Step 3 Card: Runner forge-shim Virtualization -->
+  <g filter="url(#plg-zh-dark-card-shadow)">
+    <rect x="780" y="122" width="368" height="302" rx="12" fill="#161f30" stroke="#15803d" stroke-width="1.2" />
+    <rect x="780" y="122" width="368" height="5" rx="2.5" fill="#4ade80" />
+  </g>
+  <text x="800" y="152" class="sans" font-size="13.8" font-weight="700" fill="#f1f5f9">3. Runner 容器内 forge-shim 虚拟化</text>
+  <text x="800" y="172" class="sans" font-size="10.8" fill="#94a3b8">静态 Go 二进制只读挂载 /run/forge/bin（PATH 最前）</text>
+
+  <!-- Branch 1: Read-only Replay -->
+  <rect x="800" y="194" width="328" height="62" rx="9" fill="#052e16" stroke="#15803d" stroke-width="1" />
+  <rect x="812" y="206" width="76" height="20" rx="5" fill="#4ade80" />
+  <text x="850" y="219.5" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#ffffff">只读查询</text>
+  <text x="812" y="244" class="mono" font-size="10.4" fill="#f1f5f9">git rev-parse / status → 透明回放采集快照</text>
+
+  <!-- Branch 2: Normal Pass-through -->
+  <rect x="800" y="268" width="328" height="62" rx="9" fill="#172554" stroke="#1d4ed8" stroke-width="1" />
+  <rect x="812" y="280" width="76" height="20" rx="5" fill="#60a5fa" />
+  <text x="850" y="293.5" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#ffffff">构建命令</text>
+  <text x="812" y="318" class="mono" font-size="10.4" fill="#f1f5f9">Gradle / Xcode / 脚本 → 真实透传执行</text>
+
+  <!-- Branch 3: Write Fail-Fast -->
+  <rect x="800" y="342" width="328" height="62" rx="9" fill="#450a0a" stroke="#991b1b" stroke-width="1" />
+  <rect x="812" y="354" width="76" height="20" rx="5" fill="#f87171" />
+  <text x="850" y="367.5" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#ffffff">写入操作</text>
+  <text x="812" y="392" class="mono" font-size="10.4" fill="#f1f5f9">git commit / push → exit 128 立即拦停</text>
+
+  <!-- Layer 02: Extensible Slots -->
+  <g filter="url(#plg-zh-dark-shadow)">
+    <rect x="36" y="466" width="1128" height="202" rx="14" fill="#111827" stroke="#243045" stroke-width="1.2" />
+  </g>
+  <rect x="52" y="480" width="22" height="18" rx="5" fill="#052e16" stroke="#15803d" stroke-width="1" />
+  <text x="63" y="492.5" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#4ade80">02</text>
+  <text x="82" y="493" class="sans" font-size="11.5" font-weight="700" fill="#94a3b8" letter-spacing="0.04em">可扩展项目定制槽位（基于同一分发、校验与执行底座）</text>
+  <text x="1146" y="493" text-anchor="end" class="sans" font-size="10.8" fill="#94a3b8">项目差异全部下沉插件层</text>
+
+  <!-- Slot 1 -->
+  <g filter="url(#plg-zh-dark-card-shadow)">
+    <rect x="52" y="512" width="262" height="136" rx="11" fill="#052e16" stroke="#15803d" stroke-width="1.3" />
+  </g>
+  <rect x="68" y="526" width="74" height="19" rx="5" fill="#4ade80" />
+  <text x="105" y="539" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#ffffff">当前已内置</text>
+  <text x="68" y="568" class="sans" font-size="13.5" font-weight="700" fill="#f1f5f9">官方 Git 插件</text>
+  <text x="68" y="587" class="mono" font-size="10.6" font-weight="600" fill="#4ade80">forge-plugin-git</text>
+  <text x="68" y="611" class="sans" font-size="11" fill="#94a3b8">服务需 Git 元信息的 Android 等工程</text>
+  <text x="68" y="629" class="sans" font-size="11" fill="#94a3b8">不传 .git 目录 · 业务脚本零改码</text>
+
+  <!-- Slot 2 -->
+  <g filter="url(#plg-zh-dark-card-shadow)">
+    <rect x="330" y="512" width="262" height="136" rx="11" fill="#161f30" stroke="#1d4ed8" stroke-width="1.2" stroke-dasharray="5 3" />
+  </g>
+  <rect x="346" y="526" width="74" height="19" rx="5" fill="#172554" stroke="#1d4ed8" stroke-width="1" />
+  <text x="383" y="539" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#60a5fa">按需扩展</text>
+  <text x="346" y="568" class="sans" font-size="13.5" font-weight="700" fill="#f1f5f9">复杂 Android 定制插件</text>
+  <text x="346" y="587" class="mono" font-size="10.6" fill="#60a5fa">Project-Specific Android</text>
+  <text x="346" y="611" class="sans" font-size="11" fill="#94a3b8">承接多模块签名预处理、环境注入</text>
+  <text x="346" y="629" class="sans" font-size="11" fill="#94a3b8">与专属构建期上下文采集</text>
+
+  <!-- Slot 3 -->
+  <g filter="url(#plg-zh-dark-card-shadow)">
+    <rect x="608" y="512" width="262" height="136" rx="11" fill="#161f30" stroke="#6d28d9" stroke-width="1.2" stroke-dasharray="5 3" />
+  </g>
+  <rect x="624" y="526" width="74" height="19" rx="5" fill="#2e1065" stroke="#6d28d9" stroke-width="1" />
+  <text x="661" y="539" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#a78bfa">按需扩展</text>
+  <text x="624" y="568" class="sans" font-size="13.5" font-weight="700" fill="#f1f5f9">复杂 iOS 定制插件</text>
+  <text x="624" y="587" class="mono" font-size="10.6" fill="#a78bfa">Project-Specific iOS</text>
+  <text x="624" y="611" class="sans" font-size="11" fill="#94a3b8">适配复杂 Xcode / CocoaPods 流程</text>
+  <text x="624" y="629" class="sans" font-size="11" fill="#94a3b8">与自定义归档校验步骤</text>
+
+  <!-- Slot 4 -->
+  <g filter="url(#plg-zh-dark-card-shadow)">
+    <rect x="886" y="512" width="262" height="136" rx="11" fill="#161f30" stroke="#0e7490" stroke-width="1.2" stroke-dasharray="5 3" />
+  </g>
+  <rect x="902" y="526" width="74" height="19" rx="5" fill="#083344" stroke="#0e7490" stroke-width="1" />
+  <text x="939" y="539" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#22d3ee">开放槽位</text>
+  <text x="902" y="568" class="sans" font-size="13.5" font-weight="700" fill="#f1f5f9">任意项目自定义插件</text>
+  <text x="902" y="587" class="mono" font-size="10.6" fill="#22d3ee">Custom Multi-Platform</text>
+  <text x="902" y="611" class="sans" font-size="11" fill="#94a3b8">按需扩展新语言与多平台构建规则</text>
+  <text x="902" y="629" class="sans" font-size="11" fill="#94a3b8">无需侵入修改 Forge 核心源码</text>
+</svg>

@@ -1,0 +1,8 @@
+{
+  "httpStatus": 401,
+  "body": {
+    "error": "machine-readable code: BAD_BOOTSTRAP",
+    "code": "BAD_BOOTSTRAP"
+  },
+  "retryable": false
+}

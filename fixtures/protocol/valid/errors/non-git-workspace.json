@@ -1,0 +1,8 @@
+{
+  "httpStatus": 409,
+  "body": {
+    "error": "machine-readable code: NON_GIT_WORKSPACE",
+    "code": "NON_GIT_WORKSPACE"
+  },
+  "retryable": false
+}

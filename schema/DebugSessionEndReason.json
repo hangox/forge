@@ -1,0 +1,18 @@
+{
+  "$ref": "#/definitions/DebugSessionEndReason",
+  "definitions": {
+    "DebugSessionEndReason": {
+      "type": "string",
+      "enum": [
+        "code_expired",
+        "ttl_expired",
+        "host_ended",
+        "daemon_stopped",
+        "code_locked",
+        "protocol_error",
+        "manager_restart"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,27 @@
+-- 0017 projects 归档语义 + 名字复用（docs/design/23 §五 A，2026-09-04）
+--
+-- 【背景】管理页"删除项目"需求评估结论：不做硬删，做归档（state='active'→'archived'，
+-- 行保留、全部 token 一并撤销、GET 默认不显示）。完整评估见
+-- docs/design/23-管理页项目删除需求评估.md。
+--
+-- 【这条迁移只处理"名字复用"这一半】state 枚举值从 ['active','replaced']（'replaced' 是
+-- 身份模型改造前 devices 表遗留的死值，从未被任何路由写入或读取过）改成
+-- ['active','archived']——这一步在 SQLite/drizzle 层面不是 DDL（{enum:[...]} 只约束 TS
+-- 类型，不生成 CHECK 约束，src/db/schema.ts「M1 枚举收窄」那条注释已点破这件事），不需要
+-- 迁移语句。
+--
+-- 【名字复用需要 DDL】projects_name_uq 原来是全表唯一索引（0005_identity_model.sql:19）——
+-- 归档后旧名字会永久占用，无法用同名重新接入（用户场景：改名重建）。改成条件唯一索引，只对
+-- state='active' 的行生效，照抄本仓库已有先例 network_endpoints_runner_uq
+-- （0005_identity_model.sql:121）的写法，不发明第二种条件唯一索引写法。
+--
+-- 【additive、不涉及数据】纯索引重建，不加列、不碰行数据——不存在"回填"这回事。按
+-- 2026-09-03 起生效的新规则（forge 已上线，见 0015_relay_name.sql 头部的同类说明），这条
+-- 本来就没有需要回填的数据，跟"新规则要求不回填"无冲突。
+--
+-- 【编号与 when】journal 里上一条是 0016_submitted_by_endpoint_id（when=1788163200007，
+-- 落地时另一位同事仍在并行开发同一批迁移，本条不依赖它的内容，谁先合并不影响正确性），
+-- 本条 when=1788163200008，严格大于它——drizzle 只认 journal 的 when 单调性，when
+-- 更小/不变会被静默跳过（索引不建、不报错）。
+DROP INDEX `projects_name_uq`;--> statement-breakpoint
+CREATE UNIQUE INDEX `projects_name_uq` ON `projects` (`name`) WHERE `projects`.`state` = 'active';

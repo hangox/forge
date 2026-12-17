@@ -1,0 +1,8 @@
+{
+  "httpStatus": 404,
+  "body": {
+    "error": "machine-readable code: NATIVE_RUNNER_PIN_NOT_FOUND",
+    "code": "NATIVE_RUNNER_PIN_NOT_FOUND"
+  },
+  "retryable": false
+}

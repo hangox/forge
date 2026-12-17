@@ -1,0 +1,97 @@
+{
+  "$ref": "#/definitions/hookStepFinished",
+  "definitions": {
+    "hookStepFinished": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "hook_step_finished"
+        },
+        "jobId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^job_[A-Za-z0-9_-]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "on": {
+          "type": "string",
+          "enum": [
+            "client",
+            "runner"
+          ]
+        },
+        "phase": {
+          "type": "string",
+          "enum": [
+            "before",
+            "after"
+          ]
+        },
+        "stepIndex": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "attemptId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exitCode": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "signal": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "resultDir": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "event",
+        "jobId",
+        "on",
+        "phase",
+        "stepIndex",
+        "attemptId",
+        "exitCode",
+        "signal",
+        "durationMs",
+        "resultDir"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

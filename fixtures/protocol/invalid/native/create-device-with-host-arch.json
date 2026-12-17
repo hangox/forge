@@ -1,0 +1,5 @@
+{
+  "project": "acme_iOS",
+  "target": "ios.unsigned-device-build",
+  "simulatorHostArch": "arm64"
+}

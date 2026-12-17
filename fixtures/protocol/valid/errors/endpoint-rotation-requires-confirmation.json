@@ -1,0 +1,8 @@
+{
+  "httpStatus": 409,
+  "body": {
+    "error": "machine-readable code: ENDPOINT_ROTATION_REQUIRES_CONFIRMATION",
+    "code": "ENDPOINT_ROTATION_REQUIRES_CONFIRMATION"
+  },
+  "retryable": false
+}

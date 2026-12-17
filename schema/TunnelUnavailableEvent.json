@@ -1,0 +1,28 @@
+{
+  "$ref": "#/definitions/TunnelUnavailableEvent",
+  "definitions": {
+    "TunnelUnavailableEvent": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "runnerId": {
+          "type": "string",
+          "pattern": "^run_[A-Za-z0-9_-]+$"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "jobId",
+        "runnerId",
+        "message"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

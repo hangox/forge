@@ -1,0 +1,77 @@
+{
+  "$ref": "#/definitions/CreateNativeBuildRequest",
+  "definitions": {
+    "CreateNativeBuildRequest": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "workspaceTag": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target": {
+          "type": "string",
+          "enum": [
+            "ios.preflight",
+            "ios.simulator-build",
+            "ios.unsigned-device-build",
+            "ios.device-build",
+            "ios.archive",
+            "ios.export-development"
+          ]
+        },
+        "simulatorHostArch": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "arm64",
+                "x86_64"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sourceDigest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runner": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project",
+        "target"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,31 @@
+{
+  "factRevision": 1,
+  "factsHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "observedAt": 1788076800000,
+  "osVersion": "macOS 26.0",
+  "osBuild": "25A123",
+  "arch": "arm64",
+  "executorCapability": "native-v1",
+  "developerDirSlot": "xcode-17c519",
+  "xcodeVersion": "26.3",
+  "xcodeBuildVersion": "17C519",
+  "sdkCanonicalName": "iphoneos",
+  "sdkProductVersion": "26.2",
+  "sdkProductBuildVersion": "23C71",
+  "simulatorRuntimeInstalled": true,
+  "metalToolchainInstalled": true,
+  "ruby": { "ready": true, "version": "3.2.10" },
+  "cocoaPods": { "ready": true, "version": "1.16.2" },
+  "signing": {
+    "ready": true,
+    "certificateFingerprint": "AABBCCDD",
+    "profilesDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "preflightHealth": "healthy",
+  "nativeTargetCatalogRevision": "ios-catalog-v1",
+  "wrapperDigests": [
+    { "target": "ios.preflight", "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111" },
+    { "target": "ios.simulator-build", "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222" }
+  ],
+  "brokerBuildIdentity": "forge-broker/1"
+}

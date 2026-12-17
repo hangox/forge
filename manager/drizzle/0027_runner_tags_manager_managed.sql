@@ -1,0 +1,69 @@
+-- 0027 runner tags 可编辑（2026-09-09，用户点名要求，方向 (a) manager 接管）：
+-- 给 runners 加 3 个新列，把"调度真正读取的 effective 值"和"runner 自报的原始值"分开存。
+--
+-- 【为什么要分开存，不是加一个"已接管"布尔就够】今天已经被"两个来源不一致但只显示一个"
+-- 咬过好几次了——`executorKind` 就是活例子：配置改了、界面没变、机器静默拿不到活。
+-- `tags`（effective，调度真正用的，manager 接管时冻结）和 `reported_tags`（心跳【永远】
+-- 镜像 runner 自报的值，接管之后也继续更新）分开存之后，管理页可以同时显示两个值，两者的
+-- 分歧本身就是"这台机器本地配置跟 manager 上设置的不一致"的证据，不需要额外机制去发现它，
+-- 也不会被"接管"这个动作悄悄抹掉。
+--
+-- 【tags_managed_by_manager 是什么】true=管理页已接管，心跳只更新 reported_tags、不碰
+-- effective 的 tags；false（默认，历史行为不变）=tags 跟随 reported_tags，心跳把两者一起写
+-- （见 manager/src/routes/runners.ts 心跳处理里 `if (body.tags !== undefined)` 那段的改动）。
+--
+-- 【tags_managed_at 只记时间不记谁】同 0020（state_change_reason 那次）一套纪律：当前系统
+-- 只有一个管理账号，加一列"操作者"会是永远相同的常量，那不是审计，是看起来有审计、实际
+-- 什么都没记的字段。null=从未通过管理页动过这台机器的 tags 接管状态。
+--
+-- 🔴 【默认值 + 回填，2026-09-09 ab-reviewer 复核抓出的真缺陷，此段为修复后重写】
+-- 第一版只给 `reported_tags` 一个 `DEFAULT '[]'`，不回填历史行——这是错的，而且不是"少做了
+-- 一步优化"那种错，是会让"交还给 runner"这个动作把一台机器的 tags **静默清空**：
+--
+--   历史行 tags=['acme-app-android','linux']，reported_tags 被建成 []
+--   → 管理员对它做「接管 → 交还」，交还逻辑是 `tags = reported_tags`（无条件）
+--   → tags 被写成 []，而 v0.12.0 收紧后空 tags 只匹配同样空 tags 的 job
+--   → 这台机器结构性地接不到任何声明了 tags 的构建
+--   → 若这台机器本身是老版本 runner（心跳从不带 tags 字段，见 TODO.md 记的 wire 歧义），
+--     reported_tags 会永远停在 []，这个状态永远不会自愈
+--
+-- 【为什么回填是"复原事实"，不是"猜一个值"】这一列在这次改动之前根本不存在独立的
+-- "runner 自报值"概念——`tags` 这一列，按它从 0024 建立时的定义，就是 runner 自己上报、
+-- manager 心跳时如实写入的值，没有第二个来源。所以对每一条历史行，`reported_tags = tags`
+-- 不是启发式兜底，它就是"这一列在这次迁移之前的语义"本身——`DEFAULT '[]'` 才是那个
+-- 凭空引入假数据的选择（对一台 tags 非空的机器谎称"未上报"）。
+--
+-- 【顺带修好的另一半】没有这条 UPDATE 时，迁移落地到该行第一次收到心跳之间有一段窗口，
+-- 管理页会对着一台其实早就上报过 tags 的机器显示"未上报"——那段窗口里页面在说假话。
+-- 回填之后不存在这个窗口：迁移这一步完成的那一刻，`reported_tags` 就已经是真实值。
+--
+-- `tags_managed_by_manager` 仍然默认 false（不回填/不追溯接管任何现有机器，只是把
+-- "现在没被接管"这件事本身表达出来，跟 tags 的值无关，不受上面这条缺陷影响）。
+--
+-- 【手写迁移的原因】跟 0005/0006/0007/0010/0012/0020/0026 同一个理由：`drizzle-kit generate`
+-- 需要 TTY 交互（本环境非交互 shell），且这个仓库的 `drizzle/meta/*_snapshot.json` 从 0004
+-- 之后就没再跟上——那是存量问题，不在这条迁移的范围内去修，只手写 SQL + 更新 `_journal.json`，
+-- 跟前几条先例一致。
+--
+-- 【编号与 when】提交前用 `git show origin/main:manager/drizzle/meta/_journal.json` 现查过：
+-- origin/main 当前 26 条，最大 when=1788721727939（0026_job_image_tag_nullable）。本条
+-- when=1788923189251，严格大于它——drizzle 只认 journal 的 when 单调性（`created_at` 严格
+-- 小于才执行，见 `drizzle-orm/sqlite-core/dialect.cjs:679`），when 相等/更小会被静默跳过
+-- （列不加、不报错，见 0024 那次真实事故记录）。
+--
+-- 全是新增可空/带默认值的列，不涉及现有列的约束变更，SQLite 原生 `ADD COLUMN` 就够，不需要
+-- 0026 那种表重建。
+--
+-- 🔴 手写踩的一个坑，记下来给下次手写迁移的人：boolean 列的默认值要写字面量 `DEFAULT
+-- false`，不是 `DEFAULT 0`——两个在 SQLite 里语义等价，但
+-- `src/db/__tests__/schema-migration-parity.test.ts` 用 `PRAGMA table_info` 逐字比对
+-- `dflt_value` 字符串，drizzle-orm 对 `.default(false)` 生成的落库字符串是 `"false"` 不是
+-- `"0"`（同款先例见 `jobs.cancel_fenced`，0000/0005/0026 三处都是 `DEFAULT false NOT
+-- NULL`）。第一版写成 `DEFAULT 0` 时这条一致性测试当场抓到了这个字符串不一致。
+ALTER TABLE `runners` ADD `reported_tags` text DEFAULT '[]' NOT NULL;
+--> statement-breakpoint
+UPDATE `runners` SET `reported_tags` = `tags`;
+--> statement-breakpoint
+ALTER TABLE `runners` ADD `tags_managed_by_manager` integer DEFAULT false NOT NULL;
+--> statement-breakpoint
+ALTER TABLE `runners` ADD `tags_managed_at` integer;

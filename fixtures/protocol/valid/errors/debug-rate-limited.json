@@ -1,0 +1,8 @@
+{
+  "httpStatus": 429,
+  "body": {
+    "error": "machine-readable code: DEBUG_RATE_LIMITED",
+    "code": "DEBUG_RATE_LIMITED"
+  },
+  "retryable": true
+}

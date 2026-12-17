@@ -1,0 +1,8 @@
+{
+  "httpStatus": 500,
+  "body": {
+    "error": "machine-readable code: REPORT_DELETE_FAILED",
+    "code": "REPORT_DELETE_FAILED"
+  },
+  "retryable": false
+}

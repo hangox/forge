@@ -1,0 +1,29 @@
+{
+  // forge 插件的**类型门禁**：只做检查，不产出。CI 的 `test-forge-cc-plugin` 跑它。
+  //
+  // 为什么 `typeRoots` 指向本目录的 `types-shim/` 而不是插件的 `.claude-plugin/types/`：
+  // 后者是**引擎在真正加载插件那一刻写下的产物**，仓库里没有，CI 上更没有 —— 依赖它
+  // 等于"这条门禁只在被引擎加载过的机器上才成立"（见
+  // docs/todo/done/2026-10-08-band-语义在仓库里零自动化测试-… 的第二节）。shim 的来源与
+  // 漂移风险写在 types-shim/claude-code/index.d.ts 的文件头。
+  //
+  // ⚠ 本目录在 `tests/` 下、**不在 `forge-cc-plugin/` 里**：插件目录会被整目录 rsync 到
+  // 插件市场仓库、装到每台开发机上，而这份 604KB 的引擎类型快照不该随插件下发
+  //（它只服务于 CI 与本地开发）。`include` 因此要往上跳两级去指插件的源码。
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["es2023"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "jsx": "react",
+    "jsxFactory": "h",
+    "jsxFragmentFactory": "Fragment",
+    "typeRoots": ["./types-shim"],
+    "types": ["claude-code"]
+  },
+  "include": ["../../forge-cc-plugin/hooks", "../../forge-cc-plugin/types"]
+}

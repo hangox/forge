@@ -1,0 +1,10 @@
+{
+  "name": "forge-web-server",
+  "private": true,
+  "type": "module",
+  "description": "forge-manager 的静态前端 + 反代（生产实际使用，见 server.mjs 文件头注释）。零运行时依赖。",
+  "scripts": {
+    "test": "node --test server.test.mjs",
+    "start": "node server.mjs"
+  }
+}

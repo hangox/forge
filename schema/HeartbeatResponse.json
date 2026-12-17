@@ -1,0 +1,72 @@
+{
+  "$ref": "#/definitions/HeartbeatResponse",
+  "definitions": {
+    "HeartbeatResponse": {
+      "type": "object",
+      "properties": {
+        "cancelJobIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^job_[A-Za-z0-9_-]+$"
+          }
+        },
+        "reclaimWanted": {
+          "type": "boolean"
+        },
+        "reclaimTargets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string",
+                "pattern": "^prj_[A-Za-z0-9_-]+$"
+              },
+              "project": {
+                "type": "string",
+                "minLength": 1
+              },
+              "workspaceTag": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "projectId",
+              "project",
+              "workspaceTag"
+            ]
+          }
+        },
+        "activeReservations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "reservationId": {
+                "type": "string",
+                "pattern": "^rsv_[A-Za-z0-9_-]+$"
+              },
+              "expiresAt": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "reservationId",
+              "expiresAt"
+            ]
+          }
+        }
+      },
+      "required": [
+        "cancelJobIds",
+        "reclaimWanted",
+        "reclaimTargets",
+        "activeReservations"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  forge-client 的 macOS 内嵌 Info.plist —— 由 crates/forge-client/build.rs 通过
+  `-Wl,-sectcreate,__TEXT,__info_plist,<本文件>` 链进二进制。
+
+  🔴 三条必须一起读、否则下一个人会"顺手优化掉"的事实（证据见 docs/design/35 §1 的 F4/F6/F12）：
+
+  1. 它的唯一作用是【弹窗资格】。macOS 本地网络隐私（LNP）只对"能弹出授权框"的程序弹窗；
+     没有内嵌 plist 的裸 Mach-O 弹不出窗、直接静默拒绝（errno 65），**且不报任何错**。
+     ⇒ 缺了它不会让构建失败、不会让测试变红，只在用户机器上才露馅。
+
+  2. `CFBundleIdentifier` 必须与 CI `codesign --identifier` 的值【逐字相同】。
+     LNP 的持久记录键是 (可执行文件路径, 签名标识)，签名标识来自 codesign；
+     plist 里这个值不参与匹配，但它决定了"这个二进制有没有资格弹窗"。
+     两处不一致时不会报错，只会让弹窗与记录对不上。
+
+  3. 【这里改 CFBundleName 不会改变弹窗里显示的名字】。实测：弹窗与系统设置列表里显示的
+     是**可执行文件名**，CFBundleName / CFBundleDisplayName / CFBundleExecutable 均不生效。
+     ⇒ 想让用户看见 "forge" 而不是别的，靠的是产物文件名，不是这个键。
+-->
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.hangox.forge-client</string>
+	<key>CFBundleName</key>
+	<string>forge</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>forge 需要连接局域网内的构建机（runner / relay）来同步源码与拉取产物</string>
+</dict>
+</plist>

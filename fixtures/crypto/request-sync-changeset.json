@@ -1,0 +1,33 @@
+{
+  "description": "DataRequestHeader（operation=sync.changeset）的数据面 wire 样本（13-01 §7.4 + §八，字段 camelCase；metadata 含 project/rulesHash/meta:ChangesetMeta）。",
+  "header": {
+    "wireVersion": 1,
+    "requestId": "req_Ab12Cd34Ef56",
+    "operation": "sync.changeset",
+    "bodyLength": 123456,
+    "metadata": {
+      "project": "forge-e2e",
+      "rulesHash": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2",
+      "meta": {
+        "baseVersion": 3,
+        "upserts": [
+          {
+            "path": "src/main.rs",
+            "mtimeMs": 1785500000000,
+            "size": 1024,
+            "mode": 420,
+            "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          },
+          {
+            "path": "README.md",
+            "mtimeMs": 1785500001000,
+            "size": 512,
+            "mode": 420,
+            "sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+          }
+        ],
+        "deletes": ["old/deprecated.txt"]
+      }
+    }
+  }
+}

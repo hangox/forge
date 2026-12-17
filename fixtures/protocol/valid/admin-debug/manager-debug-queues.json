@@ -1,0 +1,17 @@
+{
+  "workspaceQueues": [
+    {
+      "deviceId": "dev_k3jf9s02mfk1",
+      "project": "acme-app",
+      "active": "job_8dk2m1pq0s9x",
+      "waiting": ["job_9fl3n2qr1t0y", "job_2mn7a1b2c3d4"]
+    }
+  ],
+  "runnerQueues": [
+    {
+      "runnerId": "run_host01",
+      "queued": ["job_4kp8xyz12345"],
+      "assignedOrRunning": ["job_8dk2m1pq0s9x"]
+    }
+  ]
+}

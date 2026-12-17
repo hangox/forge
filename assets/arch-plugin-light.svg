@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700" role="img" aria-label="Forge Plugin System Architecture (light)">
+
+  <defs>
+    <pattern id="plg-en-light-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.15" fill="#cbd5e1" opacity="0.7" />
+    </pattern>
+    <filter id="plg-en-light-shadow" x="-6%" y="-10%" width="112%" height="126%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.06" />
+    </filter>
+    <filter id="plg-en-light-card-shadow" x="-4%" y="-8%" width="108%" height="122%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.06" />
+    </filter>
+    <marker id="plg-en-light-arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#2563eb" />
+    </marker>
+    <marker id="plg-en-light-arrow-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#0891b2" />
+    </marker>
+    <marker id="plg-en-light-arrow-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#16a34a" />
+    </marker>
+    <marker id="plg-en-light-arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#7c3aed" />
+    </marker>
+    <marker id="plg-en-light-arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#d97706" />
+    </marker>
+    <style>
+      .sans { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="698" rx="18" fill="#fafbfc" stroke="#e2e8f0" stroke-width="1.5" />
+  <rect x="2" y="2" width="1196" height="696" rx="17" fill="url(#plg-en-light-dots)" />
+
+  <!-- Header -->
+  <g>
+    <rect x="36" y="22" width="34" height="34" rx="8" fill="#16161A" />
+    <path d="M45 31 L63 27 L59 33 L51 35 L51 39 L61 37 L58 42 L51 44 L51 50 L45 50 Z" fill="#A78BFA" />
+    <text x="82" y="37" class="sans" font-size="15" font-weight="700" fill="#0f172a" letter-spacing="0.02em">FORGE PLUGIN SYSTEM &amp; COMMAND VIRTUALIZATION</text>
+    <text x="82" y="54" class="sans" font-size="11.2" fill="#64748b">Business-agnostic core engine · Project-specific build needs adapt via on-demand plugins</text>
+
+    <rect x="726" y="21" width="438" height="36" rx="10" fill="#ffffff" stroke="#dbe4f0" stroke-width="1" filter="url(#plg-en-light-card-shadow)" />
+    <line x1="744" y1="39" x2="780" y2="39" stroke="#0891b2" stroke-width="2.8" marker-end="url(#plg-en-light-arrow-cyan)" />
+    <text x="790" y="43" class="sans" font-size="11" font-weight="600" fill="#0f172a">Plugin Distribution &amp; Snapshot</text>
+    <circle cx="972" cy="39" r="4.5" fill="#16a34a" />
+    <circle cx="986" cy="39" r="4.5" fill="#2563eb" />
+    <circle cx="1000" cy="39" r="4.5" fill="#dc2626" />
+    <text x="1012" y="43" class="sans" font-size="11" font-weight="600" fill="#0f172a">In-Container Shim Routing</text>
+  </g>
+
+  <!-- Layer 01: End-to-End Plugin Pipeline -->
+  <g filter="url(#plg-en-light-shadow)">
+    <rect x="36" y="78" width="1128" height="366" rx="14" fill="#ffffff" stroke="#dbe4f0" stroke-width="1.2" />
+  </g>
+  <rect x="52" y="92" width="22" height="18" rx="5" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1" />
+  <text x="63" y="104.5" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#7c3aed">01</text>
+  <text x="82" y="105" class="sans" font-size="11.5" font-weight="700" fill="#475569" letter-spacing="0.04em">END-TO-END PLUGIN PIPELINE (HOST → COLLECT → VIRTUALIZE)</text>
+  <text x="1146" y="105" text-anchor="end" class="mono" font-size="10.5" fill="#64748b">Dual-layer SHA-256 verification · Static zero-dep shim</text>
+
+  <!-- Step 1 Card: Manager Plugin Hub -->
+  <g filter="url(#plg-en-light-card-shadow)">
+    <rect x="52" y="122" width="318" height="302" rx="12" fill="#f8fafc" stroke="#bfdbfe" stroke-width="1.2" />
+    <rect x="52" y="122" width="318" height="5" rx="2.5" fill="#2563eb" />
+  </g>
+  <text x="72" y="152" class="sans" font-size="13.8" font-weight="700" fill="#0f172a">1. Manager Plugin Hub</text>
+  <text x="72" y="172" class="sans" font-size="11" fill="#475569">Hosts versioned plugin binaries &amp; manifests</text>
+
+  <rect x="72" y="192" width="278" height="44" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1" />
+  <text x="86" y="218" class="mono" font-size="11" font-weight="600" fill="#2563eb">Client Download: /v1/plugins</text>
+
+  <rect x="72" y="248" width="278" height="44" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+  <text x="86" y="274" class="mono" font-size="11" fill="#334155">CI Publishing: /v1/admin/plugins</text>
+
+  <rect x="72" y="304" width="278" height="44" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+  <text x="86" y="330" class="mono" font-size="11" fill="#334155">Admin Session: /api/plugins</text>
+
+  <text x="72" y="396" class="sans" font-size="10.8" font-weight="600" fill="#2563eb">Independent release cycle · Zero core edits</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="374" y1="272" x2="408" y2="272" stroke="#0891b2" stroke-width="3" marker-end="url(#plg-en-light-arrow-cyan)" />
+
+  <!-- Step 2 Card: Client Verify & Collect -->
+  <g filter="url(#plg-en-light-card-shadow)">
+    <rect x="414" y="122" width="322" height="302" rx="12" fill="#f8fafc" stroke="#a5f3fc" stroke-width="1.2" />
+    <rect x="414" y="122" width="322" height="5" rx="2.5" fill="#0891b2" />
+  </g>
+  <text x="434" y="152" class="sans" font-size="13.8" font-weight="700" fill="#0f172a">2. Client Verify, Cache &amp; Collect</text>
+  <text x="434" y="172" class="sans" font-size="11" fill="#475569">Fetches on demand &amp; captures local snapshots</text>
+
+  <rect x="434" y="192" width="282" height="44" rx="8" fill="#ecfeff" stroke="#a5f3fc" stroke-width="1" />
+  <text x="448" y="218" class="mono" font-size="10.8" font-weight="600" fill="#0891b2">Dual SHA-256 verify → ~/.forge/plugins/</text>
+
+  <rect x="434" y="248" width="282" height="44" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+  <text x="448" y="274" class="sans" font-size="11" fill="#334155">Example: forge-plugin-git read-only Git</text>
+
+  <rect x="434" y="304" width="282" height="44" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+  <text x="448" y="330" class="mono" font-size="10.6" fill="#334155">Normalizes paths to ${FORGE_WORKSPACE}</text>
+
+  <text x="434" y="396" class="sans" font-size="10.8" font-weight="600" fill="#0891b2">Dispatched securely with build submission</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="740" y1="272" x2="774" y2="272" stroke="#0891b2" stroke-width="3" marker-end="url(#plg-en-light-arrow-cyan)" />
+
+  <!-- Step 3 Card: Runner forge-shim Virtualization -->
+  <g filter="url(#plg-en-light-card-shadow)">
+    <rect x="780" y="122" width="368" height="302" rx="12" fill="#f8fafc" stroke="#bbf7d0" stroke-width="1.2" />
+    <rect x="780" y="122" width="368" height="5" rx="2.5" fill="#16a34a" />
+  </g>
+  <text x="800" y="152" class="sans" font-size="13.8" font-weight="700" fill="#0f172a">3. Runner In-Container forge-shim</text>
+  <text x="800" y="172" class="sans" font-size="10.8" fill="#475569">Static Go binary mounted RO at /run/forge/bin (PATH first)</text>
+
+  <!-- Branch 1: Read-only Replay -->
+  <rect x="800" y="194" width="328" height="62" rx="9" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1" />
+  <rect x="812" y="206" width="76" height="20" rx="5" fill="#16a34a" />
+  <text x="850" y="219.5" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#ffffff">READ-ONLY</text>
+  <text x="812" y="244" class="mono" font-size="10.4" fill="#0f172a">git rev-parse / status → Replay snapshot</text>
+
+  <!-- Branch 2: Normal Pass-through -->
+  <rect x="800" y="268" width="328" height="62" rx="9" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1" />
+  <rect x="812" y="280" width="76" height="20" rx="5" fill="#2563eb" />
+  <text x="850" y="293.5" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#ffffff">BUILD CMD</text>
+  <text x="812" y="318" class="mono" font-size="10.4" fill="#0f172a">Gradle / Xcode / tools → Pass through</text>
+
+  <!-- Branch 3: Write Fail-Fast -->
+  <rect x="800" y="342" width="328" height="62" rx="9" fill="#fef2f2" stroke="#fecaca" stroke-width="1" />
+  <rect x="812" y="354" width="76" height="20" rx="5" fill="#dc2626" />
+  <text x="850" y="367.5" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#ffffff">WRITE OP</text>
+  <text x="812" y="392" class="mono" font-size="10.4" fill="#0f172a">git commit / push → Fail fast (exit 128)</text>
+
+  <!-- Layer 02: Extensible Slots -->
+  <g filter="url(#plg-en-light-shadow)">
+    <rect x="36" y="466" width="1128" height="202" rx="14" fill="#ffffff" stroke="#dbe4f0" stroke-width="1.2" />
+  </g>
+  <rect x="52" y="480" width="22" height="18" rx="5" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1" />
+  <text x="63" y="492.5" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#16a34a">02</text>
+  <text x="82" y="493" class="sans" font-size="11.5" font-weight="700" fill="#475569" letter-spacing="0.04em">EXTENSIBLE PROJECT CUSTOMIZATION SLOTS (SHARED FOUNDATION)</text>
+  <text x="1146" y="493" text-anchor="end" class="sans" font-size="10.8" fill="#64748b">All repo-specific logic lives in plugins</text>
+
+  <!-- Slot 1 -->
+  <g filter="url(#plg-en-light-card-shadow)">
+    <rect x="52" y="512" width="262" height="136" rx="11" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.3" />
+  </g>
+  <rect x="68" y="526" width="74" height="19" rx="5" fill="#16a34a" />
+  <text x="105" y="539" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#ffffff">Shipped</text>
+  <text x="68" y="568" class="sans" font-size="13.5" font-weight="700" fill="#0f172a">Official Git Plugin</text>
+  <text x="68" y="587" class="mono" font-size="10.6" font-weight="600" fill="#16a34a">forge-plugin-git</text>
+  <text x="68" y="611" class="sans" font-size="11" fill="#475569">Serves Git-aware Android &amp; monorepos</text>
+  <text x="68" y="629" class="sans" font-size="11" fill="#475569">Zero .git sync · Zero script edits</text>
+
+  <!-- Slot 2 -->
+  <g filter="url(#plg-en-light-card-shadow)">
+    <rect x="330" y="512" width="262" height="136" rx="11" fill="#f8fafc" stroke="#bfdbfe" stroke-width="1.2" stroke-dasharray="5 3" />
+  </g>
+  <rect x="346" y="526" width="74" height="19" rx="5" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1" />
+  <text x="383" y="539" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#2563eb">Extensible</text>
+  <text x="346" y="568" class="sans" font-size="13.5" font-weight="700" fill="#0f172a">Complex Android Plugin</text>
+  <text x="346" y="587" class="mono" font-size="10.6" fill="#2563eb">Project-Specific Android</text>
+  <text x="346" y="611" class="sans" font-size="11" fill="#475569">Custom pre-build checks &amp; metadata</text>
+  <text x="346" y="629" class="sans" font-size="11" fill="#475569">Tailored Gradle context injection</text>
+
+  <!-- Slot 3 -->
+  <g filter="url(#plg-en-light-card-shadow)">
+    <rect x="608" y="512" width="262" height="136" rx="11" fill="#f8fafc" stroke="#ddd6fe" stroke-width="1.2" stroke-dasharray="5 3" />
+  </g>
+  <rect x="624" y="526" width="74" height="19" rx="5" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1" />
+  <text x="661" y="539" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#7c3aed">Extensible</text>
+  <text x="624" y="568" class="sans" font-size="13.5" font-weight="700" fill="#0f172a">Complex iOS Plugin</text>
+  <text x="624" y="587" class="mono" font-size="10.6" fill="#7c3aed">Project-Specific iOS</text>
+  <text x="624" y="611" class="sans" font-size="11" fill="#475569">Complex Xcode / CocoaPods workflows</text>
+  <text x="624" y="629" class="sans" font-size="11" fill="#475569">Custom archive &amp; packaging helpers</text>
+
+  <!-- Slot 4 -->
+  <g filter="url(#plg-en-light-card-shadow)">
+    <rect x="886" y="512" width="262" height="136" rx="11" fill="#f8fafc" stroke="#a5f3fc" stroke-width="1.2" stroke-dasharray="5 3" />
+  </g>
+  <rect x="902" y="526" width="74" height="19" rx="5" fill="#ecfeff" stroke="#a5f3fc" stroke-width="1" />
+  <text x="939" y="539" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#0891b2">Open Slot</text>
+  <text x="902" y="568" class="sans" font-size="13.5" font-weight="700" fill="#0f172a">Any Custom Plugin</text>
+  <text x="902" y="587" class="mono" font-size="10.6" fill="#0891b2">Custom Multi-Platform</text>
+  <text x="902" y="611" class="sans" font-size="11" fill="#475569">Extend for any repo or toolchain</text>
+  <text x="902" y="629" class="sans" font-size="11" fill="#475569">Zero patches to Forge core engine</text>
+</svg>

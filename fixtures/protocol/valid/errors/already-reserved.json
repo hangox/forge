@@ -1,0 +1,8 @@
+{
+  "httpStatus": 409,
+  "body": {
+    "error": "machine-readable code: ALREADY_RESERVED",
+    "code": "ALREADY_RESERVED"
+  },
+  "retryable": true
+}

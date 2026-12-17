@@ -1,0 +1,50 @@
+{
+  "$ref": "#/definitions/EndpointDescriptor",
+  "definitions": {
+    "EndpointDescriptor": {
+      "type": "object",
+      "properties": {
+        "endpointId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "relayUrls": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "maxItems": 8
+        },
+        "directAddresses": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maxItems": 32
+        },
+        "dataPlaneVersions": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "minItems": 1
+        },
+        "updatedAt": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "endpointId",
+        "relayUrls",
+        "directAddresses",
+        "dataPlaneVersions",
+        "updatedAt"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

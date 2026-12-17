@@ -1,0 +1,8 @@
+{
+  "httpStatus": 409,
+  "body": {
+    "error": "machine-readable code: CLIENT_EXECUTION_PLAN_UNSUPPORTED",
+    "code": "CLIENT_EXECUTION_PLAN_UNSUPPORTED"
+  },
+  "retryable": false
+}

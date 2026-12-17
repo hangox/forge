@@ -1,0 +1,20 @@
+{
+  "name": "forge-agy-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Forge Antigravity 原生插件与嵌入式构建进度 MCP App",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.0.1",
+    "@modelcontextprotocol/sdk": "^1.27.0",
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.0",
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7"
+  }
+}

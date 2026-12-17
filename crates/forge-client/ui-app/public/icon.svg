@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="forge">
+  <defs>
+    <linearGradient id="forgeF" x1="0" y1="1" x2="0.35" y2="0">
+      <stop offset="0" stop-color="#4FA3FF"/>
+      <stop offset="0.55" stop-color="#A9D2FF"/>
+      <stop offset="1" stop-color="#EAF4FF"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28.5" fill="#16161A"/>
+  <path fill="url(#forgeF)" d="M39.5 35.75 L109.5 20.5 L95.75 42 L57.25 49.5 L57.25 65.5 L101 56 L88.5 75.5 L57.25 82 L57.25 107 L39.5 107 Z"/>
+</svg>

@@ -1,0 +1,16 @@
+-- 0015 relay 加人工可编辑名字（2026-09-04）：给 relays 加 nullable 列 name。
+--
+-- 【它是什么】"这个 relay 跑在哪台机器上"——用户诉求原话："这个地方应该要加上节点的名字，
+-- 这样的话我才能区分就是哪个节点是什么……如果某个出问题了，我确实不知道。" 纯展示字段，
+-- 不参与任何鉴权/调度/RelayMap 判定（跟 jobs.clientEndpointId/submittedByHostname 同类）。
+--
+-- 【为什么不回填】forge 已上线、生产库有真实数据（2026-09-03 起不再是"未上线可清库重部署"
+-- 那个前提，见 docs/verification/13/14 与 team-lead 记忆库更正）——旧行没有这个事实，回填
+-- 只能编造。routes/api-relays.ts 另有一条"suggestedName"（按 relay URL 的 host 精确匹配
+-- runners.httpUrl 的 host，请求期现算，不落库）给前端做默认展示建议，跟这一列是两回事：
+-- 那条是自动建议、可能没有或匹配错（relay 跑在多网卡机器未注册的那张网卡上，或该机器根本
+-- 没注册成 runner），这一列才是人工确认后的真值。
+--
+-- 【编号与 when】0014 的 when=1788163200005，本条 when=1788163200006，严格大于 0014——
+-- drizzle 只认 journal 的 when 单调性，when 更小/不变会被静默跳过（列不加、不报错）。
+ALTER TABLE `relays` ADD `name` text;

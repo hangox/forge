@@ -1,0 +1,45 @@
+# iroh-relay 部署 compose（办公网内测试场景，docs/design/13-05 §6 / 13-08 §五）。
+#
+# 本轮在 runner-linux-1 与 runner-linux-2 各起一个**独立容器**跑 iroh-relay（不进 forge-runner
+# 那个进程，13-08 明理由：relay 故障不误伤正在跑的构建，构建高负载也不污染 relay 的
+# 延迟测量数据）。runner-linux-3 不跑，作纯 runner 对照。
+#
+# 可达性范围：仅公司办公网段内互通（GL 组 / CC 组 / 开发机同处一个 LAN），不对公网开放、
+# 不修改公司防火墙规则（13-08 §五 明说这条本轮不做）。
+#
+# 部署步骤（每台 runner）：
+#   1. docker build -t forge-iroh-relay:1.0.3-r1 .     # 在 runner 本机构建（x86_64）
+#   2. cp config.example.toml config.toml
+#   3. 设置 IROH_RELAY_ACCESS_TOKEN=<真实 token>（env 注入，不进仓库）
+#   4. docker compose up -d
+#
+# 注意：宿主上的 Docker 27.3.1（runner1/2 均为），非 root bind 3340 无特权端口问题，
+# 所以不需要 13-05 提的"高容器端口"方案。metrics 9090 不对外映射（13-05 §11 仅管理网）。
+
+services:
+  iroh-relay:
+    image: forge-iroh-relay:1.0.3-r1
+    container_name: forge-iroh-relay
+    restart: unless-stopped
+    ports:
+      - "3340:3340/tcp"
+    environment:
+      # :? 语法让 env 未设置时 compose up 阶段直接 fail-fast，而不是用空字符串覆盖
+      # shared_token 导致容器 fail-closed 反复重启（reviewer 建议 1）
+      IROH_RELAY_ACCESS_TOKEN: ${IROH_RELAY_ACCESS_TOKEN:?必须设置 IROH_RELAY_ACCESS_TOKEN}
+      RUST_LOG: iroh_relay=info
+    volumes:
+      - ./config.toml:/etc/iroh-relay/config.toml:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/healthcheck.sh"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

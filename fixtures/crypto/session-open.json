@@ -1,0 +1,9 @@
+{
+  "description": "ClientControlFrame::SessionOpen 的数据面 wire 样本（13-01 §7.3，内部 tag `type` + 字段 camelCase）。fixtures/crypto/ 下是「非 DTO 测试向量」，不进 fixture-coverage 扫描。",
+  "frame": {
+    "type": "sessionOpen",
+    "wireVersion": 1,
+    "capability": "fgc1.<base64url-payload>.<base64url-signature>",
+    "clientNonce": "nonce_Ab12Cd34Ef56"
+  }
+}

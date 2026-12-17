@@ -1,0 +1,57 @@
+{
+  "$ref": "#/definitions/hookStepStarted",
+  "definitions": {
+    "hookStepStarted": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "hook_step_started"
+        },
+        "jobId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^job_[A-Za-z0-9_-]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "on": {
+          "type": "string",
+          "enum": [
+            "client",
+            "runner"
+          ]
+        },
+        "phase": {
+          "type": "string",
+          "enum": [
+            "before",
+            "after"
+          ]
+        },
+        "stepIndex": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "attemptId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "event",
+        "jobId",
+        "on",
+        "phase",
+        "stepIndex",
+        "attemptId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

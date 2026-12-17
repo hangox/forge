@@ -1,0 +1,6 @@
+{
+  "project": "acme_iOS",
+  "workspaceTag": "wst_ios_m4",
+  "target": "ios.simulator-build",
+  "simulatorHostArch": "arm64"
+}

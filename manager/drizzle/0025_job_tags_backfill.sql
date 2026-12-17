@@ -1,0 +1,36 @@
+-- 0024 历史 job 行补齐 tags 键（2026-09-06，docs/design/26 阶段 1，reviewer 抓出的 blocker）。
+--
+-- 【这条修的是什么】0023 给 `jobConfig`（jobs.config 这个 JSON 列的 zod schema）加了
+-- `tags: z.array(z.string()).default([])`，但 `.default([])` 只在**新提交的请求体**解析时
+-- 生效——drizzle 读历史行时用的是 `$type<JobConfig>()`，那只是一个编译期类型断言，不会在
+-- 运行时给已经落库的 JSON 补字段。在这条迁移落地之前，生产库里 438 条历史 job 的 config
+-- JSON 里**完全没有** `tags` 这个键，`manager/src/lib/tags.ts::jobTagsFromConfig` 直接
+-- `return config.tags`（2026-09-06 刚从 `config.tags ?? []` 改过来，理由是"改数据，不
+-- 用防御性代码"）——没有这条迁移，任何读到历史行的路径（`rowToJob` → `loadModelSlice`，
+-- 几乎每条请求都会走）都会在 `config.tags` 是 `undefined` 时炸出 TypeError。这不是边缘
+-- 场景，是"第一次有人查历史 job"就会命中的路径。
+--
+-- 【为什么是"数据迁移"不是"代码防御"】用户 2026-09-06 拍板的准则 7：现在使用量低，趁现在
+-- 花一次性成本换掉长期维护负担——`?? []` 这种防御一旦留下，就变成"每加一个新读取点都要
+-- 记得写"的隐性规则，历史上这个仓库已经为同一类问题吃过亏（`manager/src/lib/capabilities.ts:18-23`
+-- 的 `config.relay?.enabled`，#36/#113，同样的道理，至今仍是防御性写法+专门的回归测试）。
+-- 这次选择的方向是相反的：把历史数据真正修好，让"每一行都有 tags 键"成为一个不再需要
+-- 代码层面操心的、被数据本身保证的事实。
+--
+-- 【为什么幂等】`WHERE json_extract(config, '$.tags') IS NULL` 只对缺失该键的行生效——
+-- 已经有 tags 键的行（不管是这条迁移补的、还是 0023 之后新提交的）不会被重复处理，可以
+-- 安全地在同一个库上重复执行（比如"迁移 → 部署失败回滚 → 再迁移一次"这种场景）。
+--
+-- 【部署时序为什么没有接缝】`manager/src/db/client.ts` 启动时自动 `migrate()`，
+-- `manager/src/index.ts` 把它放在 `createApp`/`serve` **之前**，任一步失败就不调用
+-- `serve()`、进程以非零码退出——也就是说服务真正开始接收请求的那一刻，库里 100% 的
+-- job 行已经有 tags 键（这条迁移刚补完历史行），之后的新行由 zod 的 `.default([])`
+-- 保证。没有一个时间窗口是"服务在跑，但存在没有 tags 键的行"。
+--
+-- 【回归测试】`manager/src/db/__tests__/model-bridge.test.ts` 有一条对应测试：
+-- `skipMigrate` 建一个只到 0023 的旧库 → 裸 SQL 插一条没有 tags 键的历史行 → 跑这条迁移 →
+-- 断言该行现在有 `tags: []` 且 `jobTagsFromConfig`/`loadModelSlice` 都不再抛错。跟
+-- `capabilities.ts` 那条 `#113` 回归测试同源但方向相反：那条测的是"防御性代码让历史行
+-- 不崩"，这条测的是"迁移让历史行不再是历史行"。
+UPDATE `jobs` SET `config` = json_set(`config`, '$.tags', json('[]'))
+WHERE json_extract(`config`, '$.tags') IS NULL;

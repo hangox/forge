@@ -1,0 +1,116 @@
+{
+  "$ref": "#/definitions/Runner",
+  "definitions": {
+    "Runner": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^run_[A-Za-z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hostname": {
+          "type": "string",
+          "minLength": 1
+        },
+        "httpUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "maxConcurrent": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "workspaceRoot": {
+          "type": "string",
+          "minLength": 1
+        },
+        "diskFreePct": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "diskTotalBytes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "active",
+            "disabled"
+          ]
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "online": {
+          "type": "boolean"
+        },
+        "lastHeartbeatAt": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdAt": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "hostname",
+        "httpUrl",
+        "labels",
+        "tags",
+        "maxConcurrent",
+        "workspaceRoot",
+        "diskFreePct",
+        "diskTotalBytes",
+        "state",
+        "epoch",
+        "online",
+        "lastHeartbeatAt",
+        "createdAt"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

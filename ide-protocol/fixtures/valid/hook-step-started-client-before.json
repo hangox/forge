@@ -1,0 +1,8 @@
+{
+  "event": "hook_step_started",
+  "jobId": null,
+  "on": "client",
+  "phase": "before",
+  "stepIndex": 0,
+  "attemptId": "att_1"
+}

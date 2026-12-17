@@ -1,0 +1,8 @@
+{
+  "httpStatus": 404,
+  "body": {
+    "error": "machine-readable code: LOGS_GONE",
+    "code": "LOGS_GONE"
+  },
+  "retryable": false
+}

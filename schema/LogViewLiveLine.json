@@ -1,0 +1,33 @@
+{
+  "$ref": "#/definitions/LogViewLiveLine",
+  "definitions": {
+    "LogViewLiveLine": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 524288
+        },
+        "omitted": {
+          "type": "boolean"
+        },
+        "seq": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "key",
+        "text",
+        "omitted",
+        "seq"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

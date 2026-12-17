@@ -1,0 +1,44 @@
+{
+  "$ref": "#/definitions/NativeHeartbeatResponse",
+  "definitions": {
+    "NativeHeartbeatResponse": {
+      "type": "object",
+      "properties": {
+        "acceptedEpoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "factsHash": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "fenceExecutions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "jobId": {
+                "type": "string",
+                "pattern": "^job_[A-Za-z0-9_-]+$"
+              },
+              "executionId": {
+                "type": "string",
+                "pattern": "^exe_[A-Za-z0-9_-]+$"
+              }
+            },
+            "required": [
+              "jobId",
+              "executionId"
+            ]
+          }
+        }
+      },
+      "required": [
+        "acceptedEpoch",
+        "factsHash",
+        "fenceExecutions"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

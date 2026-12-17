@@ -1,0 +1,30 @@
+{
+  "$ref": "#/definitions/CapabilityLimits",
+  "definitions": {
+    "CapabilityLimits": {
+      "type": "object",
+      "properties": {
+        "maxConcurrentStreams": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 256
+        },
+        "maxBulkStreams": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 16
+        },
+        "maxRequestBytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "maxConcurrentStreams",
+        "maxBulkStreams",
+        "maxRequestBytes"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

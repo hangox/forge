@@ -1,0 +1,9 @@
+{
+  "event": "log",
+  "jobId": "job_example",
+  "source": "ide",
+  "transport": null,
+  "stream": "stdout",
+  "seq": 1,
+  "line": "这不是 CLI/runner 日志"
+}

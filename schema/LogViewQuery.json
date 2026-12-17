@@ -1,0 +1,36 @@
+{
+  "$ref": "#/definitions/LogViewQuery",
+  "definitions": {
+    "LogViewQuery": {
+      "type": "object",
+      "properties": {
+        "follow": {
+          "type": "string",
+          "enum": [
+            "0",
+            "1"
+          ],
+          "default": "1"
+        },
+        "before": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "limitLines": {
+          "type": "number",
+          "const": 1000
+        },
+        "maxBytes": {
+          "type": "number",
+          "const": 524288
+        }
+      },
+      "required": [
+        "limitLines",
+        "maxBytes"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,25 @@
+{
+  "schemas": [
+    "artifactCompleted",
+    "artifactStarted",
+    "capabilityHandshake",
+    "completed",
+    "context",
+    "error",
+    "executionStats",
+    "hookStepFinished",
+    "hookStepStarted",
+    "ideEvent",
+    "ideEventSequence",
+    "jobSubmitted",
+    "log",
+    "pluginAuditEvent",
+    "queue",
+    "runnerAllocated",
+    "sessionStarted",
+    "status",
+    "syncCompleted",
+    "uncertain",
+    "warning"
+  ]
+}

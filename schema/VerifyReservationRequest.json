@@ -1,0 +1,38 @@
+{
+  "$ref": "#/definitions/VerifyReservationRequest",
+  "definitions": {
+    "VerifyReservationRequest": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "jobSecret": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runnerId": {
+          "type": "string",
+          "pattern": "^run_[A-Za-z0-9_-]+$"
+        },
+        "manifestVersion": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reservationId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "jobId",
+        "jobSecret",
+        "runnerId",
+        "manifestVersion",
+        "reservationId"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

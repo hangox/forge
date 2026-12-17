@@ -1,0 +1,75 @@
+{
+  "$ref": "#/definitions/status",
+  "definitions": {
+    "status": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "status"
+        },
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "jobStatus": {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "leased",
+            "syncing",
+            "ready",
+            "queued",
+            "assigned",
+            "running",
+            "succeeded",
+            "failed",
+            "expired",
+            "canceled",
+            "uncertain"
+          ]
+        },
+        "runnerPhase": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "image-build",
+                "running",
+                "collecting"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "timestamp": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errorCode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "event",
+        "jobId",
+        "jobStatus",
+        "runnerPhase",
+        "timestamp",
+        "errorCode"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

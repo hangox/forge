@@ -1,0 +1,65 @@
+-- 0032 客户端环境诊断（2026-09-16）：给 jobs 加六列——提交方那台机器上跑的 client
+-- 是什么版本/什么平台/什么系统版本、本地代码干不干净、这次是谁发起的。
+--
+-- 【它是什么、要回答什么】job 详情页此前只能显示"哪个 hostname 提交的"，出了问题
+-- （"我这里构建挂了"）根本无法先排除客户端环境那一层：他装的 client 是不是三天前的版本？
+-- 他本机有没有未提交改动？他跑在 macOS 14 还是 Ubuntu？这六列让详情页直接给出这些答案，
+-- 而不是让排障的人从"构建失败"这四个字开始猜。
+--
+-- 【🔴 可信度：客户端自报、可伪造，比 submitted_by_hostname 还低一档】hostname 至少是
+-- "机器说自己叫什么"，这六个是"客户端程序说自己是啥"。⇒ **诊断线索，不是审计证据**：
+-- 不要拿它们做归属判断（那是 workspace_tag / submitted_by_endpoint_id 的职责），也不要
+-- 基于它们做任何自动决策（"版本太旧就不许提交"之类——那是另一个决定，不在本迁移里）。
+--
+-- 【不可变性是结构性的，不靠人记得】六列只出现在 `model-bridge.ts` 的 **INSERT-only
+-- 内容块**（跟 workspace_tag 同一处），**不进 `jobToStateColumns()`**（那个是 UPDATE 与
+-- INSERT 共用的）⇒ 任何状态迁移都碰不到它们。六列同时登记进了
+-- `src/__tests__/immutable-job-columns.test.ts` 的扫描清单，将来有人写
+-- `.set({ clientGitDirty })` 会被当场拦下。理由跟 0016 那次一样：一列"提交那一刻的现场"
+-- 被任何一次 UPDATE 改写，它的语义就变成了"最近一次是什么"，而这个字段的全部价值就在于
+-- 它是前者。
+--
+-- 【为什么六列全可空、且不给默认值】可空是这一列的要点，不能退化成 ''/0 这类哨兵：
+--   client_version/…      NULL = 旧 client（或不用 CLI 的调用方）没上报这个字段；
+--   client_git_dirty      🔴 **NULL ≠ 0**：NULL = 没测出来（不是 git 工程 / git 层不可用），
+--                         0/false = 测过，且**用户自己的**代码没有未提交改动。两者在详情页上是
+--                         「未记录」和「干净」两条不同的话——合并会把"这个目录根本不是 git 仓库"
+--                         显示成"代码是干净的"，那不是少显示一条信息，是**给出一个错误的结论**
+--                         （§㉞：最危险的一类缺陷不是什么都不说，是说了但说错了）。
+--                         ⚠️ 0/false **不等于**"git status 字面为空"（2026-09-16 team-lead 拍板的
+--                         口径）：forge 首次运行自己写下的 .forge/.gitignore 在 git 里确实未提交，
+--                         但用户一个字节都没碰 ⇒ 按用户的问题回答就是干净，它和 .forge/config.toml
+--                         这两个具体路径被排除在外（判据见 crates/forge-client/src/gitlocal/status.rs
+--                         的 has_uncommitted_changes）。**入库的值不受影响，只是它的含义要说准。**
+-- 加 DEFAULT 会把第一种情况静默并进"有值但是空的"，正是这几列最不能搞错的那一条。
+--
+-- 【为什么不回填】跟 0016 一样，**不是"反正没上线"——forge 已上线、生产库有真实 job**。
+-- 而是那一刻的环境信息**没有任何人记下来**，事后补出来的只能是编的；编出来的诊断数据
+-- 比留空更糟（它看起来像实测）。旧行留 NULL 正是它的真实语义：「未记录」。
+--
+-- 【手写迁移的原因】跟 0005/0006/0007/0010/0012/0016/0020/0025/0026/0027/0031 同一个理由：
+-- `drizzle-kit generate` 在本环境需要 TTY 交互（实测报 "Interactive prompts require a TTY
+-- terminal"），**且根因更深一层**——本仓库的 `drizzle/meta/*_snapshot.json` 从 0004 之后
+-- 就没再跟上（`docs/testing/09-fast-follow-待办.md` §⑩ 记着这件事），所以即便给它一个 TTY，
+-- 它也会拿 0004 的快照去 diff，把 0005～0031 的改动重新产出成一份错误的新迁移。
+-- **那是存量问题（未修），不在本条迁移的范围内去修**；本条与前面几条先例一致：手写 SQL +
+-- 更新 `_journal.json`。结构正确性由 `src/db/__tests__/schema-migration-parity.test.ts`
+-- 兜底（它拿真实迁移链建库、与 pushSQLiteSchema 从 schema.ts 建的库做结构化比对）。
+--
+-- 【编号与 when】写这条前现查本树 `drizzle/meta/_journal.json`：32 条（idx 0..31），
+-- 最大 when=1789371965092（0031_job_reports_network_diagnosis）。本条 when 严格大于它
+-- ——drizzle 只认 journal 的 when 单调性（`created_at` 严格小于才执行），when 相等或更小
+-- 会被**静默跳过**（列不加、不报错，见 0020 文件头记的那次真实事故）。
+--
+-- 【纯新增可空列】SQLite 原生 `ADD COLUMN` 就够，不需要表重建。
+ALTER TABLE `jobs` ADD `client_version` text;
+--> statement-breakpoint
+ALTER TABLE `jobs` ADD `client_platform` text;
+--> statement-breakpoint
+ALTER TABLE `jobs` ADD `client_os_version` text;
+--> statement-breakpoint
+ALTER TABLE `jobs` ADD `client_git_commit` text;
+--> statement-breakpoint
+ALTER TABLE `jobs` ADD `client_git_dirty` integer;
+--> statement-breakpoint
+ALTER TABLE `jobs` ADD `client_invoked_via` text;

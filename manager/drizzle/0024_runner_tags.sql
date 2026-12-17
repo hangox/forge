@@ -1,0 +1,30 @@
+-- 0023 runner 调度归属标记（2026-09-06，docs/design/26 阶段 1）：给 runners 加 nullable→有默认值的
+-- `tags` 列。
+--
+-- 【它是什么】docs/design/26 准则 3：tag 表示「这台机器归谁用」，不表示「这台机器能干什么」。
+-- manager 只做集合运算：`job.tags ⊆ runner.tags` 才把该 job 派给这台 runner
+-- （manager/src/core/model/picker.ts pickFromCandidates）。manager **不验证、不发现**这台机器
+-- 是否真的具备对应能力——那是配机器的人的责任，不是系统的职责。
+--
+-- 【为什么不复用已有的 labels 列】`runners.labels` 从建库起就存在，但**从来没有任何消费方
+-- 去匹配它**——它是纯展示字段（管理页/文档示例里的 `["linux","24core"]`）。这次改动让 tags
+-- 变成调度会读的字段；如果复用 labels，以后任何人改 labels 的写入路径都可能悄悄影响调度，
+-- 而 labels 现有的全部调用点（注册请求体、native 注册）都是按"纯展示"的假设写的。两个字段
+-- 分开，各自的语义边界不会漂移。
+--
+-- 【默认值为什么是空数组，不是 NULL】现存 5 台 docker runner 从未提交过 tags，历史 job 也
+-- 从未声明过 tags。空 tags ⊆ 任何 runner.tags（空集是任何集合的子集）——默认空数组让这 5 台
+-- 机器和全部历史提交路径**不需要任何改动**就继续保持"谁提交都能接"的现状。
+--
+-- 【编号与 when】🔴 2026-09-07 重编号：本条原为 `0023_runner_tags` / when=1788163200014，
+-- 与 origin/main 上【已经应用到生产库】的 `0023_relay_group_key` 撞了同一个 when。
+-- drizzle 的判据不是文件名、不是 idx、也不是 hash——`drizzle-orm/sqlite-core/dialect.cjs:679`：
+--     if (!lastDbMigration || Number(lastDbMigration[2]) < migration.folderMillis) { ...执行... }
+-- 它只取库里 created_at 最大的那一条来比，且是【严格小于】。
+-- ⇒ when 相等 ⇒ 条件为 false ⇒ 本条被【静默跳过】，tags 列根本不会建。
+-- ⇒ 而下一条 0025_job_tags_backfill（when 更大）照常执行 ⇒ 部署全程不报错，
+--    但 manager 一启动，凡是 SELECT 到 runners.tags 的查询全部 `no such column: tags`
+--    ⇒ 所有 runner 心跳 500、集体掉线。
+-- 现在 when=1788163200015，严格大于 relay_group_key 的 1788163200014。
+-- ⚠️ 下次加迁移前，**先看 origin/main 的 journal 最大 when**，不要只看本地。
+ALTER TABLE `runners` ADD `tags` text DEFAULT '[]' NOT NULL;

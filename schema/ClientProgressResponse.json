@@ -1,0 +1,559 @@
+{
+  "$ref": "#/definitions/ClientProgressResponse",
+  "definitions": {
+    "ClientProgressResponse": {
+      "type": "object",
+      "properties": {
+        "apiVersion": {
+          "type": "number",
+          "const": 1
+        },
+        "asOfMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "jobs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "runId": {
+                "type": "string"
+              },
+              "jobId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pending": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "project": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "command": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "runner": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "startedAtMs": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lastEventAtMs": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lifecycle": {
+                "type": "string",
+                "enum": [
+                  "observing",
+                  "completed",
+                  "failed",
+                  "stopped",
+                  "unknown"
+                ]
+              },
+              "stage": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "submit",
+                      "sync",
+                      "queue",
+                      "build",
+                      "artifact",
+                      "terminal"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "enum": [
+                        "submit",
+                        "sync",
+                        "queue",
+                        "build",
+                        "artifact"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "done",
+                        "current",
+                        "failed",
+                        "stale",
+                        "canceled"
+                      ]
+                    },
+                    "durationMs": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "state",
+                    "durationMs"
+                  ]
+                },
+                "minItems": 5,
+                "maxItems": 5
+              },
+              "sync": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "phase": {
+                        "type": "string"
+                      },
+                      "bytesSent": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "bytesTotal": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "throughputBytesPerSecond": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "etaMs": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "elapsedMs": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "phase",
+                      "bytesSent",
+                      "bytesTotal",
+                      "throughputBytesPerSecond",
+                      "etaMs",
+                      "elapsedMs"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "syncFinal": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "bytesSent": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "bytesTotal": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "throughputBytesPerSecond": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "etaMs": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "elapsedMs": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "bytesSent",
+                      "bytesTotal",
+                      "throughputBytesPerSecond",
+                      "etaMs",
+                      "elapsedMs"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "pull": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "index": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "full",
+                          "delta"
+                        ]
+                      },
+                      "bytesReceived": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "bytesTotal": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "throughputBytesPerSecond": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "etaMs": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "elapsedMs": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "index",
+                      "mode",
+                      "bytesReceived",
+                      "bytesTotal",
+                      "throughputBytesPerSecond",
+                      "etaMs",
+                      "elapsedMs"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lastLog": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "line": {
+                        "type": "string"
+                      },
+                      "atMs": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "seq": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "client",
+                          "runner"
+                        ]
+                      },
+                      "stream": {
+                        "type": "string",
+                        "enum": [
+                          "stdout",
+                          "stderr"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "line",
+                      "atMs",
+                      "seq",
+                      "source",
+                      "stream"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lastLogs": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "line": {
+                          "type": "string"
+                        },
+                        "atMs": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "client",
+                            "runner"
+                          ]
+                        },
+                        "stream": {
+                          "type": "string",
+                          "enum": [
+                            "stdout",
+                            "stderr"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "line",
+                        "atMs",
+                        "source",
+                        "stream"
+                      ]
+                    },
+                    "maxItems": 3
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "queue": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "position": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "scope": {
+                        "type": "string",
+                        "enum": [
+                          "workspace",
+                          "runner"
+                        ]
+                      },
+                      "etaSeconds": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "position",
+                      "scope",
+                      "etaSeconds"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "terminal": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "outcome": {
+                        "type": "string"
+                      },
+                      "exitCode": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "finishedAtMs": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "outcome",
+                      "exitCode",
+                      "finishedAtMs"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "availability": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "missing",
+                  "unreadable",
+                  "unsupported",
+                  "legacy"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stale": {
+                "type": "boolean"
+              },
+              "unknownStatus": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "runId",
+              "jobId",
+              "pending",
+              "status",
+              "project",
+              "command",
+              "runner",
+              "startedAtMs",
+              "lastEventAtMs",
+              "lifecycle",
+              "stage",
+              "steps",
+              "sync",
+              "syncFinal",
+              "pull",
+              "lastLog",
+              "lastLogs",
+              "queue",
+              "terminal",
+              "availability",
+              "reason",
+              "stale",
+              "unknownStatus"
+            ]
+          }
+        }
+      },
+      "required": [
+        "apiVersion",
+        "asOfMs",
+        "jobs"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

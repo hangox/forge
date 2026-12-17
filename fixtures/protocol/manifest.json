@@ -1,0 +1,2776 @@
+{
+  "fixtures": [
+    {
+      "id": "manager-runner.execution-plan.conflicting-command",
+      "file": "invalid/manager-runner/job-spec-conflicting-command.json",
+      "schema": "JobSpec",
+      "valid": false,
+      "assertions": [
+        "command 与 executionPlan 不能同时出现"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-runner.execution-plan.v1",
+      "file": "valid/manager-runner/job-spec-execution-plan.json",
+      "schema": "JobSpec",
+      "valid": true,
+      "assertions": [
+        "command.length=0",
+        "executionPlan.script.length=2",
+        "executionPlan.beforeScript.length=1"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-client.execution-plan.v1",
+      "file": "valid/manager-client/create-build-execution-plan.json",
+      "schema": "CreateBuildRequest",
+      "valid": true,
+      "assertions": [
+        "command.length=0",
+        "config.executionPlan.script.length=2"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-client.execution-plan.conflicting-command",
+      "file": "invalid/manager-client/execution-plan-conflicting-command.json",
+      "schema": "CreateBuildRequest",
+      "valid": false,
+      "assertions": [
+        "command 与 executionPlan 互斥"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-runner.empty-command",
+      "file": "invalid/manager-runner/job-spec-empty-command.json",
+      "schema": "JobSpec",
+      "valid": false,
+      "assertions": [
+        "不能缺少两种命令来源"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-runner.execution-plan.nul",
+      "file": "invalid/manager-runner/job-spec-plan-nul.json",
+      "schema": "JobSpec",
+      "valid": false,
+      "assertions": [
+        "argv 不得含 NUL"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-client.create-build.leased.v1",
+      "file": "valid/manager-client/create-build-leased.json",
+      "schema": "CreateBuildResponse",
+      "valid": true,
+      "assertions": [
+        "status=leased",
+        "runner!=null",
+        "wsPath!=null",
+        "leaseUntil!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-client.create-build.waiting.v1",
+      "file": "valid/manager-client/create-build-waiting.json",
+      "schema": "CreateBuildResponse",
+      "valid": true,
+      "assertions": [
+        "status=waiting",
+        "runner=null",
+        "wsPath=null",
+        "leaseUntil=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-client.build-snapshot.running.v1",
+      "file": "valid/manager-client/build-snapshot-running.json",
+      "schema": "BuildSnapshot",
+      "valid": true,
+      "assertions": [
+        "status=running",
+        "runner!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-client.build-snapshot.uncertain.v1",
+      "file": "valid/manager-client/build-snapshot-uncertain.json",
+      "schema": "BuildSnapshot",
+      "valid": true,
+      "assertions": [
+        "uncertainSince!=null",
+        "status!=failed"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-client.build-snapshot.waiting.v1",
+      "file": "valid/manager-client/build-snapshot-waiting.json",
+      "schema": "BuildSnapshot",
+      "valid": true,
+      "assertions": [
+        "status=waiting",
+        "runner=null",
+        "workspaceQueuePosition!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-client.build-snapshot.queued.v1",
+      "file": "valid/manager-client/build-snapshot-queued.json",
+      "schema": "BuildSnapshot",
+      "valid": true,
+      "assertions": [
+        "status=queued",
+        "runnerQueuePosition!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-client.ready-with-reservation.v1",
+      "file": "valid/manager-client/ready-with-reservation.json",
+      "schema": "PostReadyRequest",
+      "valid": true,
+      "assertions": [
+        "manifestVersion=44",
+        "reservationId=rsv_7h3k9m2p"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-client.put-lease-response.v1",
+      "file": "valid/client-runner/put-lease-response.json",
+      "schema": "PutLeaseResponse",
+      "valid": true,
+      "assertions": [
+        "leaseUntil!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-client.build-snapshot.running.as-snapshot-event.v1",
+      "file": "valid/manager-client/build-snapshot-running.json",
+      "schema": "SnapshotEvent",
+      "valid": true,
+      "assertions": [
+        "status=running",
+        "runner!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "native.create-simulator-build.v2",
+      "file": "valid/native/create-simulator-build.json",
+      "schema": "CreateNativeBuildRequest",
+      "valid": true,
+      "assertions": [
+        "target=ios.simulator-build",
+        "simulatorHostArch=arm64"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "native.runner-facts.snapshot.v2",
+      "file": "valid/native/runner-fact-snapshot.json",
+      "schema": "RunnerFactSnapshot",
+      "valid": true,
+      "assertions": [
+        "xcodeBuildVersion=17C519",
+        "simulatorRuntimeInstalled=true",
+        "metalToolchainInstalled=true",
+        "cocoaPods.ready=true",
+        "signing.ready=true"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "native.job-spec.simulator.v2",
+      "file": "valid/native/native-job-spec-simulator.json",
+      "schema": "NativeJobSpecV1",
+      "valid": true,
+      "assertions": [
+        "target=ios.simulator-build",
+        "simulatorHostArch=arm64",
+        "selectedRunnerEpoch=7",
+        "selectedFactsHash!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "native.create-simulator-without-host-arch.invalid.v2",
+      "file": "invalid/native/create-simulator-without-host-arch.json",
+      "schema": "CreateNativeBuildRequest",
+      "valid": false,
+      "assertions": [
+        "simulator target requires client install-host arch"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "native.create-device-with-host-arch.invalid.v2",
+      "file": "invalid/native/create-device-with-host-arch.json",
+      "schema": "CreateNativeBuildRequest",
+      "valid": false,
+      "assertions": [
+        "only simulator target accepts simulatorHostArch"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-runner.register-runner.v1",
+      "file": "valid/manager-runner/register-runner.json",
+      "schema": "RegisterRunnerResponse",
+      "valid": true,
+      "assertions": [],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-runner.heartbeat.active.v1",
+      "file": "valid/manager-runner/heartbeat-active.json",
+      "schema": "HeartbeatRequest",
+      "valid": true,
+      "assertions": [
+        "epoch=7",
+        "activeJobs.length=1"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-runner.heartbeat.reconcile-response.v1",
+      "file": "valid/manager-runner/heartbeat-reconcile-response.json",
+      "schema": "HeartbeatResponse",
+      "valid": true,
+      "assertions": [
+        "activeReservations.length=1"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-runner.job-spec.dockerfile.v1",
+      "file": "valid/manager-runner/job-spec-dockerfile.json",
+      "schema": "JobSpec",
+      "valid": true,
+      "assertions": [
+        "deviceId!=null",
+        "project!=null",
+        "executionId!=null",
+        "reservationId!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-runner.result.succeeded.v1",
+      "file": "valid/manager-runner/result-succeeded.json",
+      "schema": "PostJobResultRequest",
+      "valid": true,
+      "assertions": [
+        "status=succeeded",
+        "executionId!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-runner.result.stale.v1",
+      "file": "valid/manager-runner/result-stale.json",
+      "schema": "PostJobResultResponse",
+      "valid": true,
+      "assertions": [
+        "stale=true",
+        "finalStatus=canceled"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-runner.verify-reservation.request.v1",
+      "file": "valid/manager-runner/verify-reservation-request.json",
+      "schema": "VerifyReservationRequest",
+      "valid": true,
+      "assertions": [
+        "manifestVersion=44",
+        "reservationId=rsv_7h3k9m2p"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-runner.verify-reservation.response.v1",
+      "file": "valid/manager-runner/verify-reservation-response.json",
+      "schema": "VerifyReservationResponse",
+      "valid": true,
+      "assertions": [
+        "ok=true",
+        "projectId=prj_k3jf9s02mfk1"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-runner.post-job-status.assigned.v1",
+      "file": "valid/manager-runner/post-job-status-request-assigned.json",
+      "schema": "PostJobStatusRequest",
+      "valid": true,
+      "assertions": [
+        "status=assigned",
+        "phase=image-build"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "manager-runner.post-job-status.running.v1",
+      "file": "valid/manager-runner/post-job-status-request-running.json",
+      "schema": "PostJobStatusRequest",
+      "valid": true,
+      "assertions": [
+        "status=running"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "client-runner.workspace-init.request.v1",
+      "file": "valid/client-runner/workspace-init.json",
+      "schema": "WorkspaceInitRequest",
+      "valid": true,
+      "assertions": [
+        "syncRulesHash!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "client-runner.workspace-init.response.v1",
+      "file": "valid/client-runner/workspace-init-response.json",
+      "schema": "WorkspaceInitResponse",
+      "valid": true,
+      "assertions": [
+        "rebuilt=true"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "client-runner.manifest-with-mode.v1",
+      "file": "valid/client-runner/manifest-with-mode.json",
+      "schema": "ManifestResponse",
+      "valid": true,
+      "assertions": [
+        "entries[1].mode=493"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "client-runner.changeset-meta.v1",
+      "file": "valid/client-runner/changeset-meta.json",
+      "schema": "ChangesetMeta",
+      "valid": true,
+      "assertions": [
+        "baseVersion=42",
+        "upserts.length=1",
+        "deletes.length=1"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "client-runner.reserve.v1",
+      "file": "valid/client-runner/reserve.json",
+      "schema": "ReserveResponse",
+      "valid": true,
+      "assertions": [
+        "manifestVersion=44"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "client-runner.reserve.request.v1",
+      "file": "valid/client-runner/reserve-request.json",
+      "schema": "ReserveRequest",
+      "valid": true,
+      "assertions": [
+        "manifestVersion=44"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "client-runner.git-refs.v1",
+      "file": "valid/client-runner/git-refs.json",
+      "schema": "GitRefsResponse",
+      "valid": true,
+      "assertions": [],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "client-runner.git-bundle-apply.v1",
+      "file": "valid/client-runner/git-bundle-apply.json",
+      "schema": "GitBundleApplyResponse",
+      "valid": true,
+      "assertions": [
+        "applied=true"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "client-runner.git-base.request.v1",
+      "file": "valid/client-runner/git-base-request.json",
+      "schema": "GitBaseRequest",
+      "valid": true,
+      "assertions": [],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "client-runner.git-base.response.v1",
+      "file": "valid/client-runner/git-base.json",
+      "schema": "GitBaseResponse",
+      "valid": true,
+      "assertions": [
+        "manifestVersion=44"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "network.endpoint-descriptor.v1",
+      "file": "valid/network/endpoint-descriptor.json",
+      "schema": "EndpointDescriptor",
+      "valid": true,
+      "assertions": [
+        "relayUrls.length=1",
+        "dataPlaneVersions.length=1"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "network.challenge-response.v1",
+      "file": "valid/network/network-challenge-response.json",
+      "schema": "NetworkChallengeResponse",
+      "valid": true,
+      "assertions": [
+        "challengeId!=null",
+        "expiresAt!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "network.bind-endpoint-request.v1",
+      "file": "valid/network/bind-network-endpoint-request.json",
+      "schema": "BindNetworkEndpointRequest",
+      "valid": true,
+      "assertions": [
+        "endpointId!=null",
+        "challengeId!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "network.bind-endpoint-response.v1",
+      "file": "valid/network/bind-network-endpoint-response.json",
+      "schema": "BindNetworkEndpointResponse",
+      "valid": true,
+      "assertions": [
+        "endpointId!=null",
+        "boundAt!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "network.parameters-response.v1",
+      "file": "valid/network/network-parameters-response.json",
+      "schema": "NetworkParametersResponse",
+      "valid": true,
+      "assertions": [
+        "dataPlaneWireVersion=1",
+        "capabilityKeys.length=1"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "network.capability-workspace.v1",
+      "file": "valid/network/capability-workspace.json",
+      "schema": "DataCapabilityPayload",
+      "valid": true,
+      "assertions": [
+        "scope=workspace",
+        "jobId=null",
+        "operations.length=3"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "network.capability-job.v1",
+      "file": "valid/network/capability-job.json",
+      "schema": "DataCapabilityPayload",
+      "valid": true,
+      "assertions": [
+        "scope=job",
+        "jobId!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "network.issue-workspace-capability-request.v1",
+      "file": "valid/network/issue-workspace-capability-request.json",
+      "schema": "IssueWorkspaceCapabilityRequest",
+      "valid": true,
+      "assertions": [
+        "project!=null",
+        "operations.length=3",
+        "dataPlaneVersion=1"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "network.issue-workspace-capability-response.v1",
+      "file": "valid/network/issue-workspace-capability-response.json",
+      "schema": "IssueWorkspaceCapabilityResponse",
+      "valid": true,
+      "assertions": [
+        "runnerId!=null",
+        "expiresAt!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "network.issue-job-capability-request.v1",
+      "file": "valid/network/issue-job-capability-request.json",
+      "schema": "IssueJobCapabilityRequest",
+      "valid": true,
+      "assertions": [
+        "operations.length=2",
+        "dataPlaneVersion=1"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "network.issue-job-capability-response.v1",
+      "file": "valid/network/issue-job-capability-response.json",
+      "schema": "IssueJobCapabilityResponse",
+      "valid": true,
+      "assertions": [
+        "runnerId!=null",
+        "expiresAt!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "health.runner-healthz.ok.v1",
+      "file": "valid/health/runner-healthz-ok.json",
+      "schema": "RunnerHealthz",
+      "valid": true,
+      "assertions": [
+        "status=ok",
+        "camelCase"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "health.runner-healthz.degraded.v1",
+      "file": "valid/health/runner-healthz-degraded.json",
+      "schema": "RunnerHealthz",
+      "valid": true,
+      "assertions": [
+        "status=degraded",
+        "managerReachable=false"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "admin-debug.runner-debug-state.v1",
+      "file": "valid/admin-debug/runner-debug-state.json",
+      "schema": "RunnerDebugStateResponse",
+      "valid": true,
+      "assertions": [],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "admin-debug.runner-debug-workspace.v1",
+      "file": "valid/admin-debug/runner-debug-workspace.json",
+      "schema": "RunnerDebugWorkspaceResponse",
+      "valid": true,
+      "assertions": [
+        "buildLocked=true"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "admin-debug.manager-debug-job.v1",
+      "file": "valid/admin-debug/manager-debug-job.json",
+      "schema": "DebugJobResponse",
+      "valid": true,
+      "assertions": [
+        "fence.cancelFenced=false"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "admin-debug.manager-debug-queues.v1",
+      "file": "valid/admin-debug/manager-debug-queues.json",
+      "schema": "DebugQueuesResponse",
+      "valid": true,
+      "assertions": [
+        "workspaceQueues[0].waiting.length=2"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "admin-debug.manager-debug-runner.v1",
+      "file": "valid/admin-debug/manager-debug-runner.json",
+      "schema": "DebugRunnerResponse",
+      "valid": true,
+      "assertions": [
+        "online=true"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "admin-debug.list-api-runners.v1",
+      "file": "valid/admin-debug/list-api-runners.json",
+      "schema": "ListApiRunnersResponse",
+      "valid": true,
+      "assertions": [
+        "items.length=1",
+        "items[0].diskFreePct=62.5"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "events.allocated.v1",
+      "file": "valid/events/allocated.json",
+      "schema": "AllocatedEvent",
+      "valid": true,
+      "assertions": [],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "events.queue.waiting.v1",
+      "file": "valid/events/queue-waiting.json",
+      "schema": "QueueEvent",
+      "valid": true,
+      "assertions": [
+        "workspaceQueuePosition!=null",
+        "runnerQueuePosition=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "events.queue.runner.v1",
+      "file": "valid/events/queue-runner.json",
+      "schema": "QueueEvent",
+      "valid": true,
+      "assertions": [
+        "workspaceQueuePosition=null",
+        "runnerQueuePosition!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "events.uncertain.v1",
+      "file": "valid/events/uncertain.json",
+      "schema": "UncertainEvent",
+      "valid": true,
+      "assertions": [],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "events.done.v1",
+      "file": "valid/events/done.json",
+      "schema": "DoneEvent",
+      "valid": true,
+      "assertions": [
+        "status=succeeded"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "events.status.v1",
+      "file": "valid/events/status.json",
+      "schema": "StatusEvent",
+      "valid": true,
+      "assertions": [
+        "status=running"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "events.log.v1",
+      "file": "valid/events/log.json",
+      "schema": "LogEvent",
+      "valid": true,
+      "assertions": [
+        "seq=187"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.execution-lost.v1",
+      "file": "valid/errors/execution-lost.json",
+      "schema": "DoneEvent",
+      "valid": true,
+      "assertions": [
+        "errorCode=EXECUTION_LOST",
+        "status=failed"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.network.capability-workspace-with-job.v1",
+      "file": "invalid/network/capability-workspace-with-job.json",
+      "schema": "DataCapabilityPayload",
+      "valid": false,
+      "assertions": [
+        "workspace scope must have jobId=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.network.capability-job-without-job.v1",
+      "file": "invalid/network/capability-job-without-job.json",
+      "schema": "DataCapabilityPayload",
+      "valid": false,
+      "assertions": [
+        "job scope must have jobId!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.network.capability-workspace-forbidden-op.v1",
+      "file": "invalid/network/capability-workspace-forbidden-op.json",
+      "schema": "DataCapabilityPayload",
+      "valid": false,
+      "assertions": [
+        "workspace scope must not contain proxy.tcp"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.network.capability-expiry-not-after.v1",
+      "file": "invalid/network/capability-expiry-not-after.json",
+      "schema": "DataCapabilityPayload",
+      "valid": false,
+      "assertions": [
+        "expiresAt must be after notBefore"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.network.capability-unknown-operation.v1",
+      "file": "invalid/network/capability-unknown-operation.json",
+      "schema": "DataCapabilityPayload",
+      "valid": false,
+      "assertions": [
+        "unknown operation rejected"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.network.endpoint-descriptor-bad-endpoint-id.v1",
+      "file": "invalid/network/endpoint-descriptor-bad-endpoint-id.json",
+      "schema": "EndpointDescriptor",
+      "valid": false,
+      "assertions": [
+        "endpointId must be 64 lowercase hex"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.camel-case.job-spec-snake-case.v1",
+      "file": "invalid/camel-case/job_spec_snake_case.json",
+      "schema": "JobSpec",
+      "valid": false,
+      "assertions": [
+        "snake_case keys rejected"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.camel-case.heartbeat-snake-case.v1",
+      "file": "invalid/camel-case/heartbeat_snake_case.json",
+      "schema": "HeartbeatRequest",
+      "valid": false,
+      "assertions": [
+        "snake_case keys rejected"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.conditional.waiting-with-runner.v1",
+      "file": "invalid/conditional/waiting_with_runner.json",
+      "schema": "CreateBuildResponse",
+      "valid": false,
+      "assertions": [
+        "status=waiting must have runner=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.conditional.leased-without-runner.v1",
+      "file": "invalid/conditional/leased_without_runner.json",
+      "schema": "CreateBuildResponse",
+      "valid": false,
+      "assertions": [
+        "status=leased must have runner!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.conditional.ready-without-reservation.v1",
+      "file": "invalid/conditional/ready_without_reservation.json",
+      "schema": "PostReadyRequest",
+      "valid": false,
+      "assertions": [
+        "reservationId missing"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.conditional.result-without-execution-id.v1",
+      "file": "invalid/conditional/result_without_execution_id.json",
+      "schema": "PostJobResultRequest",
+      "valid": false,
+      "assertions": [
+        "executionId missing"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.conditional.list-api-runners-out-of-range-disk-free-pct.v1",
+      "file": "invalid/conditional/list-api-runners-out-of-range-disk-free-pct.json",
+      "schema": "ListApiRunnersResponse",
+      "valid": false,
+      "assertions": [
+        "items[0].diskFreePct=150 超出 0..=100（容器级联校验：数组元素类型是 typify 独立生成的 ListApiRunnersResponseItemsItem，不是 Runner）"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.enum.unknown-job-status.v1",
+      "file": "invalid/enum/unknown-job-status.json",
+      "schema": "BuildSnapshot",
+      "valid": false,
+      "assertions": [
+        "status=\"pending\" not in 11-value enum"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.enum.unknown-sync-mode.v1",
+      "file": "invalid/enum/unknown-sync-mode.json",
+      "schema": "PostReadyRequest",
+      "valid": false,
+      "assertions": [
+        "syncStats.mode=\"rsync\" not in enum"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.security.unsafe-mode-setuid.v1",
+      "file": "invalid/security/unsafe-mode-setuid.json",
+      "schema": "ManifestEntry",
+      "valid": false,
+      "assertions": [
+        "mode=2541 (0o4755, setuid bit) exceeds 0o777"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.security.docker-args-privileged.v1",
+      "file": "invalid/security/docker-args-privileged.json",
+      "schema": "CreateBuildRequest",
+      "valid": false,
+      "assertions": [
+        "dockerArgs.privileged is not an allowed key"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.security.changeset-meta-unsafe-mode-setuid.v1",
+      "file": "invalid/security/changeset-meta-unsafe-mode-setuid.json",
+      "schema": "ChangesetMeta",
+      "valid": false,
+      "assertions": [
+        "upserts[0].mode=2541 (0o4755, setuid bit) exceeds 0o777"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.security.manifest-response-unsafe-mode-setuid.v1",
+      "file": "invalid/security/manifest-response-unsafe-mode-setuid.json",
+      "schema": "ManifestResponse",
+      "valid": false,
+      "assertions": [
+        "entries[0].mode=2541 (0o4755, setuid bit) exceeds 0o777"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.conditional.build-snapshot-waiting-with-runner.v1",
+      "file": "invalid/conditional/build-snapshot-waiting-with-runner.json",
+      "schema": "BuildSnapshot",
+      "valid": false,
+      "assertions": [
+        "status=waiting must have runner=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.conditional.build-snapshot-waiting-with-runner.as-snapshot-event.v1",
+      "file": "invalid/conditional/build-snapshot-waiting-with-runner.json",
+      "schema": "SnapshotEvent",
+      "valid": false,
+      "assertions": [
+        "status=waiting must have runner=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.conditional.build-snapshot-waiting-without-queue-position.v1",
+      "file": "invalid/conditional/build-snapshot-waiting-without-queue-position.json",
+      "schema": "BuildSnapshot",
+      "valid": false,
+      "assertions": [
+        "status=waiting must have workspaceQueuePosition!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.conditional.build-snapshot-running-without-runner.v1",
+      "file": "invalid/conditional/build-snapshot-running-without-runner.json",
+      "schema": "BuildSnapshot",
+      "valid": false,
+      "assertions": [
+        "status!=waiting must have runner!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.conditional.build-snapshot-queued-without-runner-queue-position.v1",
+      "file": "invalid/conditional/build-snapshot-queued-without-runner-queue-position.json",
+      "schema": "BuildSnapshot",
+      "valid": false,
+      "assertions": [
+        "status=queued must have runnerQueuePosition!=null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.conditional.build-snapshot-both-queue-positions-set.v1",
+      "file": "invalid/conditional/build-snapshot-both-queue-positions-set.json",
+      "schema": "BuildSnapshot",
+      "valid": false,
+      "assertions": [
+        "workspaceQueuePosition and runnerQueuePosition cannot both be non-null"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.conditional.reserve-request-old-version-field.v1",
+      "file": "invalid/conditional/reserve-request-old-version-field.json",
+      "schema": "ReserveRequest",
+      "valid": false,
+      "assertions": [
+        "old field name \"version\" rejected, must be manifestVersion"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.conditional.verify-reservation-request-old-version-field.v1",
+      "file": "invalid/conditional/verify-reservation-request-old-version-field.json",
+      "schema": "VerifyReservationRequest",
+      "valid": false,
+      "assertions": [
+        "old field name \"version\" rejected, must be manifestVersion"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "invalid.conditional.post-job-status-assigned-without-phase.v1",
+      "file": "invalid/conditional/post-job-status-request-assigned-without-phase.json",
+      "schema": "PostJobStatusRequest",
+      "valid": false,
+      "assertions": [
+        "status=assigned must have phase"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.already-reserved.v1",
+      "file": "valid/errors/already-reserved.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.already-terminal.v1",
+      "file": "valid/errors/already-terminal.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.artifact-gone.v1",
+      "file": "valid/errors/artifact-gone.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.artifact-leaf-path-missing.v1",
+      "file": "valid/errors/artifact-leaf-path-missing.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.artifact-not-a-file.v1",
+      "file": "valid/errors/artifact-not-a-file.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.bad-bootstrap.v1",
+      "file": "valid/errors/bad-bootstrap.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.bad-job-secret.v1",
+      "file": "valid/errors/bad-job-secret.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.bad-release-key.v1",
+      "file": "valid/errors/bad-release-key.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.bad-token.v1",
+      "file": "valid/errors/bad-token.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.bundle-invalid.v1",
+      "file": "valid/errors/bundle-invalid.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.capability-key-unavailable.v1",
+      "file": "valid/errors/capability-key-unavailable.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.challenge-consumed.v1",
+      "file": "valid/errors/challenge-consumed.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.challenge-expired.v1",
+      "file": "valid/errors/challenge-expired.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.challenge-not-found.v1",
+      "file": "valid/errors/challenge-not-found.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.checkout-conflict.v1",
+      "file": "valid/errors/checkout-conflict.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.cleanup-phrase-mismatch.v1",
+      "file": "valid/errors/cleanup-phrase-mismatch.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.cleanup-preview-consumed.v1",
+      "file": "valid/errors/cleanup-preview-consumed.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.cleanup-preview-expired.v1",
+      "file": "valid/errors/cleanup-preview-expired.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.client-execution-plan-unsupported.v1",
+      "file": "valid/errors/client-execution-plan-unsupported.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.client-release-file-missing.v1",
+      "file": "valid/errors/client-release-file-missing.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.client-release-storage-unconfigured.v1",
+      "file": "valid/errors/client-release-storage-unconfigured.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.debug-code-expired.v1",
+      "file": "valid/errors/debug-code-expired.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.debug-code-invalid.v1",
+      "file": "valid/errors/debug-code-invalid.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.debug-rate-limited.v1",
+      "file": "valid/errors/debug-rate-limited.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.debug-session-id-taken.v1",
+      "file": "valid/errors/debug-session-id-taken.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.debug-session-locked.v1",
+      "file": "valid/errors/debug-session-locked.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.debug-session-taken.v1",
+      "file": "valid/errors/debug-session-taken.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.debug-ttl-out-of-range.v1",
+      "file": "valid/errors/debug-ttl-out-of-range.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.disk-full.v1",
+      "file": "valid/errors/disk-full.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.empty-tags-requires-confirmation.v1",
+      "file": "valid/errors/empty-tags-requires-confirmation.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.endpoint-already-bound.v1",
+      "file": "valid/errors/endpoint-already-bound.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.endpoint-mismatch.v1",
+      "file": "valid/errors/endpoint-mismatch.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.endpoint-not-bound.v1",
+      "file": "valid/errors/endpoint-not-bound.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.endpoint-proof-invalid.v1",
+      "file": "valid/errors/endpoint-proof-invalid.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.endpoint-rotation-requires-confirmation.v1",
+      "file": "valid/errors/endpoint-rotation-requires-confirmation.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.hash-mismatch.v1",
+      "file": "valid/errors/hash-mismatch.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.invalid-body.v1",
+      "file": "valid/errors/invalid-body.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.invalid-client-version.v1",
+      "file": "valid/errors/invalid-client-version.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.invalid-relay-url.v1",
+      "file": "valid/errors/invalid-relay-url.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.job-not-found.v1",
+      "file": "valid/errors/job-not-found.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.job-spec-invalid.v1",
+      "file": "valid/errors/job-spec-invalid.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.job-unknown.v1",
+      "file": "valid/errors/job-unknown.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.lease-expired.v1",
+      "file": "valid/errors/lease-expired.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.logs-gone.v1",
+      "file": "valid/errors/logs-gone.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.logs-never-produced.v1",
+      "file": "valid/errors/logs-never-produced.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.logs-not-started.v1",
+      "file": "valid/errors/logs-not-started.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.name-taken.v1",
+      "file": "valid/errors/name-taken.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.native-protocol-incompatible.v1",
+      "file": "valid/errors/native-protocol-incompatible.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.native-runner-pin-not-found.v1",
+      "file": "valid/errors/native-runner-pin-not-found.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.native-runner-pin-unavailable.v1",
+      "file": "valid/errors/native-runner-pin-unavailable.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.native-signing-scope-required.v1",
+      "file": "valid/errors/native-signing-scope-required.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.native-target-forbidden.v1",
+      "file": "valid/errors/native-target-forbidden.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.need-objects.v1",
+      "file": "valid/errors/need-objects.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.no-compatible-native-runner.v1",
+      "file": "valid/errors/no-compatible-native-runner.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.no-runner.v1",
+      "file": "valid/errors/no-runner.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.no-workspace.v1",
+      "file": "valid/errors/no-workspace.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.non-git-workspace.v1",
+      "file": "valid/errors/non-git-workspace.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.not-found.v1",
+      "file": "valid/errors/not-found.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.not-uncertain.v1",
+      "file": "valid/errors/not-uncertain.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.observation-conflict.v1",
+      "file": "valid/errors/observation-conflict.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.operation-forbidden.v1",
+      "file": "valid/errors/operation-forbidden.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.policy-command.v1",
+      "file": "valid/errors/policy-command.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.policy-docker-args.v1",
+      "file": "valid/errors/policy-docker-args.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.policy-image.v1",
+      "file": "valid/errors/policy-image.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.project-has-active-jobs.v1",
+      "file": "valid/errors/project-has-active-jobs.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.relay-group-too-large.v1",
+      "file": "valid/errors/relay-group-too-large.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.relay-in-use.v1",
+      "file": "valid/errors/relay-in-use.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.release-asset-conflict.v1",
+      "file": "valid/errors/release-asset-conflict.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.release-cas-conflict.v1",
+      "file": "valid/errors/release-cas-conflict.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.release-download-busy.v1",
+      "file": "valid/errors/release-download-busy.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.release-incomplete.v1",
+      "file": "valid/errors/release-incomplete.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.release-store-empty.v1",
+      "file": "valid/errors/release-store-empty.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.release-wrong-state.v1",
+      "file": "valid/errors/release-wrong-state.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.report-delete-failed.v1",
+      "file": "valid/errors/report-delete-failed.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.report-storage-full.v1",
+      "file": "valid/errors/report-storage-full.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.report-storage-unconfigured.v1",
+      "file": "valid/errors/report-storage-unconfigured.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.report-too-large.v1",
+      "file": "valid/errors/report-too-large.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.reservation-mismatch.v1",
+      "file": "valid/errors/reservation-mismatch.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.reservation-required.v1",
+      "file": "valid/errors/reservation-required.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.role-forbidden.v1",
+      "file": "valid/errors/role-forbidden.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.rules-mismatch.v1",
+      "file": "valid/errors/rules-mismatch.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.runner-capability-incompatible.v1",
+      "file": "valid/errors/runner-capability-incompatible.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.runner-capability-unavailable.v1",
+      "file": "valid/errors/runner-capability-unavailable.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.runner-capability-unsupported.v1",
+      "file": "valid/errors/runner-capability-unsupported.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.runner-endpoint-relay-limit-exceeded.v1",
+      "file": "valid/errors/runner-endpoint-relay-limit-exceeded.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.runner-endpoint-stale.v1",
+      "file": "valid/errors/runner-endpoint-stale.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.runner-protocol-incompatible.v1",
+      "file": "valid/errors/runner-protocol-incompatible.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.runner-request-failed.v1",
+      "file": "valid/errors/runner-request-failed.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.runner-tag-unsatisfied.v1",
+      "file": "valid/errors/runner-tag-unsatisfied.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.runner-unreachable.v1",
+      "file": "valid/errors/runner-unreachable.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.stale-runner-epoch.v1",
+      "file": "valid/errors/stale-runner-epoch.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.sync-rules-hash-mismatch.v1",
+      "file": "valid/errors/sync-rules-hash-mismatch.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.too-large.v1",
+      "file": "valid/errors/too-large.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.unsupported-client-platform.v1",
+      "file": "valid/errors/unsupported-client-platform.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.version-mismatch.v1",
+      "file": "valid/errors/version-mismatch.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.version-moved.v1",
+      "file": "valid/errors/version-moved.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.workspace-locked.v1",
+      "file": "valid/errors/workspace-locked.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.workspace-reserved.v1",
+      "file": "valid/errors/workspace-reserved.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.wrong-runner.v1",
+      "file": "valid/errors/wrong-runner.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    },
+    {
+      "id": "errors.wrong-state.v1",
+      "file": "valid/errors/wrong-state.json",
+      "schema": "ErrorFixture",
+      "valid": true,
+      "assertions": [
+        "httpStatus matches code (ERROR_HTTP_STATUS)"
+      ],
+      "consumers": [
+        "manager",
+        "runner",
+        "client"
+      ]
+    }
+  ]
+}

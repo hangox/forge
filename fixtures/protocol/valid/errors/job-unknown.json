@@ -1,0 +1,8 @@
+{
+  "httpStatus": 404,
+  "body": {
+    "error": "machine-readable code: JOB_UNKNOWN",
+    "code": "JOB_UNKNOWN"
+  },
+  "retryable": false
+}

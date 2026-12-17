@@ -1,0 +1,8 @@
+{
+  "httpStatus": 500,
+  "body": {
+    "error": "machine-readable code: JOB_SPEC_INVALID",
+    "code": "JOB_SPEC_INVALID"
+  },
+  "retryable": false
+}

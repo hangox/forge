@@ -1,0 +1,81 @@
+{
+  "$ref": "#/definitions/DebugQueuesResponse",
+  "definitions": {
+    "DebugQueuesResponse": {
+      "type": "object",
+      "properties": {
+        "workspaceQueues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "project": {
+                "type": "string",
+                "minLength": 1
+              },
+              "active": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^job_[A-Za-z0-9_-]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "waiting": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^job_[A-Za-z0-9_-]+$"
+                }
+              }
+            },
+            "required": [
+              "project",
+              "active",
+              "waiting"
+            ]
+          }
+        },
+        "runnerQueues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "runnerId": {
+                "type": "string",
+                "pattern": "^run_[A-Za-z0-9_-]+$"
+              },
+              "queued": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^job_[A-Za-z0-9_-]+$"
+                }
+              },
+              "assignedOrRunning": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^job_[A-Za-z0-9_-]+$"
+                }
+              }
+            },
+            "required": [
+              "runnerId",
+              "queued",
+              "assignedOrRunning"
+            ]
+          }
+        }
+      },
+      "required": [
+        "workspaceQueues",
+        "runnerQueues"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

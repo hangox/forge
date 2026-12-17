@@ -1,0 +1,186 @@
+[package]
+name = "forge-client"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "forge"
+path = "src/main.rs"
+
+# 测试专用 rendezvous（design/43 R05）：编译期激活，非 default。
+# 正式发行 `cargo build --release` 不启用，代码完全不编译。
+# QA 测试镜像显式 `cargo build --features test-hooks`。
+[features]
+default = []
+test-hooks = []
+
+[dependencies]
+forge-proto = { path = "../forge-proto" }
+# D 档 T15（13-03 §3）：Iroh Endpoint 身份（SecretKey）与绑定签名。跟 forge-runner 同一个
+# iroh 版本/feature（tls-ring + portmapper），避免 workspace 里两份不同版本的 iroh。
+iroh = { version = "1.0.3", default-features = false, features = ["tls-ring", "portmapper"] }
+# D 档 T15（13-01 §4.3）：绑定 proof 的 nonce/signature 都是 base64url 编解码。
+base64 = "0.22"
+# D 档 T16（13-03 §3）：RunnerTransport 是 `dyn` trait object，`async fn` 在 trait 里要
+# object-safe 得用 async-trait（原生 async fn in trait 不可 dyn）。
+async-trait = "0.1"
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+tokio = { version = "1", features = ["full"] }
+# CLI 命令面（阶段 3）——docs/client/00「组件与目录结构」明确点名 clap，derive 宏落地
+# `forge pull`/后续子命令，不手写 argv 解析。
+clap = { version = "4", features = ["derive"] }
+# manager/runner 客户端（阶段 0 的 A 块）——同一个 reqwest 生态选型，跟 forge-runner 保持
+# 一致（rustls-tls，不拖 openssl 系统依赖）。
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "multipart", "stream"] }
+toml = "0.9"
+# Claude Code 链接闸门按严格 semver 比较，包含预发布版本；复用 Cargo.lock 已有的 semver 1。
+semver = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# 跨平台解析 ~/.forge/、.forge/ 等路径（阶段 0 的 B 块）——docs/client/06 提到 Windows 是
+# 后续目标平台，这里不手写 $HOME/$USERPROFILE 判断，用社区标准做法。
+dirs = "6"
+# `syncRulesHash`（docs/client/03）——跟 forge-runner 侧的权威参考实现同一个 crate/版本
+# 选型（`crates/forge-runner/src/api/sync.rs::compute_rules_hash`），算法必须字节级一致，
+# 连计算它用的哈希库都没有理由换一个。
+sha2 = "0.10"
+# 全量 tar 构造（docs/client/03「changeset 与全量 tar 的 client 侧」）——`exclude` 的 glob
+# 语义、tar 落盘格式都要跟 runner 侧接收端字节级对得上，三个 crate 的选型和版本都跟
+# forge-runner 保持一致（`walkdir`/`globset` 已经是 forge-runner `exec/artifacts.rs`/
+# `sync/mod.rs` 在用的组合，`tar` 版本对齐 forge-runner 接收端 `sync/full.rs`）。
+walkdir = "2"
+globset = "0.4"
+tar = { version = "0.4", default-features = false }
+# `forge report` 诊断包上传前 gzip（接口契约固定 `Content-Type: application/gzip`，manager
+# 侧不做协商）——纯 Rust 后端（默认 `rust_backend` = miniz_oxide），不拖系统 zlib。
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# 单轨 CAS UploadBlobs 流式 zstd 压缩（docs/design/47 §5.4）——与 forge-runner 复用 Cargo.lock 中同一份 zstd 0.13。
+zstd = "0.13"
+# `pull` 流式下载产物边写边算 sha256（docs/client/04「forge pull（定稿）」）——
+# `reqwest::Response::bytes_stream()`（上面的 "stream" feature）产出的是
+# `impl Stream<Item = ...>`，要 `.next()` 就得要 `StreamExt`，这是最小、最标准的来源。
+futures-util = "0.3"
+# `forge jobs` 的时间列（docs/client/04 示例："14:32"/"昨天"）——`createdAt` 是 UTC 毫秒，
+# 渲染成人读的本地时间需要时区换算，不手写闰年/时区表。`default-features = false` +
+# 显式 `clock` feature：只要本地时钟这一个功能，不需要它默认带的 `oldtime`/`wasmbind` 这些。
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+# daemon 单实例保证（docs/client/02「拿不到 flock 说明已有实例」）——跨平台（unix flock /
+# Windows LockFileEx）的建议性文件锁，不手写 `libc::flock` FFI（Windows 以后要支持，手写
+# unix-only 的 flock 到时候还得再补一套）。
+fd-lock = "4"
+# 文件监听（docs/client/02「文件监听」）——macOS FSEvents / Linux inotify / Windows
+# ReadDirectoryChangesW 统一成一套跨平台事件流，docs 原文直接点名这个 crate。
+notify = "8"
+# `git-bundle` 流式上传（#29）——`ReaderStream` 把 `tokio::fs::File` 转成
+# `reqwest::Body::wrap_stream` 能吃的字节流，不用把整个 bundle 文件读进内存。跟
+# forge-runner 侧 `api/jobs.rs` 下载产物端点用的是同一个 crate/feature 组合
+# （`tokio-util = { features = ["io"] }`），选型对齐，不是新引入一套东西。
+tokio-util = { version = "0.7", features = ["io"] }
+# 网络路径观测（design/20 §4.5 #3）：按 localIp 跨平台枚举接口名（interfaceName），匹配数不是
+# 1 就留 null、不按网段猜 overlay 品牌。社区标准跨平台实现（macOS getifaddrs / Linux netlink /
+# Windows GetAdaptersAddresses），不手写三套系统调用。
+if-addrs = "0.15.0"
+# 移动端观察台（docs/client/14 R1，Q2 裁定）：`--open` 在终端里画一个二维码，
+# 用户在 SSH 会话里可以直接用手机摄像头扫，不必复制粘贴一长串带 token 的 URL。
+# 🔴 **选它是因为它零依赖**（纯算法实现，没有任何 transitive deps）——本仓库对每个依赖都
+# 要求写清理由，而"渲染"那一半（半块字符）只有 ~20 行，自己写比多引一个带 image/渲染
+# feature 的 crate 更划算（备选的 `qrcode` 就是后者，已对比后放弃）。
+qrcodegen = "1"
+# 本机构建观察台（SPEC-local-ui.md P1）：daemon 内嵌的 UI server。从 dev-dependencies 转
+# 正式依赖——版本跟 forge-runner 保持一致（同一个 workspace 里两份不同版本容易踩坑）。
+axum = { version = "0.8" }
+# 本机构建观察台的前端资源（2026-09-11 前端工程化）——页面从「一个 include_str! 的单文件
+# index.html」改成 `ui-app/`（React 19 + Vite + TS + Tailwind v4）构建出的 `ui-app/dist/`，
+# 这些文件（含 Vite 产出的内容哈希资源 `/assets/index-<hash>.{js,css}`）由 rust-embed
+# 在**编译期**嵌进二进制——交付形态与 include_str! 完全一致：单文件二进制、运行时零外部文件。
+#
+# 🔴 `ui-app/dist/` **是编译期硬依赖**：目录不存在时 rust-embed 直接编译失败（这是有意的，
+#    比"运行时才发现页面是空的"早得多）。dist/ **入库**——因为 `build-client-linux` /
+#    `build-client-macos` 这两个发布 job（打 tag 时跑）只跑 cargo 不跑 npm，不入库会让它们
+#    在发布时刻编译期失败；配套的 `test-client-ui` job 有新鲜度闸门防 dist/ 漂移。
+#    完整说明见 `crates/forge-client/ui-app/README.md` 与 .gitignore 里那条。
+rust-embed = "8"
+
+# ── 远程求助会话（docs/design/36）────────────────────────────────────────────
+#
+# 配对码派生（§5.2）。用 `blake3::derive_key`（KDF 模式），不是 `hash(context ‖ material)`：
+# 后者把上下文与密钥混进同一串压缩函数的输入，是相关输出/长度扩展的经典来源。版本对齐
+# Cargo.lock 里已有的 1.8.7（iroh 的传递依赖），不引入第二份 blake3。
+blake3 = "1.8"
+# 生成密钥（125 bit）与 connId（16 字节）。锁 "0.9" 而不是 "0.10"：Cargo.lock 里 0.9.5 与
+# 0.10.2 **两份都在**（来自不同的传递依赖），写 "0.9" 复用 0.9.5、写 "0.10" 也编译得过，
+# 但两个大版本间 `rand::rng()`/`random_range()` 这类 API 不同名，混着写迟早出问题。
+rand = "0.9"
+# 帧加密（§5.2）。选 ChaCha20-Poly1305 而不是 AES-GCM：**不依赖 AES-NI**——求助方是任意一台
+# 开发机，x86 上没开 AES-NI 时 AES-GCM 要么退到慢速软件实现、要么选型时就得按平台分支。
+# 版本按 §13 核实的 0.11.0。默认 features 已含 `alloc`（`Aead::encrypt` 要返回 Vec）。
+chacha20poly1305 = "0.11"
+# 协助方的 WebSocket 客户端（§10）——forge-client 这边是**新增**（此前一份都没有，含 dev）。
+# 版本与 features 跟 forge-runner 的隧道客户端逐字对齐：同一个底层 `tungstenite`，
+# 同一个 `rustls-tls-webpki-roots`（协助方连的是公网 manager 的 wss://，必须开 TLS；
+# 不依赖系统证书库，跟本仓库 reqwest 侧的选型一致）。
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect", "handshake", "rustls-tls-webpki-roots"] }
+
+# ── 平台专有依赖（只有对应平台编译它们）─────────────────────────────────────────
+#
+# `libc`：进程监督的 unix 实现（`pre_exec` 里 `setpgid(0, 0)` + 取消时 `kill(-pgid, ...)`），
+# 跟 forge-runner::exec::host::HostExecutor 已经真机验收过的机制同一形态（版本号也对齐那边
+# 的 `libc = "0.2"`，同一个 workspace 里两份不同版本容易踩坑）。**原本是无条件依赖**，
+# 2026-09-14 收进 `cfg(unix)`：Windows 侧这一整套换成 Job Object（`hooks/supervision/windows.rs`），
+# 不再有任何 `libc` 调用点，留着只会让"哪些代码是 unix 独有的"更难看清。
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# `windows-sys`：Windows 侧的两处平台专有实现各需要它——
+#   1. daemon 的 Named Pipe 安全描述符（`daemon/windows_transport.rs`）：拿当前用户 SID 并
+#      构造只允许该 SID 的 DACL，不能依赖管道默认描述符（默认对全机用户可读写）；
+#   2. 钩子子进程监督的 Job Object（`hooks/supervision/windows.rs`）：建 job + `KILL_ON_JOB_CLOSE`
+#      + `AssignProcessToJobObject`/`TerminateJobObject`，覆盖孙进程。
+# 用微软官方发布的这层原始绑定而不是自己写 `extern "system"` FFI：签名/结构体布局由它维护，
+# 而且它同时提供 link 信息（不需要 build.rs 或 .lib 路径配置）。
+# `Win32_System_Pipes` 只为 `GetNamedPipeServerProcessId` 而加——客户端连上管道后要拿对端 PID、
+# 再比对"对面是不是当前用户"（威胁模型 T2，docs/design/34 批次 2.1）。这是本仓库唯一一处
+# 需要该 feature 的地方，不要因为别的原因扩大它。
+# `Win32_Storage_FileSystem` 只为那几个 `SECURITY_*` 常量而加（`SECURITY_IDENTIFICATION` /
+# `SECURITY_SQOS_PRESENT`，微软把它们放在这个模块下），用途**只有一条**：在 `cfg(windows)`
+# 的测试里逐项比对我们在 `daemon/pipe_policy.rs` 里硬编码的那两个字面量。为什么值得为它加一个
+# feature——那两个数决定**服务端能不能模拟我们这个进程**（T2 的前半），抄错一个数字的后果是
+# 静默降级：管道照连、命令照跑，只是防护没了。生产代码**不引用**这个模块（它只用我们自己的
+# 常量），所以这条依赖只服务于"让抄错数字在 Windows 上当场变红"。
+# `Win32_System_Console` 只为 `GetStdHandle`/`STD_*_HANDLE` 常量而加（`daemon/client.rs::
+# prevent_inheriting_our_own_std_handles`）——真机 job 2089083 复现：`forge daemon start`
+# 在输出被捕获的调用方（管道）下会挂起 20+ 分钟，根因是 Windows `CreateProcess` 的
+# `bInheritHandles=TRUE` 把本进程自己的 stdout/stderr（那个管道的写端）一并继承进了
+# 常驻的 daemon 孙进程，写端永不关闭 ⇒ 调用方等 EOF 永久挂起。spawn 前清掉这三个标准
+# 句柄的 `HANDLE_FLAG_INHERIT` 位（后者已经在 `Win32_Foundation` 里）即可修复。
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_Threading",
+    "Win32_System_JobObjects",
+    "Win32_System_Pipes",
+] }
+
+[dev-dependencies]
+# 并发传输身份回归使用真实 loopback relay，不连接生产服务。
+iroh-relay = { version = "=1.0.3", default-features = false, features = ["server", "tls-ring"] }
+# A 块（api/manager.rs、api/runner.rs）测试用的假服务器脚手架——版本跟 forge-runner 的
+# axum 依赖保持一致（同一个 workspace 里两份不同版本容易踩坑）。
+axum = { version = "0.8", features = ["multipart"] }
+# #57（`pull::apk_delta`）组装正确性测试专用——**故意只进 dev-dependencies，不进正式
+# 二进制**：生产代码自己实现了最小 ZIP 中央目录读写（不引入运行时依赖），这里用一个独立
+# 的第三方实现重新解析组装结果，验的是"外界能不能正确读懂我们写出来的东西"，不是"我们的
+# 写入器和读取器互相自洽"——这类自洽性错误在自研格式代码里最难发现，因为自家工具永远说
+# "没问题"（team-lead 在 #57 设计评审里点名要求这条测试方式）。
+zip = { version = "2", default-features = false, features = ["deflate"] }
+# 文件监听去抖逻辑（200ms 静默期）的确定性测试——`tokio::time::pause`/`advance` 让测试
+# 不用真的等 200ms、也不会因为机器负载波动产生 flaky，`test-util` 只加进 dev-dependencies
+# （不进正式二进制）。
+tokio = { version = "1", features = ["test-util"] }

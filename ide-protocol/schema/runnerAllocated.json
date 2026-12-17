@@ -1,0 +1,34 @@
+{
+  "$ref": "#/definitions/runnerAllocated",
+  "definitions": {
+    "runnerAllocated": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "runner_allocated"
+        },
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "runnerId": {
+          "type": "string",
+          "pattern": "^run_[A-Za-z0-9_-]+$"
+        },
+        "runnerName": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "event",
+        "jobId",
+        "runnerId",
+        "runnerName"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

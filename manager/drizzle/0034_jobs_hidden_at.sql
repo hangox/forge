@@ -1,0 +1,64 @@
+-- 0034 合成测试构建的隐藏开关（2026-09-16）：给 jobs 加一列 hidden_at —— NULL = 可见，
+-- 非 NULL = 被隐藏（值是隐藏时刻）。修的是"测试构建把生产统计拉偏"这件事：CI 冒烟脚本每跑
+-- 一次就在生产库里留一条合成构建（实测 31 个 `winTestHost (xxx)`、全库 1165 条里约 1/5，其中
+-- 38% 是故意失败），把整体成功率压低约 7 个百分点，也让"那台机器"在机器下拉里一直挂着。
+--
+-- 【它是什么、不是什么】它是**纯展示层的开关**，不是删除、不是标记、不影响任何调度决策：
+-- 被隐藏的 job 行原样留在库里（产物、日志、详情、`GET /api/jobs/:id`、`forge pull` 全都照常
+-- 能拿到）——只从**列表**（`api-jobs` 列表，机器下拉同源）与 **dashboard 统计**里消失。
+-- 🔴 调度层（`model-bridge.ts` 的全表扫 / `queue.ts` / `heartbeat.ts`）**必须照常看见它们**：
+-- 隐藏那台机器上的测试构建得能继续跑，否则这个功能会把自己的测试目标弄坏。
+--
+-- 【NULL = 可见，且**没有默认值**】NULL 是"没被隐藏"，这是新 job 与全部历史行的唯一取值。
+-- 不给 DEFAULT 0 之类的哨兵：0 是"1970-01-01 被隐藏的"，跟真值在存储里完全同形——跟 0032 的
+-- `client_git_dirty`（NULL = 没测出来）是同一个理由，只是方向相反。
+--
+-- 【为什么不回填 —— 与 0032 的理由【不同】，值得区分】0032 那六列回填不出来，是因为"那一刻的
+-- 环境信息没有任何人记下来，事后补的是编的"；这一列恰好相反：**旧行一律 NULL 就是正确答案**
+-- （它们确实从没被隐藏过），不是"未记录"。所以这里既不需要、也不允许回填——没有"未知"这一态。
+--
+-- 【为什么只有一列 + 一条索引、不做表重建】纯新增可空列，SQLite 原生 `ADD COLUMN` 就够。
+-- 索引服务的是**反向**查询（`hidden_at IS NOT NULL`：哪些被隐藏了）与 `UPDATE … WHERE
+-- hidden_at IS NULL` 的定位；**别指望它加速** `WHERE hidden_at IS NULL` 那一侧——可见 job 是
+-- 绝大多数行，排除过滤用不用它都省不了多少。这半写在这里，免得下一个人以为列表靠它变快。
+--
+-- 【🔴 它**不是**"写入后永不改写"的列 —— 不要照着 0032 的样子登记】0032 的六列登记进了
+-- `src/__tests__/immutable-job-columns.test.ts`（那个清单扫源码找 `.set()`，防的是"提交那一刻
+-- 的现场被后来的 UPDATE 改写"）。`hidden_at` 的整个存在意义就是**事后被写一次**：hide 写它、
+-- unhide 清它，所以它必须**不在**那个清单里；也不进 `jobToStateColumns()`（那是状态迁移与
+-- INSERT 共用的）。写它的唯一路径是 `manager/src/lib/job-hide.ts` 的 UPDATE。
+-- 幂等语义：对已隐藏的行再 hide 是 no-op，**不刷新** hidden_at（同 `lib/runner-removal.ts`
+-- 的 retired_at）——它的含义是"第一次被隐藏的时刻"，被刷新就变成了"最近一次 hide 命令的时刻"。
+--
+-- 【手写迁移的原因】跟 0005/0006/0007/0010/0012/0016/0020/0025/0026/0027/0031/0032 同一个理由：
+-- `drizzle-kit generate` 在本环境需要 TTY 交互（实测报 "Interactive prompts require a TTY
+-- terminal"），**且根因更深一层**——本仓库的 `drizzle/meta/*_snapshot.json` 从 0004 之后就没再
+-- 跟上（`docs/testing/09-fast-follow-待办.md` §⑩ 记着这件事），所以即便给它一个 TTY，它也会拿
+-- 0004 的快照去 diff，把 0005～0032 的改动重新产出成一份错误的新迁移。
+-- ⚠️ **`docs/design/38` §5.1 写的是「生成走 `npm run db:generate`，不要手写文件名」——那条在本
+-- 环境不成立**（原因就是上面这两层），本条与前面十三条先例一致：手写 SQL + 更新 `_journal.json`。
+-- 结构正确性由 `src/db/__tests__/schema-migration-parity.test.ts` 兜底（它拿真实迁移链建库、
+-- 与 `pushSQLiteSchema` 从 schema.ts 建的库做结构化比对：列/类型/可空/默认值/外键/索引名+唯一性+
+-- partial+覆盖列的顺序）。
+--
+-- 【编号与 when】🔴 本条是【合并时让过号】的，值得看清为什么。起草时现查本树
+-- `drizzle/meta/_journal.json`：32 条（idx 0..31），最大 when=1789489391104
+-- （0032_client_env_diagnostics），于是取名 0033、when 取 1789547654765。
+-- 合并 `origin/main` 时撞上**另一条线同一天也在加迁移**：它已占 idx 33 /
+-- `0033_debug_sessions`（when=1789527224531）⇒ 文件名与 idx 双撞 ⇒ 本条让号到 **0034**
+-- （idx 34），**when 保持不变**（它仍严格大于 0033 的）。
+--
+-- 真正决定执行与否的是 **when 严格递增**，不是文件名也不是 idx：drizzle 只拿库里最后一条的
+-- `created_at` 与 journal 的 when 比（严格小于才执行）。相等或更小 ⇒ **静默跳过**（列不加、不报错，
+-- 见 0020 文件头记的那次真实事故）。⚠️ 最恶劣的形态是**跳一条、执行下一条**——后一条 when 更大
+-- 照常执行，`__drizzle_migrations` 的 created_at 被推进到最新 ⇒ 事后查迁移表**看起来一条不落
+-- 全跑了**，而缺的那个列根本不在。⇒ **合并期间加过迁移的人，核对的是 when，不是文件名**
+-- （完整判据与 A/B 验证方法见 `forge-deploy` skill「部署 manager 之前」那一节）。
+--
+-- 【加列会碰到的既有守卫】0032 的先例：给 jobs 加列之后，`src/db/__tests__/runner-removal-
+-- migration.test.ts` 里那两处"整行 == 迁移前的行 + 明确列出的新列"断言必须同步加上新列
+-- （它用 `SELECT *` 取整行，列数变了就天然不等）。本条已同步更新（并保留它原本的意图：
+-- 新列对历史行必须是 NULL）。
+ALTER TABLE `jobs` ADD `hidden_at` integer;
+--> statement-breakpoint
+CREATE INDEX `jobs_hidden_idx` ON `jobs` (`hidden_at`);

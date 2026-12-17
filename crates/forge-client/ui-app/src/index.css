@@ -1,0 +1,379 @@
+/* 🔴 `source(none)` + 显式 `@source`：关掉 Tailwind 的自动内容探测。
+ * 不关的话它会扫整个项目目录（只按 .gitignore 排除），而 `dist/` 就在项目里且**已入库**
+ * （rust-embed 需要它、CI 又不跑 npm ⇒ 必须入库）⇒ 上一次构建的产物会被当成内容源扫一遍，
+ * 产物 → 扫描 → 新增工具类 → 产物变化 → 再扫，一个自己喂自己的环。
+ * 2026-09-11 实测：不关时第一次构建 15.93 kB、第二次 17.52 kB（中间只多了一份 dist/）。
+ * ⚠️ 新增源文件目录时要记得同步这里，否则那个文件里的工具类不会生成。
+ */
+@import "tailwindcss" source(none);
+@source "../index.html";
+@source "./**/*.{ts,tsx}";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+/* 等宽体（visual-qa M1）。⚠️ `geist`（无后缀）那个包**只有 sans**，`font-mono` 因此在
+ * 整站回落到 `ui-monospace`（每台机器长得都不一样）——两个包必须一起装，缺一个都不报错。 */
+@import "@fontsource-variable/geist-mono";
+
+@custom-variant dark (&:is(.dark *));
+
+/* 细滚动条（设计稿 §5.4）。替掉系统滚动条：8px、圆角、颜色跟随主题 token。
+ *
+ * 为什么做成工具类而不是 `[data-scroll]` 属性选择器：设计稿的 `[data-scroll]` 写法要求
+ * 每个滚动容器**记得加一个属性**，漏加时它照常滚动、只是宽窄不同——又是一个"错了但不响"。
+ * 工具类跟其它样式一样在 JSX 里肉眼可见。
+ *
+ * ⚠️ 两个变体的区别只在滑块颜色：`scroll-thin-log` 给日志盒子（它的底是 `--log-bg` 深底，
+ * 用主题滑块会在深底上糊掉），所以那个值是固定的 `#3f3f46`，**不随主题变**。
+ * Firefox 走 `scrollbar-color`，WebKit/Blink 走 `::-webkit-scrollbar-*`，两条都要写。 */
+@utility scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--thumb) transparent;
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: var(--thumb);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: var(--thumb-hover);
+  }
+}
+
+@utility scroll-thin-log {
+  scrollbar-width: thin;
+  scrollbar-color: #3f3f46 transparent;
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: #3f3f46;
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+}
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: 'Geist Variable', sans-serif;
+    /* 设计稿的等宽体。字体族名来自 `@fontsource-variable/geist-mono` 的 @font-face，
+     * 拼错一个字就静默回落（Tailwind 不会报错、页面照常渲染），所以单测里钉了字面量。 */
+    --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    /* 设计稿 §5.1 新增 token（v2 设计系统）：注册进 theme 命名空间后才能用
+     * `bg-ok` / `text-warn` / `border-warn-bd` / `bg-ok/14` 这类工具类。
+     * ⚠️ 它们的**值**在下面的 `:root` / `.dark` 里切换（跟 shadcn 其余 token 同一套机制），
+     * 这里只做「token → 工具类」的映射，不要在 `@theme` 里写死颜色。
+     * 各 token 的用途见 `lib/status.ts` 与使用处，别只看到名字就猜语义：
+     * `--warn-bg/--warn-bd/--err-bg/--err-bd` 是**成对**的卡片底色/描边，不单独用。 */
+    --color-ok: var(--ok);
+    --color-ok-foreground: var(--ok-foreground);
+    --color-ok-active: var(--ok-active);
+    --color-ok-active-foreground: var(--ok-active-foreground);
+    --color-warn: var(--warn);
+    --color-warn-bg: var(--warn-bg);
+    --color-warn-bd: var(--warn-bd);
+    --color-err-bg: var(--err-bg);
+    --color-err-bd: var(--err-bd);
+    --color-log-bg: var(--log-bg);
+    --color-log-fg: var(--log-fg);
+    --color-thumb: var(--thumb);
+    --color-thumb-hover: var(--thumb-hover);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar-primary: oklch(0.205 0 0);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent-foreground: oklch(0.205 0 0);
+    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-ring: oklch(0.708 0 0);
+    /* ── 设计稿 §5.1 新增 token（浅色）。数值逐字照抄交接文档，不要"顺手调一下"。 ── */
+    --ok: #059669;
+    --ok-foreground: oklch(0.985 0 0);
+    --ok-active: #047857;
+    --ok-active-foreground: #ffffff;
+    --warn: #d97706;
+    --warn-bg: #fffbeb;
+    --warn-bd: #fcd34d;
+    --err-bg: #fef2f2;
+    --err-bd: #fecaca;
+    /* 日志盒子两种主题都是深底——它不是"浅色主题下的一块深色"，是刻意的终端观感。 */
+    --log-bg: #0a0a0a;
+    --log-fg: #d4d4d4;
+    --thumb: oklch(0.85 0 0);
+    --thumb-hover: oklch(0.7 0 0);
+}
+
+.dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
+    /* ── 设计稿 §5.1 新增 token（深色）。`warn-bg`/`err-bg`/`warn-bd`/`err-bd` 在深色下是
+     * 半透明/低明度的 oklch，不是浅色那两个十六进制值的简单加深。 ── */
+    --ok: #34d399;
+    --ok-foreground: oklch(0.145 0 0);
+    --ok-active: #34d399;
+    --ok-active-foreground: oklch(0.145 0 0);
+    --warn: #fbbf24;
+    --warn-bg: oklch(0.3 0.06 70 / 40%);
+    --warn-bd: oklch(0.45 0.1 70);
+    --err-bg: oklch(0.3 0.08 25 / 40%);
+    --err-bd: oklch(0.45 0.12 25);
+    --log-bg: oklch(0.12 0 0);
+    --log-fg: #d4d4d4;
+    --thumb: oklch(0.4 0 0);
+    --thumb-hover: oklch(0.55 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  html {
+    @apply font-sans;
+    }
+}
+/* ════════════════════════════════════════════════════════════════════════════
+ * 观察台自己的样式层（shadcn 皮肤）
+ *
+ * 分工：**能进 shadcn 组件的一律进组件**（Button/Badge/Card/Dialog/Tabs/Input/Switch…），
+ * 这里只留三类东西——
+ *   ① 状态点：状态名→颜色是**数据语义**（lib/status.ts 给出的 class 名），不是组件；
+ *   ② 日志控制台：等宽、深底、保留 ANSI 输出的可读性，是功能性的（不是"没来得及组件化"）；
+ *   ③ 虚拟滚动的网格行 / 侧栏拖拽条 / 日志页最大化覆盖层：布局机制，放进组件反而更绕。
+ * 颜色一律走 shadcn 的 token（`--background`/`--border`/`--muted`…），不新发明调色板。
+ * ════════════════════════════════════════════════════════════════════════════ */
+
+@layer components {
+  /* ① 状态点：**只有基类**（尺寸/形状）。配色/动画由 `lib/status.ts` 的
+     `statusVisual()` 返回的**工具类**给（`status bg-ok` / `status bg-ok animate-pulse` …），
+     组件的用法是 `className={vis.dotClass}`；同时会带一个 `data-status="<原始状态>"`
+     作为**与配色无关**的稳定钩子（E2E 想断言"这条是 succeeded"时用它，不要嗅 class）。
+
+     🔴 阶段 2F（侧栏重做）**删掉了 v1 遗留的那套 `.st-*` 语义类**——侧栏是最后一个使用者。
+     删之前的状态：`.st-*` 与 `statusVisual` 的配色**并存了两轮**，两边各有一个真相源，
+     而它们不一致时**不会有任何东西报错**（就是颜色不对）。
+     设计稿 §5.1/§5.2 的 token（`--ok` / `--warn` / `--err-*`）才是唯一权威。
+     ⚠️ 删 `.st-*` 的连带影响：手动 E2E `scripts/e2e-local-ui.cjs` 里那条
+     `dots.some(c => c.includes('st-succeeded'))` 会失效，改用 `[data-status="succeeded"]`。 */
+  .status {
+    @apply size-2 shrink-0 self-center rounded-full;
+  }
+
+  /* ② 日志控制台：深底 + 等宽。ANSI 的十六进制颜色在 lib/ansi.ts 里（终端调色板，
+     不是皮肤调色板）——它们要能在深底上读，所以这里固定用中性最深档。 */
+  /* 🔴 类名保持 `.log`：E2E 断言 `#pane-overview .log`，改名会让那条探针失效（这轮要靠它证明功能没坏） */
+  .log {
+    @apply rounded-lg border border-border bg-neutral-950 p-3 font-mono text-xs leading-[18px] text-neutral-300;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .log-line {
+    min-height: 18px;
+  }
+  .log mark {
+    /* 🔴 2026-09-12（visual-qa m3）：底改成**半透明**琥珀 + 深字，照设计稿 §3 的
+       `rgba(251,191,36,.7)` / `#0a0a0a`。原先是不透明的 `amber-300`（截图里"高亮太实"）。
+       这条规则只被日志高亮用（`highlightAnsiHtml` 只在这里被调用），所以改在这里是它的正确归属。 */
+    @apply rounded-[2px] p-0;
+    background: rgb(251 191 36 / 0.7);
+    color: #0a0a0a;
+  }
+
+  /* ③ 侧栏拖拽条 */
+  .sidebar-resizer {
+    @apply w-1.5 shrink-0 cursor-col-resize border-x border-border bg-background transition-colors;
+  }
+  .sidebar-resizer:hover,
+  body.resizing-sidebar .sidebar-resizer {
+    @apply bg-primary/20;
+  }
+  body.resizing-sidebar {
+    @apply cursor-col-resize select-none;
+  }
+
+  /* ④ 诊断页虚拟滚动的一行（列宽与 DiagPane 里的 grid 模板常量必须一致） */
+  .drow {
+    @apply grid h-[22px] grid-cols-[70px_120px_130px_1fr] items-center gap-2 overflow-hidden border-b border-border px-2 text-xs whitespace-nowrap;
+  }
+  .drow.dup {
+    @apply bg-amber-50 dark:bg-amber-950/30;
+  }
+  .dhead {
+    @apply sticky top-0 grid h-6 grid-cols-[70px_120px_130px_1fr] items-center gap-2 border-b border-border bg-background px-2 text-xs font-semibold;
+  }
+
+  /* ⑤ 日志页最大化：纯页面内覆盖层（不调用浏览器全屏 API，无权限提示） */
+  #pane-log.maximized {
+    @apply fixed inset-0 z-25 block overflow-auto bg-background p-4;
+  }
+  #pane-log.maximized .log-toolbar {
+    @apply sticky -top-4 z-1 -mx-4 -mt-4 mb-2.5 border-b border-border bg-background px-4 pt-3 pb-2.5;
+  }
+}
+
+
+/* ════════════════════════════════════════════════════════════════════════════
+ * M6 移动端日志区（14 号 §5.6）。规格来自 visual-qa 在 390×844 的设计稿实测。
+ *
+ * 🔴 两处刻意复用 token 而不是写死实测值：
+ *   - 日志盒底色 `--log-bg`（实测 浅 #0a0a0a / 深 #060606，与该 token 的解析值逐字对得上）；
+ *   - 日志行默认字色 `--log-fg`（`log-color.ts` 写明"空串 = 不加任何覆盖，用 `.log` 自己的 --log-fg"）。
+ *   ⚠️ 与 `LOG_COLORS` 那组区分：那是**终端调色板**（浅深两态同值），跟这两个 token 不是一回事。
+ *
+ * ⚠️ **没有 `@utility m-log-pane`**：它的属性是 B2 判据核心（`#m-body` 直接 flex 子项、
+ * `flex:1`/`min-height` 那一套，见该文件内注释），且随 `max` 态变化 ⇒ 全部保留内联，
+ * 只留 class 名做语义锚点。**不要为了"补齐 6 个"把它的布局挪进来。**
+ * ════════════════════════════════════════════════════════════════════════════ */
+
+@utility m-log-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  /* 工具栏整体 12px + muted 色；「日志」标签自己覆盖字重与颜色（字号继承这里）。 */
+  font-family: Geist, ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  background: transparent;
+  padding: 0;
+}
+
+@utility m-log-count {
+  font-size: 12px;
+  font-weight: 400;
+  /* 等宽数字：行数跳动时不会左右抖。 */
+  font-variant-numeric: tabular-nums;
+}
+
+@utility m-log-box {
+  border-radius: 10px;
+  background: var(--log-bg);
+  /* 盒子自身也要 11.5/17：空态文案挂在盒子里（`#m-log-empty`），继承的是盒子字号而非
+     `m-log-lines` 的。日志行由 `m-log-lines` 自己给同名值 ⇒ 两条并存安全，但要实测确认。 */
+  font-size: 11.5px;
+  line-height: 17px;
+}
+
+@utility m-log-lines {
+  font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 17px;
+  color: var(--log-fg);
+}
+
+/* ⚠️ 设计稿里**不存在**截断提示这个元素（visual-qa 两套主题全页搜过 PC 侧那些文案，一处都没有）。
+ * 保留它是因为"日志真被截断却不说"更糟；样式跟随 m-log-count 同档 ⇒ 属"实现补全、设计稿未定义"
+ * 的偏离，已请 team-lead 记入 14 号 §六偏离清单。**不要照 PC 版补样式**。 */
+@utility m-log-truncation {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}

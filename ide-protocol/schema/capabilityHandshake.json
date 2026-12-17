@@ -1,0 +1,42 @@
+{
+  "$ref": "#/definitions/capabilityHandshake",
+  "definitions": {
+    "capabilityHandshake": {
+      "type": "object",
+      "properties": {
+        "clientVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ideProtocolVersion": {
+          "type": "number",
+          "const": 2
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "build.ndjson",
+              "inspect.json",
+              "attach.ndjson",
+              "jobs.json",
+              "cancel.json",
+              "cancel.force.json",
+              "logs.ndjson",
+              "pull.ndjson",
+              "artifacts.local-path"
+            ]
+          }
+        }
+      },
+      "required": [
+        "clientVersion",
+        "ideProtocolVersion",
+        "features"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

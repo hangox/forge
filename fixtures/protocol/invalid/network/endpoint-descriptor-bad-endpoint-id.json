@@ -1,0 +1,7 @@
+{
+  "endpointId": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdeg",
+  "relayUrls": ["https://relay-a.example.com"],
+  "directAddresses": ["192.168.1.5:3340"],
+  "dataPlaneVersions": [1],
+  "updatedAt": 1785500000000
+}

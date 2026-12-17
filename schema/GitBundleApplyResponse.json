@@ -1,0 +1,21 @@
+{
+  "$ref": "#/definitions/GitBundleApplyResponse",
+  "definitions": {
+    "GitBundleApplyResponse": {
+      "type": "object",
+      "properties": {
+        "applied": {
+          "type": "boolean"
+        },
+        "tip": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "applied",
+        "tip"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.forge.native-runner</string>
+
+    <key>UserName</key>
+    <string>forge-builder</string>
+
+    <!-- 🔴 签名必需。LaunchDaemon 默认安全会话的生效搜索链只有 System.keychain，
+         看不见用户钥匙串（forge-signing / login）。SSH 里 find-identity 报 1、
+         daemon 里报 0，signing.ready 恒 false，而且 security find-identity 退出码仍是 0——
+         日志里不会有 "security find-identity 失败"。
+         2026-09-05 runner-mac-2 实测：加上 SessionCreate 之后
+         launchctl print 出现 `creates session`，daemon 的 list-keychains 含 forge-signing，
+         find-identity -v = 1 valid identity，manager signing.ready 翻成 true。
+         改 plist 必须 bootout + bootstrap；kickstart -k 不重读 plist。 -->
+    <key>SessionCreate</key>
+    <true/>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/zsh</string>
+        <string>-lc</string>
+        <string>export PATH="/Users/forge-builder/.rubies/ruby-3.2.10/bin:/Users/forge-builder/.gem/ruby/2.6.0/bin:/usr/bin:/bin:/usr/sbin:/sbin"; export RUST_LOG="info"; exec /Users/forge-builder/forge-native/bin/forge-runner --config /Users/forge-builder/forge-native/runner.toml</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/forge-builder/forge-native</string>
+
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>/Users/forge-builder/forge-native/runner.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/forge-builder/forge-native/runner.log</string>
+
+    <!-- 换机器要把本文件里的 forge-builder 全部换成目标用户：UserName 1 处 + 若干绝对路径。
+         ⚠️ 别按"共 N 处"这种手写数量做替换——数量会随内容漂移，漏一处就得到一个指向别人家的
+            runner，而它照样能起、照样心跳正常。改完自己算一遍，让机器告诉你干没干净：
+              grep -c forge-builder runner.plist.example        # 应当只剩注释里的说明性提及
+         PATH 里两个 gem bin 目录是按"两个都塞进去、顺序决定命中谁"放的（理由见 start.sh 注释）：
+         .rubies/ruby-3.2.10/bin 在前（example-org mac mini 形态），~/.gem/ruby/2.6.0/bin 兜住只有
+         系统 ruby + gem --user-install 的机器（runner-mac-2 形态）。 -->
+
+    <!-- ══════════════════════════════════════════════════════════════════════════════
+         🔴 装这份 plist 之前先读：**装成 LaunchDaemon（system 域），不是 LaunchAgent。**
+
+         正确装法（2026-09-01 真机重启实测通过，见下方实测记录）：
+             /Library/LaunchDaemons/com.forge.native-runner.plist    ← system 域
+             本文件已含 <key>UserName</key>（示例值 forge-builder，部署时替换成目标用户）
+             + RunAtLoad=true + KeepAlive=true
+         需要管理员权限（写 root 属主目录）。**不需要开自动登录。**
+
+         ⚠️ ── 下面这段是被推翻的旧结论，保留供对照，**不要照它做** ────────────
+         > 曾写：「路径全在 /Users/<user>/ 下、跑 iOS 模拟器构建 ⇒ 只能装 LaunchAgent，
+         > 而 LaunchAgent 要用户登录才启动 ⇒ 必须开自动登录」。
+         > **前提错了**：`CoreSimulatorService` 是 `ServiceType=User`、挂 `user/<uid>` 域，
+         > 不需要 Aqua 会话 ⇒ LaunchDaemon 完全可行。**旧结论不删，因为它当时写得很显眼、
+         > 可能已经被人读走——直接删掉的话，读过它的人不会知道自己该更新。**
+
+         🔴 **但下面这条无论装哪种都成立，务必读**：
+         **光 `cp` + `launchctl load` 之后的"看起来正常"，证明不了重启后能起来。**
+            · 当前会话里 `launchctl list | grep forge` 显示得好好的
+            · 杀掉进程，launchd 会立刻把它拉起来
+            · **但这两条在"装错域"的情况下同样是绿的**
+         ⇒ **验收必须真实重启机器**，`kickstart` / 杀进程验不出区别。
+
+         ── 如果你仍要走 LaunchAgent（不推荐），先确认自动登录状态 ────────────
+             sysadminctl -autologin status          # 权威判据，认这一条
+         ⚠️ 不要用 `defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser`
+            单独下结论：曾实测这台构建机上该键未设置、但 /etc/kcpassword 却存在（2024 年
+            关掉自动登录时的残留），两条证据反向，只有 sysadminctl 给出了确定答案。
+
+         🔴🔴 ── 2026-09-01 真机重启实测：**选 B。上面那段「A 优于 B」是错的，已被推翻** ──
+
+         **实测结论：LaunchDaemon（system 域）+ UserName=<user> 可行，不需要开自动登录。**
+         iOS 团队 2026-09-01 做了真实重启（不是 kickstart 模拟），逐条判据：
+
+             真的零登录       重启后 `who` 无输出、`sysadminctl -autologin status` = OFF、
+                              /dev/console 属主 root
+             自动拉起         runner pid=318、PPID=1（launchd），开机后约 9 秒起来
+             心跳             manager DB last_heartbeat_at 距今 9 秒
+             🔑 simctl 可用   preflight 产物里有零登录上下文下 `xcrun simctl list runtimes`
+                              的真实输出（返回 iOS 26.0）
+             🔑 真实构建      job_SAV1vQYQ1NkN succeeded，日志 ** BUILD SUCCEEDED **
+
+         **机制**：`CoreSimulatorService` 的 `ServiceType=User`、挂在 `user/<uid>` 域
+         而非 `gui/<uid>` 域 ⇒ **不需要 Aqua 会话**。此前只有机制推理，现在有真机实证。
+
+         ⇒ **装法：`/Library/LaunchDaemons/com.forge.native-runner.plist`（system 域），
+            本文件已含 `<key>UserName</key>`（示例值 forge-builder，部署时替换成目标用户）+
+            RunAtLoad + KeepAlive。**
+            需要管理员权限（写 root 属主目录）。**不要开自动登录**——那是不必要的安全代价。
+
+         ⚠️ ── 上面那段错在哪，值得记（team-lead 2026-08-31 写下，2026-09-01 被推翻）──
+         当时的推理是：「现在能跑通是因为 8/21 起一直有 GUI 会话在，所以没有 GUI 就不行」。
+         **前半句是事实，后半句是推论，而推论错了。** 我还专门标注了"要验证必须在无 GUI 下
+         跑真实构建"——**方法说对了，却没等结果出来就先给了倾向性建议（优先选 A）**，
+         而那个建议会让人去开自动登录，付出不必要的安全代价。
+
+         ⇒ **教训：标注了"未验证"之后，就不要再给方向性建议。** 读者会记住建议、
+            忽略标注——尤其当建议写得比标注更醒目的时候。
+
+         ⚠️ 附一条探针教训（同一天，iOS 团队踩的，同样值得记）：
+            用 `strings <bin> | grep "某段含中文的文案"` 验证它在不在二进制里，**恒为 0**
+            ——`strings` 只输出连续 ASCII 段，中文字符会把它截成两截，
+            **带中文的完整模式在 strings 输出里永远不会出现**。用 `grep -a`（原始字节）
+            或直接读字节比对。⇒ 那次是「用一个坏探针去指控另一个探针坏掉」，两轮输出同形（都是 0）。
+
+         ⚠️ 还有一条更强的判据，一并记下：
+            **证明一件事能用，要用它成功的证据，不能用它没失败的证据。**
+            「日志里没有那条 WARN」只是没有坏消息；「preflight 报告里有 simctl 的真实输出
+            + 构建真的 succeeded」才是有好消息。
+
+         ── 验收判据（两种方案都必须过这一条）──────────────────────────────────
+         **必须真实重启机器**。`launchctl kickstart` / 杀进程看它重起 **验不出区别**：
+         A、B、以及「装错成只在当前会话生效」三种情况都能通过那个更笨的验收。
+
+         ── 零登录踩坑时的第一个检查点 ────────────────────────────────────────
+         runner.log 里出现这条 WARN，说明命中了 B 方案那条「simctl 无 GUI 可用」的
+         未验证路径（facts.rs 的 `simctl list runtimes` 失败，`simulatorRuntimeInstalled`
+         报 false）：
+             simctl list runtimes 失败，simulatorRuntimeInstalled 报 false——manager 将不派发 ios.simulator-build
+         ⚠️ 看到它 = runner 在线但**永远领不到 simulator-build 的活**，且 manager 侧只会显示
+         "无兼容 native runner"。排障时先 grep 这条 WARN，再 grep `manager native v2 控制面协议`
+         （后者是 v0.8.0 部署窗口那种瞬时 fail-closed 的另一种形态）。两条都响，才是真的响。
+         ══════════════════════════════════════════════════════════════════════════════ -->
+</dict>
+</plist>

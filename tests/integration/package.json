@@ -1,0 +1,12 @@
+{
+  "name": "@forge-test/integration-env",
+  "private": true,
+  "description": "forge 集成测试环境（本机 Docker 真实三端环回，见 docs/testing/04-集成测试.md）",
+  "scripts": {
+    "test:env": "bash ./harness/env.sh",
+    "test:env:up": "bash ./harness/env.sh up",
+    "test:env:down": "bash ./harness/env.sh down",
+    "test:env:status": "bash ./harness/env.sh status",
+    "test:env:check-marker": "bash ./harness/check-marker.sh"
+  }
+}

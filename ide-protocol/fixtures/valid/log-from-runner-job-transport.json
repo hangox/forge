@@ -1,0 +1,9 @@
+{
+  "event": "log",
+  "jobId": "job_example",
+  "source": "runner",
+  "transport": "job-transport",
+  "stream": "stdout",
+  "seq": 42,
+  "line": "> Task :app:assembleDebug"
+}

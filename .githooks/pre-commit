@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+#
+# forge 仓库的 pre-commit 守卫：拦住两类「提交之后删不掉」的东西。
+#
+# 为什么做成 hook：2026-09-14 实测本仓库对这两类问题【零防线】——
+# 没有 pre-commit hook、没有 husky、CI 里没有任何文件大小检查。
+# 完整背景与代价见 .claude/skills/forge-git/SKILL.md 第十一节。
+#
+# 两道闸，都只针对【本次提交】的改动，不碰存量已跟踪文件：
+#   ① 大文件    —— 本次新增/修改的文件超过 BIG_MIB
+#   ② 忽略冲突  —— 该被 .gitignore 挡住、却已经进了 index 的文件
+#                  （即「先提交了生成物、后加 ignore」的成品：光加 ignore 对它无效）
+#
+# 绕过：git commit --no-verify
+#   ⚠️ 绕过前先确认想清楚了：这两个错误都是【提交之后删不掉】的。
+#      大文件一旦进了历史，要移除只能重写整个仓库的历史——
+#      而这个仓库有多个远端、多人并行、有 CI，实际做不到（见 SKILL.md 第十一节）。
+#
+# 启用（每个 clone 各配一次；worktree 共享同一份 config，配一次全部生效）：
+#   git config core.hooksPath .githooks
+#   ⚠️ 相对路径已实测在【子目录】和【worktree】里都能正确解析，不必写绝对路径。
+#   ⚠️ 未配置时这个 hook 完全不生效，而且【没有任何提示】——
+#      自查：git config --get core.hooksPath（空 = 没启用）
+
+set -uo pipefail
+
+BIG_MIB=10
+BIG_BYTES=$((BIG_MIB * 1024 * 1024))
+
+# 豁免清单：本仓库【有意入库】的大文件。
+# 每加一条都是一个显式决定 —— 这正是这个函数存在的意义，不要在这里批量通配。
+is_allowed() {
+  case "$1" in
+    # 用户明确要求收录的第三方设计参考（代价：约 120 MB 永久跟着每一次 clone）
+    reference/jugg-3.2.3/*) return 0 ;;
+  esac
+  return 1
+}
+
+# ── 闸①：本次新增/修改的文件里，有没有超过阈值的 ──
+# --diff-filter=ACMR：只看 Added/Copied/Modified/Renamed，删除的文件不参与
+big=""
+while IFS= read -r -d '' f; do
+  [ -n "$f" ] || continue
+  is_allowed "$f" && continue
+  # 取 index 里那个 blob 的【真实字节数】：这才是将要写进历史的那串字节。
+  # 不用 du —— 它报的是磁盘占用，受 block 对齐影响，小文件会被放大。
+  sz=$(git cat-file -s ":$f" 2>/dev/null) || continue
+  [ "$sz" -gt "$BIG_BYTES" ] || continue
+  big="${big}$(awk -v s="$sz" -v p="$f" 'BEGIN { printf "  %8.2f MiB  %s\n", s/1048576, p }')"$'\n'
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+# ── 闸②：该被 ignore、却已经进了 index 的文件 ──
+# -c（cached，已跟踪）× -i（ignored，命中 ignore 规则）＝「该忽略却已入库」。
+# 2026-09-14 实测本仓库为 0 条，所以这是一条零误报的守卫。
+conflict="$(git ls-files -ci --exclude-standard)"
+
+[ -n "$big" ] || [ -n "$conflict" ] || exit 0
+
+# ── 有东西需要处理：打印【原始事实 + 结论 + 下一步】 ──
+echo
+echo "✕ pre-commit 拦下了这次提交"
+echo
+
+if [ -n "$big" ]; then
+  echo "── ① 大文件（阈值 ${BIG_MIB} MiB）───────────────────────────"
+  printf '%s' "$big"
+  echo
+  echo "  这些文件一旦提交就删不掉了。三条出路："
+  echo "    · 它是生成的（构建产物/日志/缓存/克隆下来的目录）"
+  echo "        ⇒ git rm --cached -r <path>  然后加进 .gitignore"
+  echo "          🔴 两条必须一起做：光加 .gitignore 对【已跟踪】文件完全无效"
+  echo "    · 必须入库、且是二进制"
+  echo "        ⇒ 才考虑 LFS（默认不上，理由见 SKILL.md 第十一节）"
+  echo "    · 确实该进（如 reference/ 那种设计参考）"
+  echo "        ⇒ 加进本脚本的 is_allowed()，让这个决定变成显式的、可被 review 的"
+  echo
+fi
+
+if [ -n "$conflict" ]; then
+  echo "── ② 该被 ignore、却已经进了 index ───────────────────────"
+  printf '%s\n' "$conflict" | sed 's/^/  /'
+  echo
+  echo "  这是「先提交了生成物、后加 .gitignore」的成品——光加 ignore 对它无效。"
+  echo "    · 修法：git rm --cached -r <path>（文件仍留在磁盘上，不会被删）"
+  echo "    · 然后确认 .gitignore 规则命中它：git check-ignore -v <path>"
+  echo
+fi
+
+echo "确认已想清楚、本次就是要这样提交 ⇒ git commit --no-verify"
+echo
+exit 1

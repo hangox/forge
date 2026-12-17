@@ -1,0 +1,8 @@
+{
+  "httpStatus": 409,
+  "body": {
+    "error": "machine-readable code: EMPTY_TAGS_REQUIRES_CONFIRMATION",
+    "code": "EMPTY_TAGS_REQUIRES_CONFIRMATION"
+  },
+  "retryable": false
+}

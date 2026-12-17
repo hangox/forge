@@ -1,0 +1,28 @@
+{
+  "$ref": "#/definitions/CreateDebugSessionResponse",
+  "definitions": {
+    "CreateDebugSessionResponse": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{6}$"
+        },
+        "codeExpiresAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ttlSeconds": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "sessionId",
+        "codeExpiresAt",
+        "ttlSeconds"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

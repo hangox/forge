@@ -1,0 +1,15 @@
+{
+  "dataPlaneWireVersion": 1,
+  "alpn": "forge/data/1",
+  "relayUrls": ["https://relay-a.example.com"],
+  "relayAuthToken": "integration-relay-token",
+  "capabilityKeys": [
+    {
+      "kid": "cap-key-0123456789abcdef",
+      "publicKey": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "notBefore": 1785500000000,
+      "notAfter": null
+    }
+  ],
+  "endpointAddressTtlSeconds": 120
+}

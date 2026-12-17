@@ -1,0 +1,86 @@
+{
+  "$ref": "#/definitions/LogViewSnapshotEvent",
+  "definitions": {
+    "LogViewSnapshotEvent": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "generation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 524288
+              },
+              "omitted": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "key",
+              "text",
+              "omitted"
+            ]
+          },
+          "maxItems": 1000
+        },
+        "beforeCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hasMoreBefore": {
+          "type": "boolean"
+        },
+        "lastSeq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "liveCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "jobId",
+        "generation",
+        "lines",
+        "beforeCursor",
+        "hasMoreBefore",
+        "lastSeq",
+        "liveCursor"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

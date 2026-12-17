@@ -1,0 +1,53 @@
+-- 0035 runner tags 单一真相源（2026-09-18，docs/design/39 阶段 1 T1-14）：删掉 0027 为
+-- 「接管 / 交还」这套双来源机制加的三列 —— `reported_tags` / `tags_managed_by_manager` /
+-- `tags_managed_at`。
+--
+-- 【为什么现在可以删】0027 加这三列，是为了在 `tags`（effective，调度真正读的）之外再存一份
+-- 「runner 自报的原始值」，让管理页能同时显示两个值、并支持「交还给 runner」把 tags 还原成
+-- 自报值。docs/design/39 把 `tags` 收敛成**只有 manager 能写**：runner 心跳带来的 tags 一律
+-- 忽略、注册也不再采集、交还动作整体取消 ⇒ 双来源这个概念不存在了 ⇒ 三列既没有读者也没有
+-- 写者。
+-- ⚠️ **这不是"这三列一直没用"**，恰恰相反：0027 落地后它们在管理页上是能看见、能改的活功能，
+-- 是这次改造**主动删掉了那个功能**。所以这条迁移属于"删除一个曾经生效的机制"，不是清理死列。
+--
+-- 🔴 【`tags` 列本身不动、值不清空 —— 这是本文件唯一一条"什么都不做"的约束，但最容易写错】
+-- docs/design/39 §5.2 第 2 条：调度判据是 `job.tags ⊆ runner.tags`（子集匹配），而
+-- `jobTags` 为空时要求 `runnerTags` **也为空**才匹配。所以把某台机器的 tags 清成 `[]`
+-- **不是"更宽松"，是改变调度行为**——那台机器会接不到任何声明了 tags 的构建，且不报错。
+-- ⇒ 本迁移**只 DROP 三列，不碰 `tags`**；不要把"统一来源"顺手实现成"重置成空集合"。
+--
+-- 🔴 【不可逆】`DROP COLUMN` 删掉的数据**没有任何办法取回**，且这次删的不是可再生的派生值
+-- （`reported_tags` 在接管过的机器上是唯一的"runner 当年自报了什么"的记录）。
+-- ⇒ **执行这条迁移之前必须先备份生产库**（docs/design/39 §8.2 已写明）。这一条不进 SQL，
+-- 因为迁移本身没有能力替调用方做备份。
+--
+-- 【可行性】SQLite ≥ 3.35 才支持 `DROP COLUMN`，本仓库 better-sqlite3 v13 内置版本满足。
+-- 先例：`manager/drizzle/0005_identity_model.sql:23-25` 已经用同样的语句删过 `devices` 的三列。
+-- ⚠️ SQLite 对 `DROP COLUMN` 的限制（被索引 / 是主键 / 带 UNIQUE / 被 CHECK·FK·生成列·视图·
+-- 触发器引用 ⇒ 拒绝执行）在本表上不构成障碍：实测 `manager/drizzle/` 全目录里，`runners`
+-- 上只有一条 `runners_name_uq`（`0000_wakeful_excalibur.sql:70`，建在 `name` 列上），
+-- 这三列没有被任何索引或约束引用 ⇒ 三条 DROP 都是干净可执行的原生操作，不需要 0026 那种表重建。
+--
+-- 【手写迁移的原因】跟 0005/0006/0007/0010/0012/0016/0020/0025/0026/0027/0031/0032/0034
+-- 同一个理由：`drizzle-kit generate` 在本环境需要 TTY 交互（实测报 "Interactive prompts
+-- require a TTY terminal"），且 `drizzle/meta/*_snapshot.json` 从 0004 之后就没再跟上
+-- （`docs/testing/09-fast-follow-待办.md` §⑩），即便给它 TTY 也会拿 0004 的快照去 diff、
+-- 把 0005～0034 的改动重新产出成一份错误的新迁移。⇒ 手写 SQL + 更新 `_journal.json`，
+-- 结构正确性由 `src/db/__tests__/schema-migration-parity.test.ts` 兜底（拿真实迁移链建的库
+-- 与 `pushSQLiteSchema` 从 schema.ts 建的库做结构化比对）。
+--
+-- 【编号与 when】🔴 真正决定"执行不执行"的是 **when 严格递增**，不是文件名也不是 idx：
+-- drizzle 只拿库里 `__drizzle_migrations` 最后一条的 `created_at` 与 journal 的 when 比
+-- （`drizzle-orm/sqlite-core/dialect.cjs:679`，严格小于才执行）。相等或更小 ⇒ **静默跳过**
+-- （列不删、不报错 —— 见 0024 文件头记的那次真实事故，以及 0034 记的"跳一条、执行下一条"
+-- 那种更恶劣的形态：迁移表事后看起来一条不落全跑了，而缺的那一步根本没发生）。
+-- 本条的 when = **1789700438940**。起草时现查本树 `manager/drizzle/meta/_journal.json`：
+-- 34 条（idx 0..33），最大 when = **1789547654765**（0034_jobs_hidden_at）⇒ 本条严格大于它
+-- （差 152784175 ms）。同时按纪律扫了 `origin/main` / `main` / `HEAD` 三个 ref 上的
+-- `manager/drizzle/`：都停在 0034，没有别人抢先占 0035 ⇒ 文件名与 idx 不撞、不需要让号。
+-- ⚠️ **合并期间再动过迁移的人，核对的是 when，不是文件名**（完整判据与 A/B 验证方法见
+-- `forge-deploy` skill「部署 manager 之前」那一节）。
+
+ALTER TABLE `runners` DROP COLUMN `reported_tags`;--> statement-breakpoint
+ALTER TABLE `runners` DROP COLUMN `tags_managed_by_manager`;--> statement-breakpoint
+ALTER TABLE `runners` DROP COLUMN `tags_managed_at`;

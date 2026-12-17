@@ -1,0 +1,59 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/forge-proto",
+    "crates/forge-runner",
+    "crates/forge-client",
+    "crates/forge-plugin-git",
+]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+
+[workspace.dependencies]
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.150"
+anyhow = "1.0.102"
+thiserror = "2.0.17"
+
+# 【2026-09-07，grbs iroh-multihome 第 3 步，用户拍板】forge-runner 的多 home relay
+# 能力需要一个打了补丁的 iroh（`add_relay_transport` 不是上游公开 API）。vendor 进本仓库
+# （third_party/iroh-1.0.3-multihome/），不放个人 git 服务器——判据：「拔掉它，这个项目
+# 在一台只有普通网络的机器上还能构建吗？」放外部服务器 ⇒ 不能（CI 要新配 git 认证、
+# 那台服务器变成生产构建的单点故障、别人 clone 这个仓库去用会连不上一台他们访问不到的
+# 私人机器）；vendor 进仓库 ⇒ 能，代价只是 1.5MB/84 个文件。
+#
+# 🔴 vendor 的风险是静默漂移：third_party/ 里的文件才是真正被编译的东西，
+# `experiments/patches/iroh-1.0.3-multihome.patch` 只是人类可读的"我们改了什么"文档——
+# 两者不一致时没有任何编译器会报错。`scripts/verify-vendored-iroh.sh` 就是防这个的：
+# 下载真实上游 1.0.3、apply 这份 patch、跟 third_party/ 逐字节 diff，必须为空，已接入 CI
+# （`.gitlab-ci.yml` 的 `verify-vendored-iroh` job）。改 third_party/ 里的文件前，先改
+# patch 文件，再用这个脚本验证——不要直接改 third_party/ 然后指望没人发现。
+#
+# 只 patch iroh 自己；它的依赖（iroh-base/iroh-relay/...）照常走 crates.io，不连锁 vendor。
+[patch.crates-io]
+iroh = { path = "third_party/iroh-1.0.3-multihome" }
+
+# ── release 产物瘦身：strip = "symbols"（2026-09-03，用户拍板，见 TODO.md）──────
+# 目的：forge-runner / forge（client）每次发版都以完整二进制形态提交进
+# `hangox/forge-plugins` 插件市场仓库的 git 历史（见该仓库瘦身纪实），strip 符号表能
+# 把这两个 macOS/Linux 产物各减重约 20%（实测：forge-runner 27,088,768→21,553,528
+# 字节，forge client 26,861,840→21,491,656 字节）。
+#
+# 🔴 代价与边界（务必读完再改这一行）：
+#   - panic 消息本体 + 触发点 `file:line`（如 "panicked at src/main.rs:2:5"）
+#     **不受影响、100% 保留**——这是编译期嵌入的字符串常量，跟符号表无关。
+#   - **`RUST_BACKTRACE=1` 的调用栈函数名会消失**：`stack backtrace:` 后面是一片
+#     空白，不是 "0: xxx  1: yyy" 这种帧列表。这是 strip="symbols" 的直接后果，
+#     **不是** backtrace 没开、环境变量没生效、或二进制损坏——三态（unstripped/
+#     debuginfo/symbols）实测对照见 TODO.md 本条对应的评估记录。
+#   - 之所以选 "symbols" 而不是更保守的 "debuginfo"：这两个产物在 macOS 上
+#     `split-debuginfo` 默认已经是 "packed"（DWARF 早就外置到从不分发的 .dSYM），
+#     "debuginfo" 在 macOS 产物上实测减重 0 字节，不是一个真的可选项；Linux
+#     默认不外置 DWARF，"debuginfo" 在 Linux 上预期确实有效，但两个 target
+#     用同一份 profile，选型以两边通用为准。
+#   - 想临时找回带符号表的版本用于排障（不改这个文件）：
+#       cargo build --release --config 'profile.release.strip="none"'
+[profile.release]
+strip = "symbols"

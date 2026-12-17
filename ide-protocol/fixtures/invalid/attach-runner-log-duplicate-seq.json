@@ -1,0 +1,35 @@
+[
+  {
+    "event": "session_started",
+    "protocolVersion": 2,
+    "clientVersion": "0.8.0",
+    "cwd": "/workspace/app",
+    "command": ["forge", "attach", "job_example", "--output", "ndjson"]
+  },
+  {
+    "event": "status",
+    "jobId": "job_example",
+    "jobStatus": "running",
+    "runnerPhase": "running",
+    "timestamp": 1000,
+    "errorCode": null
+  },
+  {
+    "event": "log",
+    "jobId": "job_example",
+    "source": "runner",
+    "transport": "job-transport",
+    "stream": "stdout",
+    "seq": 20,
+    "line": "第一条实时日志"
+  },
+  {
+    "event": "log",
+    "jobId": "job_example",
+    "source": "runner",
+    "transport": "job-transport",
+    "stream": "stderr",
+    "seq": 20,
+    "line": "错误：同一来源复用了 seq"
+  }
+]

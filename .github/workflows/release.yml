@@ -1,0 +1,304 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  OWNER_LOWER: ${{ github.repository_owner }}
+
+jobs:
+  validate-tag:
+    name: Validate Tag & Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+      short_sha: ${{ steps.ver.outputs.short_sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: ver
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Invalid release tag: $TAG (expected vX.Y.Z)" >&2
+            exit 1
+          fi
+          SHORT_SHA="$(git rev-parse --short=8 HEAD)"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "short_sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
+
+  build-linux-x86_64:
+    name: Build CLI & Runner (linux-x86_64)
+    needs: validate-tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev git
+      - uses: dtolnay/rust-toolchain@1.91
+      - uses: Swatinem/rust-cache@v2
+      - name: Build forge, forge-runner & forge-plugin-git
+        env:
+          CI_COMMIT_TAG: ${{ needs.validate-tag.outputs.tag }}
+        run: |
+          cargo build --release --bin forge --bin forge-runner --bin forge-plugin-git --locked
+          mkdir -p dist
+          cp target/release/forge "dist/forge-linux-x86_64-${{ needs.validate-tag.outputs.version }}-${{ needs.validate-tag.outputs.short_sha }}"
+          cp target/release/forge-runner "dist/forge-runner-linux-x86_64-${{ needs.validate-tag.outputs.version }}-${{ needs.validate-tag.outputs.short_sha }}"
+          cp target/release/forge-plugin-git "dist/forge-plugin-git-linux-x86_64-${{ needs.validate-tag.outputs.version }}-${{ needs.validate-tag.outputs.short_sha }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux-x86_64
+          path: dist/
+
+  build-linux-aarch64:
+    name: Build CLI (linux-aarch64)
+    needs: validate-tag
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev git
+      - uses: dtolnay/rust-toolchain@1.91
+      - uses: Swatinem/rust-cache@v2
+      - name: Build forge & forge-plugin-git (aarch64)
+        env:
+          CI_COMMIT_TAG: ${{ needs.validate-tag.outputs.tag }}
+        run: |
+          cargo build --release --bin forge --bin forge-plugin-git --locked
+          mkdir -p dist
+          cp target/release/forge "dist/forge-linux-aarch64-${{ needs.validate-tag.outputs.version }}-${{ needs.validate-tag.outputs.short_sha }}"
+          cp target/release/forge-plugin-git "dist/forge-plugin-git-linux-aarch64-${{ needs.validate-tag.outputs.version }}-${{ needs.validate-tag.outputs.short_sha }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux-aarch64
+          path: dist/
+
+  build-macos-arm64:
+    name: Build CLI & Runner (macos-arm64)
+    needs: validate-tag
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.91
+      - uses: Swatinem/rust-cache@v2
+      - name: Build & ad-hoc sign forge, forge-runner & forge-plugin-git
+        env:
+          CI_COMMIT_TAG: ${{ needs.validate-tag.outputs.tag }}
+        run: |
+          cargo build --release --bin forge --bin forge-runner --bin forge-plugin-git --locked
+          mkdir -p dist
+
+          CLIENT_BIN="dist/forge-macos-arm64-${{ needs.validate-tag.outputs.version }}-${{ needs.validate-tag.outputs.short_sha }}"
+          RUNNER_BIN="dist/forge-runner-macos-arm64-${{ needs.validate-tag.outputs.version }}-${{ needs.validate-tag.outputs.short_sha }}"
+          PLUGIN_BIN="dist/forge-plugin-git-macos-arm64-${{ needs.validate-tag.outputs.version }}-${{ needs.validate-tag.outputs.short_sha }}"
+          cp target/release/forge "$CLIENT_BIN"
+          cp target/release/forge-runner "$RUNNER_BIN"
+          cp target/release/forge-plugin-git "$PLUGIN_BIN"
+
+          # Ad-hoc 签名并固定 identifier + designated requirement，确保与内嵌 Info.plist 一致
+          codesign -s - --identifier io.github.hangox.forge-client -r='designated => identifier "io.github.hangox.forge-client"' --force "$CLIENT_BIN"
+          codesign -s - --identifier io.github.hangox.forge-runner -r='designated => identifier "io.github.hangox.forge-runner"' --force "$RUNNER_BIN"
+
+          otool -l "$CLIENT_BIN" | grep -q __info_plist
+          otool -l "$RUNNER_BIN" | grep -q __info_plist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-macos-arm64
+          path: dist/
+
+  build-windows-x86_64:
+    name: Build CLI (windows-x86_64)
+    needs: validate-tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64-win32 file
+      - uses: dtolnay/rust-toolchain@1.91
+        with:
+          targets: x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+      - name: Cross-compile forge.exe & forge-plugin-git.exe
+        env:
+          CI_COMMIT_TAG: ${{ needs.validate-tag.outputs.tag }}
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: x86_64-w64-mingw32-gcc
+        run: |
+          rustup target add x86_64-pc-windows-gnu
+          rustup target list --installed | grep -qx x86_64-pc-windows-gnu
+          cargo build --release --target x86_64-pc-windows-gnu --bin forge --bin forge-plugin-git --locked
+          mkdir -p dist
+          OUT="dist/forge-windows-x86_64-${{ needs.validate-tag.outputs.version }}-${{ needs.validate-tag.outputs.short_sha }}.exe"
+          POUT="dist/forge-plugin-git-windows-x86_64-${{ needs.validate-tag.outputs.version }}-${{ needs.validate-tag.outputs.short_sha }}.exe"
+          cp target/x86_64-pc-windows-gnu/release/forge.exe "$OUT"
+          cp target/x86_64-pc-windows-gnu/release/forge-plugin-git.exe "$POUT"
+          file "$OUT" | grep -q "PE32+ executable"
+          file "$POUT" | grep -q "PE32+ executable"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-windows-x86_64
+          path: dist/
+
+  package-client-releases:
+    name: Package Client Releases & Manifest
+    needs: [validate-tag, build-linux-x86_64, build-linux-aarch64, build-macos-arm64, build-windows-x86_64]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: raw-dist
+          merge-multiple: true
+      - name: Compress & generate manifest.json
+        run: |
+          set -eu
+          VERSION="${{ needs.validate-tag.outputs.version }}"
+          TAG="${{ needs.validate-tag.outputs.tag }}"
+          SHA="${{ github.sha }}"
+          SHORT_SHA="${{ needs.validate-tag.outputs.short_sha }}"
+          PIPELINE_ID="${{ github.run_id }}"
+
+          mkdir -p client-releases release-assets
+          cp raw-dist/* release-assets/
+          TSV=/tmp/assets.tsv
+          : > "$TSV"
+
+          one_platform() {
+            plat="$1"
+            src="$(find raw-dist -maxdepth 1 -type f -name "forge-${plat}-${VERSION}-*" | head -n 1)"
+            test -n "$src" || { echo "Missing binary for $plat" >&2; exit 1; }
+            out="client-releases/forge-${plat}.gz"
+            gzip -9 -n -c "$src" > "$out"
+            orig="$(sha256sum "$src" | cut -d' ' -f1)"
+            back="$(gzip -dc "$out" | sha256sum | cut -d' ' -f1)"
+            test "$orig" = "$back" || { echo "Checksum mismatch after gzip for $plat" >&2; exit 1; }
+            sha="$(sha256sum "$out" | cut -d' ' -f1)"
+            size="$(wc -c < "$out" | tr -dc 0-9)"
+            printf "%s\t%s\t%s\t%s\n" "$plat" "forge-${plat}.gz" "$sha" "$size" >> "$TSV"
+          }
+
+          one_platform macos-arm64
+          one_platform linux-x86_64
+          one_platform linux-aarch64
+          one_platform windows-x86_64
+
+          jq -Rn --arg version "$VERSION" --arg tag "$TAG" \
+                 --arg sha "$SHA" --arg short "$SHORT_SHA" \
+                 --arg pipeline "$PIPELINE_ID" '
+            [inputs | split("\t")
+              | {key: .[0], value: {file: .[1], sha256: .[2], sizeBytes: (.[3] | tonumber)}}]
+            | from_entries
+            | {schemaVersion: 1,
+               version: $version, versionTag: $tag,
+               commitSha: $sha, shortSha: $short, pipelineId: $pipeline,
+               platforms: .}
+          ' "$TSV" > client-releases/manifest.json
+
+          (cd release-assets && sha256sum * > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: client-releases
+          path: client-releases/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: release-assets/
+
+  publish-images-and-release:
+    name: Publish GHCR Images & GitHub Release
+    needs: [validate-tag, package-client-releases]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: client-releases
+          path: client-releases
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Build Manager Web static dist
+        run: |
+          VERSION="${{ needs.validate-tag.outputs.version }}"
+          SHORT_SHA="${{ needs.validate-tag.outputs.short_sha }}"
+          (cd manager && npm ci)
+          (cd manager/web && npm ci && VITE_FORGE_WEB_VERSION="$VERSION" VITE_FORGE_WEB_COMMIT="$SHORT_SHA" npm run build)
+          rm -rf manager/web-server/dist
+          cp -r manager/web/dist manager/web-server/dist
+
+      - name: Build & push forge-manager
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: manager/Dockerfile
+          push: true
+          build-args: |
+            FORGE_MANAGER_VERSION=${{ needs.validate-tag.outputs.version }}
+            FORGE_MANAGER_COMMIT=${{ needs.validate-tag.outputs.short_sha }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/forge-manager:${{ needs.validate-tag.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/forge-manager:latest
+
+      - name: Build & push forge-web
+        uses: docker/build-push-action@v6
+        with:
+          context: manager/web-server
+          file: manager/web-server/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/forge-web:${{ needs.validate-tag.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/forge-web:latest
+
+      - name: Build & push forge-runner
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/runner/Dockerfile
+          push: true
+          build-args: |
+            CI_COMMIT_TAG=${{ needs.validate-tag.outputs.tag }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/forge-runner:${{ needs.validate-tag.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/forge-runner:latest
+
+      - name: Build & push forge-iroh-relay
+        uses: docker/build-push-action@v6
+        with:
+          context: deploy/iroh-relay
+          file: deploy/iroh-relay/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/forge-iroh-relay:${{ needs.validate-tag.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/forge-iroh-relay:latest
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.validate-tag.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            release-assets/*
+            client-releases/manifest.json
+            client-releases/*.gz

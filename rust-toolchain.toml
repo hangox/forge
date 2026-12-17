@@ -1,0 +1,17 @@
+# Forge workspace 的 Rust 工具链基线。
+#
+# 为什么是 1.91：Iroh（iroh/iroh-relay 1.0.3）的 crate manifest 声明最低 Rust 版本为
+# 1.91（见 docs/design/13-Iroh内置网络集成计划.md「事实基线」）。T00 的目标是先把
+# workspace 钉在这个最低版本上，证明 1.91 不破坏现有 build/test，后续 T01~T29 引入
+# Iroh 依赖都建立在这个确定的地基上，不再受"开发机各自装的最新 stable"影响。
+#
+# 这里写 "1.91"（浮动到 1.91.x 最新补丁）而不是某个具体补丁号，跟官方 rust 镜像的
+# "1.91-slim-bookworm" 浮动 tag、CI 的 dtolnay/rust-toolchain@1.91 保持同一语义：
+# 三处都解析到同一个 1.91.x 线。
+#
+# ⚠️ 但这句「三处同一条线」**只在一段时间内成立，不是永久保证**：CI 侧的工具链已经固化进
+#    `ci/images/forge-ci-linux-arm64` 那个镜像、并被 digest 冻结（里面就是"构建那个镜像的
+#    那一刻"的 1.91.x），而**本文件仍然是浮动的** ⇒ 将来 Rust 发了 1.91.2，**开发机会自动
+#    浮动上去、CI 不会**。要重新对齐得**重建镜像**（步骤与判据见那份 Dockerfile 的文件头）。
+[toolchain]
+channel = "1.91"

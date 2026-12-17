@@ -1,0 +1,22 @@
+{
+  "$ref": "#/definitions/LogEvent",
+  "definitions": {
+    "LogEvent": {
+      "type": "object",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "line": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "line"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

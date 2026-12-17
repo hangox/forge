@@ -1,0 +1,12 @@
+{
+  "event": "artifact_completed",
+  "jobId": "job_example",
+  "index": 0,
+  "name": "app-debug.apk",
+  "relativePath": "outputs/apk/debug/app-debug.apk",
+  "localPath": "/tmp/forge/outputs/app-debug.apk",
+  "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "mode": "delta",
+  "bytesTransferred": 1024,
+  "savedBytes": 2048
+}

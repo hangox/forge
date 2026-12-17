@@ -1,0 +1,33 @@
+[
+  {
+    "event": "session_started",
+    "protocolVersion": 2,
+    "clientVersion": "0.8.0",
+    "cwd": "/workspace/app",
+    "command": ["forge", "attach", "job_example", "--output", "ndjson"]
+  },
+  {
+    "event": "status",
+    "jobId": "job_example",
+    "jobStatus": "succeeded",
+    "runnerPhase": null,
+    "timestamp": 42000,
+    "errorCode": null
+  },
+  {
+    "event": "log",
+    "jobId": "job_example",
+    "source": "runner",
+    "transport": "manager-proxy",
+    "stream": "stdout",
+    "seq": 20,
+    "line": "历史日志由 manager 代理提供"
+  },
+  {
+    "event": "completed",
+    "jobId": "job_example",
+    "jobStatus": "succeeded",
+    "exitCode": 0,
+    "durationMs": 42000
+  }
+]

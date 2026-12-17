@@ -1,0 +1,78 @@
+{
+  "$ref": "#/definitions/jobSubmitted",
+  "definitions": {
+    "jobSubmitted": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "job_submitted"
+        },
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "leased",
+            "syncing",
+            "ready",
+            "queued",
+            "assigned",
+            "running",
+            "succeeded",
+            "failed",
+            "expired",
+            "canceled",
+            "uncertain"
+          ]
+        },
+        "workspaceQueuePosition": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runnerQueuePosition": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "etaSeconds": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "event",
+        "jobId",
+        "status",
+        "workspaceQueuePosition",
+        "runnerQueuePosition",
+        "etaSeconds"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

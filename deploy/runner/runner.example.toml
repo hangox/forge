@@ -1,0 +1,64 @@
+# Forge Linux Docker Runner 配置示例
+# 请复制为 runner.toml 后按当前节点的真实信息填写；切勿将含真实 bootstrap_key 的文件直接提交至公开仓库。
+
+[manager]
+# Forge Manager 控制面地址（内网或 TLS 反代后的地址）
+url = "https://forge.example.com"
+# 首次注册时与 Manager FORGE_BOOTSTRAP_KEY 一致；注册成功后凭 runner-state.json 维持身份
+bootstrap_key = "replace-with-manager-bootstrap-key"
+
+[runner]
+# 管理页与调度日志中展示的节点名称（建议与机器主机名一致）
+name = "runner-linux-01"
+# 供控制面与回退路径观测的本机 HTTP 入口地址（客户端和 Manager 可达的节点 IP:端口）
+http_url = "http://192.0.2.11:7979"
+# 入站 HTTP 监听地址（容器内固定绑定 0.0.0.0:7979）
+bind = "0.0.0.0:7979"
+# 远端工作空间根目录；DooD 模式下宿主机与 runner 容器内必须使用完全相同的路径
+workspace_root = "/srv/forge/ws"
+# 展示性标签（不参与调度硬约束）
+labels = ["linux", "x86_64", "docker"]
+# 调度归属与选路标签（必须与业务项目 .forge/config.toml 中的 tags 匹配，如 ["android-docker"]）
+tags = ["linux", "android-docker"]
+# 执行器类型："docker" | "macos-native" | "host"
+executor_kind = "docker"
+# 构建容器访问 runner 正向代理（[relay].enabled = true）时的目标地址；DooD 宿主机场景保持默认即可
+proxy_advertise_addr = "host.docker.internal"
+# 是否暴露 /debug/network 等调试端点；生产节点务必保持 false
+debug_endpoints = false
+# 同步落盘目录的目标属主（需与构建镜像中的非 root 用户一致，如 1000:1000）
+workspace_uid = 1000
+workspace_gid = 1000
+
+[resources]
+# 并发构建槽位数；建议单机从 1 起步，确认 CPU/内存/磁盘充裕后再按需调高
+max_concurrent = 1
+# 透传给 docker run --cpus / --memory（可选）
+# per_job_cpus = "8"
+# per_job_memory = "24g"
+
+[limits]
+# 单次同步请求 / 解压上限及文件条数上限
+max_sync_bytes = "10GiB"
+max_expanded_bytes = "20GiB"
+max_entries = 500000
+# 单次构建日志落盘上限，必须 > 0（设 0 会被配置校验拒绝）
+max_log_bytes = "128MiB"
+# 单次执行硬超时（秒，默认 2 小时）与连续无输出空闲超时（秒，默认 30 分钟）
+max_run_secs = 7200
+idle_timeout_secs = 1800
+
+[iroh]
+# "prefer"（优先 P2P/Relay 隧道，失败回退）| "only" | "off"
+mode = "prefer"
+
+# 资源遥测作用域（可选）：
+# 在节点运行 `scripts/probe-host-cpu-visibility.sh` 与 `scripts/probe-host-memory-visibility.sh`
+# 确认容器内读取的是宿主机真值后，再取消注释并填写为 "execution-host"；未实测前保持注释，避免误报空闲。
+# [telemetry]
+# cpu_scope = "execution-host"
+# memory_scope = "execution-host"
+
+# 注意：
+# - Docker Runner 不要配置 [logs] 段！日志由 dockerd（compose 中的 logging max-size/max-file）接管轮转。
+# - 仅 macOS Native Runner（launchd 托管）才需要显式配置 [logs] 段由 runner 进程自身按大小轮转。

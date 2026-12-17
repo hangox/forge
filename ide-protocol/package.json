@@ -1,0 +1,28 @@
+{
+  "name": "@hangox/forge-ide-protocol",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Forge CLI 与 Android Studio 插件之间的独立协议定义。",
+  "exports": {
+    "./common": "./src/common.ts",
+    "./events": "./src/events.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "schema:generate": "tsx scripts/generate-schema.ts",
+    "schema:check": "npm run schema:generate && git diff --exit-code -- schema",
+    "test": "vitest run",
+    "build": "npm run typecheck && npm run schema:generate"
+  },
+  "dependencies": {
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4",
+    "zod-to-json-schema": "^3.25.2"
+  }
+}

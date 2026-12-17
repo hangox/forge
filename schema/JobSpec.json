@@ -1,0 +1,265 @@
+{
+  "$ref": "#/definitions/JobSpec",
+  "definitions": {
+    "JobSpec": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "executionId": {
+          "type": "string",
+          "pattern": "^exe_[A-Za-z0-9_-]+$"
+        },
+        "jobSecret": {
+          "type": "string",
+          "minLength": 1
+        },
+        "projectId": {
+          "type": "string",
+          "pattern": "^prj_[A-Za-z0-9_-]+$"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "workspaceTag": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workspace": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reservationId": {
+          "type": "string",
+          "pattern": "^rsv_[A-Za-z0-9_-]+$"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "const": "dockerfile"
+                },
+                "dockerfile": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "context": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tag": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "source",
+                "dockerfile",
+                "tag"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "const": "archive"
+                },
+                "archive": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tag": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "source",
+                "archive",
+                "tag"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "const": "registry"
+                },
+                "image": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tag": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "source",
+                "image",
+                "tag"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "const": "none"
+                }
+              },
+              "required": [
+                "source"
+              ]
+            }
+          ]
+        },
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "executionPlan": {
+          "type": "object",
+          "properties": {
+            "beforeScript": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "maxItems": 256
+              },
+              "maxItems": 32,
+              "default": []
+            },
+            "script": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "maxItems": 256
+              },
+              "minItems": 1,
+              "maxItems": 32
+            }
+          },
+          "required": [
+            "script"
+          ]
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "volume": {
+                "type": "string",
+                "minLength": 1
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "volume",
+              "path"
+            ]
+          }
+        },
+        "dockerArgs": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "maxArtifactBytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "maxArtifactBytes"
+          ]
+        },
+        "relay": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "client"
+              ],
+              "default": "client"
+            }
+          },
+          "required": [
+            "enabled"
+          ],
+          "default": {
+            "enabled": false,
+            "role": "client"
+          }
+        }
+      },
+      "required": [
+        "jobId",
+        "executionId",
+        "jobSecret",
+        "projectId",
+        "project",
+        "workspaceTag",
+        "workspace",
+        "reservationId",
+        "image",
+        "command",
+        "artifacts",
+        "mounts",
+        "dockerArgs",
+        "env",
+        "limits"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

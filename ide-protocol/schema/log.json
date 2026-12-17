@@ -1,0 +1,109 @@
+{
+  "$ref": "#/definitions/log",
+  "definitions": {
+    "log": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "type": "string",
+              "const": "log"
+            },
+            "jobId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^job_[A-Za-z0-9_-]+$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "source": {
+              "type": "string",
+              "const": "client"
+            },
+            "transport": {
+              "type": "null"
+            },
+            "stream": {
+              "type": "string",
+              "enum": [
+                "stdout",
+                "stderr"
+              ]
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "line": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "event",
+            "jobId",
+            "source",
+            "transport",
+            "stream",
+            "seq",
+            "line"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "type": "string",
+              "const": "log"
+            },
+            "jobId": {
+              "type": "string",
+              "pattern": "^job_[A-Za-z0-9_-]+$"
+            },
+            "source": {
+              "type": "string",
+              "const": "runner"
+            },
+            "transport": {
+              "type": "string",
+              "enum": [
+                "job-transport",
+                "manager-proxy"
+              ]
+            },
+            "stream": {
+              "type": "string",
+              "enum": [
+                "stdout",
+                "stderr"
+              ]
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "line": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "event",
+            "jobId",
+            "source",
+            "transport",
+            "stream",
+            "seq",
+            "line"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

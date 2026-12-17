@@ -1,0 +1,8 @@
+{
+  "httpStatus": 409,
+  "body": {
+    "error": "machine-readable code: STALE_RUNNER_EPOCH",
+    "code": "STALE_RUNNER_EPOCH"
+  },
+  "retryable": false
+}

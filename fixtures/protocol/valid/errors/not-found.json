@@ -1,0 +1,8 @@
+{
+  "httpStatus": 404,
+  "body": {
+    "error": "machine-readable code: NOT_FOUND",
+    "code": "NOT_FOUND"
+  },
+  "retryable": false
+}

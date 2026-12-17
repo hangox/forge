@@ -1,0 +1,74 @@
+{
+  "_comment": [
+    "debug_session 的固定测试向量。docs/design/36 §14。",
+    "用途：把这些字节冻住，任何改动动了它们就让 tests/debug_session_vectors.rs 变红。",
+    "重新生成：cargo test -p forge-client --test debug_session_vectors 生成测试向量 -- --ignored",
+    "改完必须逐条看 git diff——这个文件的价值来自「没人会顺手刷新它」。"
+  ],
+  "cross_check": {
+    "ciphertext": "已用独立实现交叉验证过（pycryptodome，与 Rust 侧无共享代码）。重跑：python3 crates/forge-client/tests/data/cross_check_chacha.py",
+    "derivations": "**未经独立验证**：本机没有第二个 BLAKE3 实现（b3sum 未安装），这几组目前只是「冻结」，不是「被外部确认过」。",
+    "seed": "冻结当前实现产出的值。**不是**正确性的证明——见测试文件头的「诚实边界」。"
+  },
+  "derivations": [
+    {
+      "conn_id": "000102030405060708090a0b0c0d0e0f",
+      "host_to_joiner": "001dcd8c211c9b49fbc83aecb4069b24cf17d1547a6cca99dbd6eb48eb5ced84",
+      "joiner_to_host": "9f382451747f175de82231f8cf8c57e05513f2995e9983741b9a8021fa6f6038",
+      "note": "verifier = derive_key(\"forge debug-session v1 join-verifier\", key ‖ sid)；两个连接密钥额外拌入 connId。",
+      "verifier": "c610fe5c170736a999b4f29fbfaab45e7447f29ad6b419987b3b60870b327c27"
+    }
+  ],
+  "frames": [
+    {
+      "bytes_hex": "01",
+      "kind": "InfoRequest"
+    },
+    {
+      "bytes_hex": "027b22636f6d6d616e64223a226466202d68222c2274696d656f75745365636f6e6473223a36307d",
+      "kind": "ExecRequest"
+    },
+    {
+      "bytes_hex": "03",
+      "kind": "Cancel"
+    },
+    {
+      "bytes_hex": "117b22686f73746e616d65223a226465762d776f726b73746174696f6e2d3031222c226f73223a2244617277696e2032352e362e302061726d3634222c22666f72676556657273696f6e223a22302e31352e30222c2270726f6a656374446972223a222f55736572732f6d652f70726f6a222c227368656c6c223a222f62696e2f7a7368222c2270617468223a222f7573722f62696e3a2f62696e222c226461656d6f6e506964223a343234322c226461656d6f6e5374617274656441744d73223a313736303030303030303030302c2273657373696f6e4578706972657341744d73223a313736303030333630303030302c226e6574776f726b446961676e6f736973223a22e588b0206d616e6167657220e58fafe8bebe227d",
+      "kind": "Info"
+    },
+    {
+      "bytes_hex": "126f75740a",
+      "kind": "Stdout"
+    },
+    {
+      "bytes_hex": "13ff00",
+      "kind": "Stderr"
+    },
+    {
+      "bytes_hex": "147b2265786974436f6465223a372c227369676e616c223a6e756c6c2c2274696d65644f7574223a66616c73652c227472756e6361746564223a747275652c226475726174696f6e4d73223a3431327d",
+      "kind": "Exit"
+    },
+    {
+      "bytes_hex": "1f7b226d657373616765223a22e5b9b6e58f91e5b7b2e6bba1227d",
+      "kind": "Error"
+    }
+  ],
+  "pair_code": {
+    "code": "7KQ2MZ-H4X9P-2MCQA-8RTVW-Y3NEK-6DJQB",
+    "key": "H4X9P2MCQA8RTVWY3NEK6DJQB",
+    "note": "解析忽略大小写与连字符；I L O U 四个字母不在字母表里，出现即报错（不按 Crockford 别名接受）。",
+    "sid": "7KQ2MZ"
+  },
+  "sealed": [
+    {
+      "ciphertext_hex": "64e4c61588e0e2054942ad230cf4ffd11cbe59e89dbcbde46b0b86",
+      "counter": 0,
+      "plaintext_hex": "68656c6c6f206465627567"
+    },
+    {
+      "ciphertext_hex": "4f411d64929e8e14d11f85c9689cd329838f32aeefab2bf2eb702d",
+      "counter": 1,
+      "plaintext_hex": "68656c6c6f206465627567"
+    }
+  ]
+}

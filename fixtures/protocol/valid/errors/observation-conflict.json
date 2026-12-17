@@ -1,0 +1,8 @@
+{
+  "httpStatus": 409,
+  "body": {
+    "error": "machine-readable code: OBSERVATION_CONFLICT",
+    "code": "OBSERVATION_CONFLICT"
+  },
+  "retryable": false
+}

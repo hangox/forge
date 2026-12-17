@@ -1,0 +1,117 @@
+[package]
+name = "forge-runner"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+forge-proto = { path = "../forge-proto" }
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+# 可插拔执行器 trait 的 async 方法；避免把执行器选择散落成 enum match，Docker 与 native
+# 共享同一套 runner 内生命周期边界。
+async-trait = "0.1"
+# D 档 T05：optional capability digest header 用 base64url 编码 JSON（13-02 §7.1）。
+base64 = "0.22"
+# D 档 T12：Iroh Endpoint（13-04 §三）。runner Linux 容器用 tls-ring + portmapper，
+# 不启用 fast-apple-datapath（Apple 专属私有 API）。default-features 关掉 metrics（我们
+# 不需要 iroh-metrics，13-05 的 relay 才要 metrics）。
+iroh = { version = "1.0.3", default-features = false, features = ["tls-ring", "portmapper"] }
+# T13：CapabilityVerifier 的公钥集合用 ArcSwap 原子替换（refresh 整表替换，并发 verify 不会
+# 读到半更新状态，13-04 §12.1）。zeroize 仍未用（secret key 零化不在 T13 范围）。
+arc-swap = "1"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+toml = "0.9"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+walkdir = "2"
+globset = "0.4"
+sha2 = "0.10"
+# changeset/full 的 tar 应用（docs/runner/04）。default-features 里的 xattr 我们用不上
+# （只取 mode 的权限位，不信任 tar 里的其它元数据，见 docs/runner/01「文件系统元数据契约」）。
+tar = { version = "0.4", default-features = false }
+# 入站 HTTP 面（同步/日志 SSE/产物下载/healthz，docs/runner/02）。选型理由见
+# api/mod.rs 文件头注释——跟 reqwest 一样基于 hyper 1.x + tokio，运行时栈不增加第二套。
+# multipart：changeset 端点是 multipart/form-data（meta JSON part + files tar part）。
+# ws：构建流量中继（#36）的 client↔runner 隧道端点——axum 内建 WS 支持，底层就是
+# `tungstenite`，跟 client 侧要引入的 `tokio-tungstenite`（同一个底层 crate）协议保证兼容，
+# 不需要再评估第二套 WS 实现。
+axum = { version = "0.8", features = ["multipart", "ws"] }
+# changeset 落盘后按 client 侧的 mtime 对齐（docs/runner/04「mtime 对齐」）——已经是 `tar`
+# 的传递依赖，这里显式声明成直接依赖，不依赖锁文件里的传递版本。
+filetime = "0.2"
+# reserve 端点生成 reservationId（`rsv_` + 随机后缀，跟 manager 侧 `lib/id.ts` 的风格对齐，
+# 不要求字节级一致——协议对 reservationId 只有 minLength:1，没有 pattern 约束）。已经是
+# reqwest 生态的传递依赖（Cargo.lock 里已有 0.10.x），这里显式声明成直接依赖。
+rand = "0.10"
+# full 端点的 `Content-Encoding: zstd` 支持（docs/runner/04「全量 tar」，client/03 默认对
+# 全量 tar 开低档 zstd 压缩）。用同步阻塞版 API（`zstd::stream::decode_all`）而不是
+# `async-compression` 的异步流式解码器：full 请求体已经先被完整读进内存（跟 changeset 的
+# tar part 同一个模式，受 `max_sync_bytes` 上限约束），既然已经整体在内存里、且解压这一步
+# 本来就要放进 `spawn_blocking`（tar 展开是阻塞 IO），再引入一整套异步解压管线只会增加
+# 复杂度而没有实际收益。
+zstd = "0.13"
+# 产物下载端点（`GET /v1/jobs/:id/artifacts/:index`，docs/runner/02）流式返回文件——
+# `ReaderStream` 把 `tokio::fs::File` 包成 `Stream<Item=io::Result<Bytes>>` 喂给
+# `axum::body::Body::from_stream`，211MB 的 APK 不整读进内存（文档原话就是点名这个 crate）。
+tokio-util = { version = "0.7", features = ["io"] }
+# 构建流量中继（#36）——`axum::extract::ws::WebSocket` 是 `Stream`/`Sink`，`.split()`/
+# `SinkExt::send`/`StreamExt::next` 都来自这个 crate，不是 axum 自带。已经是 axum/tokio
+# 生态的传递依赖，这里显式声明成直接依赖（跟本文件其它几处"已经是传递依赖，显式声明"的
+# 注释同一个理由）。
+futures-util = "0.3"
+# runner↔manager 反向隧道（#54）——runner 这次要**主动**连出去（`GET
+# /v1/runners/:id/tunnel`），跟 #36 里 forge-client 拨 `GET /v1/jobs/:id/relay` 是同一个
+# 角色，所以引入的是同一个底层 WS 客户端实现。#36 上线时这两个 crate（`tokio-tungstenite`/
+# `http`）只是 `api/relay.rs` 端到端测试里"假 client"用的 dev-dependency；#54 把 runner
+# 真的变成了这个角色的生产代码消费方，所以从 dev-dependencies 转正——不是新增依赖，是
+# 用途升级。
+# 【跟 forge-client 的同名依赖故意不同：这里要开 TLS】forge-client 那份 `tokio-tungstenite`
+# 没开任何 TLS feature，因为 client↔runner 数据面明文直连、同一个 LAN，不需要 TLS；这里
+# 是 runner→manager，生产环境 manager 地址是 `https://forge.example.com`（见
+# docs/runner/06「runner.toml 全字段」的真实示例），必须支持 `wss://`。选 rustls 不选
+# native-tls：这个 crate 里 `reqwest` 已经在用 `rustls-tls`（心跳/领活走的就是它），同一
+# 进程里两套 TLS 实现没有必要，选 `rustls-tls-webpki-roots`（不依赖系统证书库，容器环境
+# 更省心，manager 部署本身也是纯 docker，见 docs/manager/06）。
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect", "handshake", "rustls-tls-webpki-roots"] }
+# 手工构造带 `Authorization: Bearer <runner_token>` 头的 WS 握手请求（`http::Uri`/
+# `ClientRequestBuilder`）——同一个理由，已经是 axum/tungstenite 生态的传递依赖，这里
+# 显式声明成直接依赖。
+http = "1"
+# workspace 属主管理（ownership.rs，2026-08-28 生产缺陷修复）：geteuid/getegid。chown 用
+# std::os::unix::fs::chown（1.73 起 stable），不需要 libc；身份查询 std 没有对应 API，只能
+# 用 libc——它本来就是 tokio 的直接依赖，这里显式声明，不依赖传递版本。
+libc = "0.2"
+
+# local_net_ad：识别 Docker 默认命名 bridge 的接口 IP（仅 Linux sysfs+if-addrs），过滤上报候选。
+# 与 forge-client 同 crate，不引入第二套接口枚举。
+[target.'cfg(unix)'.dependencies]
+if-addrs = "0.15.0"
+
+# 日志行时间戳（2026-09-15，用户要求"构建日志加精确时间戳"）：`forward_lines` 每行打
+# `[HH:MM:SS] `，取 runner 进程所在机器的本地时间（不是 UTC，理由见 logs.rs 里
+# `format_timestamp_prefix` 的文档）。
+# 选 chrono 而不是拿本 crate 已有的 `libc` 去调 `localtime_r`：那条路要写 unsafe、自己摆平
+# `tm` 结构体和跨平台分支（本 crate 的 `ownership.rs` 用 libc 是因为 std 没有 euid API，
+# 这里是"std 也没有、但成熟 crate 有"的另一回事），为一个纯展示用的小格式不值得。
+# ⚠️ 这**不是新增依赖**：chrono 0.4.45 已经在 workspace 的 Cargo.lock 里（forge-client 的
+# 直接依赖，features 与这里逐字相同），加进来不引入新 crate、不需要联网、不影响 CI 的
+# `--locked` 构建。
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[dev-dependencies]
+# `iroh::test_utils::run_relay_server()`——iroh 自己的测试基础设施，起一个绑在随机本地
+# 端口、带自签 TLS 的真实 relay server。用于 address_report_loop 的集成测试：证明"relay
+# 断线后是 home_relay_status() 的 watcher 唤醒上报循环，不是靠 debounce 超时兜底"。Cargo
+# 会把这条跟上面 [dependencies] 里的 iroh 合并成同一个依赖、按 union 取 features，不是
+# 引入第二份 iroh。只在测试时用到，生产二进制不受影响。
+iroh = { version = "1.0.3", default-features = false, features = ["tls-ring", "portmapper", "test-utils"] }
+# 2026-09-08：full sync mtime 精度回归测试要用**真实** `forge_client::sync::full_tar::build`
+# 产出的 tar，而不是手写一份"我以为长这样"的 tar 去喂 `apply_blocking`——本仓库 §74 记过
+# 这类"实验输入自己构造、生产输入来自别处"的探针有多容易给出一个看似过了、实则没测到真实
+# 场景的假绿灯（这条修复本身就是从一次真实的类似教训里来的）。两个 crate 平时互不依赖，
+# 只在测试时单向借用 forge-client 这一个公开函数——不影响生产二进制，也不会造成循环依赖
+# （forge-client 不反向依赖 forge-runner）。
+forge-client = { path = "../forge-client" }

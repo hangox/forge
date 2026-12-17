@@ -1,0 +1,25 @@
+[
+  {
+    "event": "session_started",
+    "protocolVersion": 2,
+    "clientVersion": "0.8.0",
+    "cwd": "/workspace/app",
+    "command": ["forge", "attach", "job_example", "--output", "ndjson"]
+  },
+  {
+    "event": "status",
+    "jobId": "job_example",
+    "jobStatus": "running",
+    "runnerPhase": "running",
+    "timestamp": 2000,
+    "errorCode": null
+  },
+  {
+    "event": "status",
+    "jobId": "job_example",
+    "jobStatus": "queued",
+    "runnerPhase": null,
+    "timestamp": 1000,
+    "errorCode": null
+  }
+]

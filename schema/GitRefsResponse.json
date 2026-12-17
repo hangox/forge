@@ -1,0 +1,20 @@
+{
+  "$ref": "#/definitions/GitRefsResponse",
+  "definitions": {
+    "GitRefsResponse": {
+      "type": "object",
+      "properties": {
+        "refs": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "refs"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

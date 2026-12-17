@@ -1,0 +1,50 @@
+[
+  {
+    "event": "session_started",
+    "protocolVersion": 2,
+    "clientVersion": "0.8.0",
+    "cwd": "/workspace/app",
+    "command": ["forge", "attach", "job_example", "--output", "ndjson"]
+  },
+  {
+    "event": "status",
+    "jobId": "job_example",
+    "jobStatus": "queued",
+    "runnerPhase": null,
+    "timestamp": 1000,
+    "errorCode": null
+  },
+  {
+    "event": "log",
+    "jobId": "job_example",
+    "source": "runner",
+    "transport": "job-transport",
+    "stream": "stdout",
+    "seq": 20,
+    "line": "已恢复实时日志"
+  },
+  {
+    "event": "status",
+    "jobId": "job_example",
+    "jobStatus": "running",
+    "runnerPhase": "running",
+    "timestamp": 2000,
+    "errorCode": null
+  },
+  {
+    "event": "log",
+    "jobId": "job_example",
+    "source": "runner",
+    "transport": "job-transport",
+    "stream": "stdout",
+    "seq": 21,
+    "line": "BUILD SUCCESSFUL"
+  },
+  {
+    "event": "completed",
+    "jobId": "job_example",
+    "jobStatus": "succeeded",
+    "exitCode": 0,
+    "durationMs": 42000
+  }
+]

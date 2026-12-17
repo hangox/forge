@@ -1,0 +1,61 @@
+{
+  "$ref": "#/definitions/PostReadyRequest",
+  "definitions": {
+    "PostReadyRequest": {
+      "type": "object",
+      "properties": {
+        "manifestVersion": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reservationId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "syncedCommit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "syncStats": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "incremental",
+                "full",
+                "git-base",
+                "none"
+              ]
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "files": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "gitBundleBytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "mode",
+            "bytes",
+            "files"
+          ]
+        }
+      },
+      "required": [
+        "manifestVersion",
+        "reservationId",
+        "syncStats"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

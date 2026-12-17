@@ -1,0 +1,240 @@
+{
+  "$ref": "#/definitions/ListApiJobsResponse",
+  "definitions": {
+    "ListApiJobsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "jobId": {
+                "type": "string",
+                "pattern": "^job_[A-Za-z0-9_-]+$"
+              },
+              "projectId": {
+                "type": "string",
+                "pattern": "^prj_[A-Za-z0-9_-]+$"
+              },
+              "project": {
+                "type": "string",
+                "minLength": 1
+              },
+              "clientEndpointId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "submittedByEndpointId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "canceledByKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "project-token",
+                      "admin-session",
+                      "replace"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "canceledBy": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "submittedByHostname": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "workspaceTag": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "transport": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "iroh",
+                      "http"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "runnerId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^run_[A-Za-z0-9_-]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "waiting",
+                  "leased",
+                  "syncing",
+                  "ready",
+                  "queued",
+                  "assigned",
+                  "running",
+                  "succeeded",
+                  "failed",
+                  "expired",
+                  "canceled"
+                ]
+              },
+              "command": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "executionPlan": {
+                "type": "object",
+                "properties": {
+                  "beforeScript": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "maxItems": 256
+                    },
+                    "maxItems": 32,
+                    "default": []
+                  },
+                  "script": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "maxItems": 256
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  }
+                },
+                "required": [
+                  "script"
+                ]
+              },
+              "createdAt": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "finishedAt": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "errorCode": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "RUNNER_RESTARTED",
+                      "EXECUTION_LOST",
+                      "LEASE_EXPIRED",
+                      "IMAGE_FAILED",
+                      "NO_ARTIFACT",
+                      "RELAY_TIMEOUT",
+                      "RELAY_LISTEN_FAILED",
+                      "NETWORK_SESSION_REQUIRED",
+                      "WORKSPACE_NOT_WRITABLE"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "jobId",
+              "projectId",
+              "project",
+              "clientEndpointId",
+              "submittedByHostname",
+              "transport",
+              "runnerId",
+              "status",
+              "command",
+              "createdAt",
+              "finishedAt",
+              "errorCode"
+            ]
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "items",
+        "total"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

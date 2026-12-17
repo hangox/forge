@@ -1,0 +1,32 @@
+{
+  "$ref": "#/definitions/PostNativeJobStatusResponse",
+  "definitions": {
+    "PostNativeJobStatusResponse": {
+      "type": "object",
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "finalStatus": {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "leased",
+            "assigned",
+            "running",
+            "succeeded",
+            "failed",
+            "canceled"
+          ]
+        }
+      },
+      "required": [
+        "accepted"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

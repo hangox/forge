@@ -1,0 +1,27 @@
+{
+  "$ref": "#/definitions/WorkspaceInitResponse",
+  "definitions": {
+    "WorkspaceInitResponse": {
+      "type": "object",
+      "properties": {
+        "syncRulesHash": {
+          "type": "string",
+          "minLength": 1
+        },
+        "manifestVersion": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rebuilt": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "syncRulesHash",
+        "manifestVersion",
+        "rebuilt"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

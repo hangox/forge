@@ -1,0 +1,8 @@
+{
+  "httpStatus": 404,
+  "body": {
+    "error": "machine-readable code: LOGS_NOT_STARTED",
+    "code": "LOGS_NOT_STARTED"
+  },
+  "retryable": true
+}

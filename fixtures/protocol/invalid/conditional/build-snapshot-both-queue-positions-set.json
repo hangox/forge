@@ -1,0 +1,26 @@
+{
+  "jobId": "job_4kp8xyz12345",
+  "project": "acme-app",
+  "command": ["./gradlew", ":main:assembleCommonDebug"],
+  "status": "queued",
+  "runner": { "id": "run_host01", "name": "runner-host-01", "httpUrl": "http://192.168.3.4:7979" },
+  "workspaceQueuePosition": 1,
+  "runnerQueuePosition": 1,
+  "etaSeconds": 420,
+  "timeline": {
+    "createdAt": 1786958200000,
+    "promotedAt": null,
+    "readyAt": 1786958204500,
+    "assignedAt": null,
+    "startedAt": null,
+    "finishedAt": null
+  },
+  "artifacts": [],
+  "jobSecretExpiresAt": null,
+  "uncertainSince": null,
+  "error": null,
+  "errorCode": null,
+  "allocationStats": null,
+  "syncStats": null,
+  "executionStats": null
+}

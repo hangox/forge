@@ -1,0 +1,7 @@
+{
+  "event": "context",
+  "project": "acme-app",
+  "workspaceTag": "wst_abc123def456",
+  "gitHead": "deadbeef",
+  "dirty": true
+}

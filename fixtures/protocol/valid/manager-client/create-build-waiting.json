@@ -1,0 +1,11 @@
+{
+  "jobId": "job_9fl3n2qr1t0y",
+  "status": "waiting",
+  "runner": null,
+  "wsPath": null,
+  "jobSecret": "js_1122334455667788",
+  "leaseUntil": null,
+  "workspaceQueuePosition": 2,
+  "runnerQueuePosition": null,
+  "etaSeconds": 900
+}

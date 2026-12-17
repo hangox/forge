@@ -1,0 +1,42 @@
+{
+  "$ref": "#/definitions/PreferredRunnerResponse",
+  "definitions": {
+    "PreferredRunnerResponse": {
+      "type": "object",
+      "properties": {
+        "runnerId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^run_[A-Za-z0-9_-]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "httpUrl": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "validForSeconds": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "runnerId",
+        "httpUrl",
+        "validForSeconds"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

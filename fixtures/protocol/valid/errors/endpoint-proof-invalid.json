@@ -1,0 +1,8 @@
+{
+  "httpStatus": 401,
+  "body": {
+    "error": "machine-readable code: ENDPOINT_PROOF_INVALID",
+    "code": "ENDPOINT_PROOF_INVALID"
+  },
+  "retryable": false
+}

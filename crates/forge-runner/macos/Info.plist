@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  forge-runner 的 macOS 内嵌 Info.plist —— 由 crates/forge-runner/build.rs 通过
+  `-Wl,-sectcreate,__TEXT,__info_plist,<本文件>` 链进二进制。
+
+  🔴 本文件与 crates/forge-client/macos/Info.plist 是**同构的两份**（只有 identifier 与用途描述不同），
+  两份 build.rs 同样互为逐字副本。**改一份必须同步另一份** —— 不同步时不会有任何东西报错。
+
+  三条与 client 侧相同、必须一起读的事实见 client 那份的注释（弹窗资格 / identifier 必须与
+  codesign --identifier 一致 / 这里改名字不影响弹窗显示名）。这里只记 runner 侧的差异：
+
+  ⚠️ runner 今天大概率【用不上】这个 plist：它以 root LaunchDaemon 跑时，LNP 第 1 层直接放行、
+     根本不进"查记录"那一层。嵌上它是因为：
+       · `UserName=<真实用户>` 的 LaunchDaemon 不享受 daemon 豁免（非 root 形态会被拦）；
+       · 6 行 build.rs + 一个 plist 的成本与运行形态无关，而形态是会变的
+         （docs/design/37 §3.2）。
+     ⇒ 不要因为"现在用不上"就把它删掉。
+
+  ⚠️ 另有一条已知的【未解决】问题（docs/design/37 §3.2）：两台 native runner 的二进制文件名形态
+     不一致（一台 `~/forge-runner`、一台 `~/forge/bin/forge-runner-v<版本>`）。
+     文件名 = LNP 记录键里的"可执行文件路径"那一半，换名字会开新记录。
+     本次只固定签名标识，不动路径。
+-->
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.hangox.forge-runner</string>
+	<key>CFBundleName</key>
+	<string>forge-runner</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>forge-runner 需要接收局域网内开发机的连接，以接收构建任务并回传产物</string>
+</dict>
+</plist>

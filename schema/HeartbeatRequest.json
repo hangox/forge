@@ -1,0 +1,59 @@
+{
+  "$ref": "#/definitions/HeartbeatRequest",
+  "definitions": {
+    "HeartbeatRequest": {
+      "type": "object",
+      "properties": {
+        "epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "activeJobs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "jobId": {
+                "type": "string",
+                "pattern": "^job_[A-Za-z0-9_-]+$"
+              },
+              "executionId": {
+                "type": "string",
+                "pattern": "^exe_[A-Za-z0-9_-]+$"
+              },
+              "phase": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "jobId",
+              "executionId"
+            ]
+          }
+        },
+        "diskFreePct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "diskTotalBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "epoch",
+        "activeJobs",
+        "diskFreePct",
+        "diskTotalBytes"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

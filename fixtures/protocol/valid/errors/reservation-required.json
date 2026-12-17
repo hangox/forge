@@ -1,0 +1,8 @@
+{
+  "httpStatus": 400,
+  "body": {
+    "error": "machine-readable code: RESERVATION_REQUIRED",
+    "code": "RESERVATION_REQUIRED"
+  },
+  "retryable": false
+}

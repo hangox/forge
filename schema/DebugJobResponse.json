@@ -1,0 +1,271 @@
+{
+  "$ref": "#/definitions/DebugJobResponse",
+  "definitions": {
+    "DebugJobResponse": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "leased",
+            "syncing",
+            "ready",
+            "queued",
+            "assigned",
+            "running",
+            "succeeded",
+            "failed",
+            "expired",
+            "canceled"
+          ]
+        },
+        "runnerId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^run_[A-Za-z0-9_-]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fence": {
+          "type": "object",
+          "properties": {
+            "runnerEpoch": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "executionId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "cancelFenced": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "runnerEpoch",
+            "executionId",
+            "cancelFenced"
+          ]
+        },
+        "cancel": {
+          "type": "object",
+          "properties": {
+            "requestedAt": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ackAt": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "requestedAt",
+            "ackAt"
+          ]
+        },
+        "reservation": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "reservationId": {
+                  "type": "string"
+                },
+                "manifestVersion": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "reservationId",
+                "manifestVersion"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lease": {
+          "type": "object",
+          "properties": {
+            "expiresAt": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "expiresAt"
+          ]
+        },
+        "uncertainSince": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "queue": {
+          "type": "object",
+          "properties": {
+            "workspaceQueuePosition": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "runnerQueuePosition": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "workspaceQueuePosition",
+            "runnerQueuePosition"
+          ]
+        },
+        "timeline": {
+          "type": "object",
+          "properties": {
+            "createdAt": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "promotedAt": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "readyAt": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "assignedAt": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "startedAt": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "finishedAt": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "createdAt",
+            "promotedAt",
+            "readyAt",
+            "assignedAt",
+            "startedAt",
+            "finishedAt"
+          ]
+        }
+      },
+      "required": [
+        "jobId",
+        "status",
+        "runnerId",
+        "fence",
+        "cancel",
+        "reservation",
+        "lease",
+        "uncertainSince",
+        "queue",
+        "timeline"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

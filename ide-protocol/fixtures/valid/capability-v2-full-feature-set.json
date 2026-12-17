@@ -1,0 +1,15 @@
+{
+  "clientVersion": "0.10.6",
+  "ideProtocolVersion": 2,
+  "features": [
+    "build.ndjson",
+    "inspect.json",
+    "attach.ndjson",
+    "jobs.json",
+    "cancel.json",
+    "cancel.force.json",
+    "logs.ndjson",
+    "pull.ndjson",
+    "artifacts.local-path"
+  ]
+}

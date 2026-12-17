@@ -1,0 +1,8 @@
+{
+  "cancelJobIds": ["job_7ab1a2b3c4d5"],
+  "reclaimWanted": false,
+  "reclaimTargets": [],
+  "activeReservations": [
+    { "reservationId": "rsv_7h3k9m2p", "expiresAt": 1786960500000 }
+  ]
+}

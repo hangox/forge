@@ -1,0 +1,47 @@
+{
+  "$ref": "#/definitions/LogViewDoneEvent",
+  "definitions": {
+    "LogViewDoneEvent": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "generation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "eof",
+            "terminal",
+            "canceled",
+            "reset"
+          ]
+        },
+        "liveCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "jobId",
+        "generation",
+        "reason",
+        "liveCursor"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

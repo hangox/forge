@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+# fake forge CLI —— T17 black-box lane 的 forge 二进制替身。
+#
+# 【意图】让 ForgeProcessHandler / ForgeCliGateway 走真实 ProcessBuilder + stdout 消费路径，
+# 但吐出的 NDJSON / JSON 是写死的场景序列——QA 在 sandbox 里把这个脚本当 forge 用，
+# 验证插件对 waiting/queued/image-build/ARTIFACT_FAILED/partial failure/协议不兼容/恢复
+# 七个场景的 reducer / 快照 / UI 呈现（对应 ForgeFakeCliE2ETest 的 JVM 判据）。
+#
+# 【场景选择】环境变量 FORGE_FAKE_SCENARIO，取值：
+#   happy-path（默认） waiting queued image-build artifact-failed partial-failure
+#   incompatible missing-features recover-running recover-succeeded
+# 场景影响 build 流 / capabilities / inspect 的返回；cancel / attach 走固定终态。
+#
+# 【可选】FORGE_FAKE_DELAY_MS：每行 stdout 之间的间隔毫秒（默认 0），
+# 供 RemoteRobot 截图中间态时放慢流。
+#
+# 【可选】FORGE_FAKE_FIXTURE：指向一个 JSON 数组 fixture；指定后忽略场景与子命令，
+# 将数组逐元素压成单行 NDJSON。用于真实子进程重放 ide-protocol 的序列契约样本。
+#
+# 【分派】argv[1] 是 capabilities/cancel/inspect/attach 之一时走对应子命令面；
+# 提交构建时显式要求 run，避免测试替身掩盖现役 CLI 拒绝的旧参数。stderr 仅用于报错。
+set -euo pipefail
+
+SCENARIO="${FORGE_FAKE_SCENARIO:-happy-path}"
+DELAY_MS="${FORGE_FAKE_DELAY_MS:-0}"
+FIXTURE="${FORGE_FAKE_FIXTURE:-}"
+EMITTED_ANY=0
+
+# 延迟只发生在相邻两行之间；最后一行后不能再 sleep，否则 UI 已终态但 handler 仍保持 active。
+emit() {
+    if [ "$EMITTED_ANY" = "1" ] && [ "$DELAY_MS" != "0" ]; then
+        sleep "$(awk -v ms="$DELAY_MS" 'BEGIN { printf "%.3f", ms/1000 }')"
+    fi
+    printf '%s\n' "$1"
+    EMITTED_ANY=1
+}
+
+# 把数组 fixture 逐元素压成单行 NDJSON；优先 jq，CI 没装 jq 时退到常见的 python3。
+compact_fixture() {
+    local fixture="$1"
+    if command -v jq >/dev/null 2>&1; then
+        jq -c 'if type == "array" then .[] else error("fixture 根节点必须是 JSON 数组") end' "$fixture"
+    elif command -v python3 >/dev/null 2>&1; then
+        python3 - "$fixture" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    events = json.load(source)
+if not isinstance(events, list):
+    raise ValueError("fixture 根节点必须是 JSON 数组")
+for event in events:
+    print(json.dumps(event, ensure_ascii=False, separators=(",", ":")))
+PY
+    else
+        printf 'fake-forge: FORGE_FAKE_FIXTURE 需要 jq 或 python3，但当前 PATH 均找不到\n' >&2
+        exit 2
+    fi
+}
+
+emit_fixture() {
+    local fixture="$1"
+    if [ ! -f "$fixture" ]; then
+        printf 'fake-forge: fixture 不存在或不是文件：%s\n' "$fixture" >&2
+        exit 2
+    fi
+
+    # compact 失败只写 stderr；pipefail 让坏 JSON / 非数组根以非零退出，不会伪装成空成功流。
+    compact_fixture "$fixture" |
+        while IFS= read -r line; do
+            emit "$line"
+        done
+}
+
+# capabilities 单文档 JSON（网关用 parseCapabilityHandshake 判定）。
+capabilities() {
+    case "$SCENARIO" in
+        incompatible)
+            emit '{"clientVersion":"9.9.9","ideProtocolVersion":3,"features":["build.ndjson","inspect.json","attach.ndjson","cancel.json","pull.ndjson","artifacts.local-path"]}'
+            ;;
+        missing-features)
+            emit '{"clientVersion":"0.8.0","ideProtocolVersion":2,"features":["inspect.json"]}'
+            ;;
+        *)
+            emit '{"clientVersion":"0.8.0","ideProtocolVersion":2,"features":["build.ndjson","inspect.json","attach.ndjson","cancel.json","pull.ndjson","artifacts.local-path"]}'
+            ;;
+    esac
+}
+
+# cancel 单文档 JSON（parseCancelResponse 要 jobId + status ∈ {canceled, cancel_requested}）。
+cancel() {
+    local job_id="${2:-job_1}"
+    emit "{\"jobId\":\"$job_id\",\"status\":\"canceled\"}"
+}
+
+# inspect 单文档 JSON（extractInspectStatus 读 status 字段）。
+inspect() {
+    local job_id="${2:-job_1}"
+    case "$SCENARIO" in
+        recover-running)
+            emit "{\"jobId\":\"$job_id\",\"status\":\"running\"}"
+            ;;
+        recover-succeeded)
+            emit "{\"jobId\":\"$job_id\",\"status\":\"succeeded\"}"
+            ;;
+        *)
+            emit "{\"jobId\":\"$job_id\",\"status\":\"succeeded\"}"
+            ;;
+    esac
+}
+
+# attach 重订阅流：running → succeeded 终态。`--last` 不是 jobId，退回默认。
+attach() {
+    local job_id="${2:-job_1}"
+    case "$job_id" in
+        --*|"") job_id="job_1" ;;
+    esac
+    emit "{\"event\":\"status\",\"jobId\":\"$job_id\",\"jobStatus\":\"running\",\"runnerPhase\":\"running\",\"timestamp\":2000,\"errorCode\":null}"
+    emit "{\"event\":\"completed\",\"jobId\":\"$job_id\",\"jobStatus\":\"succeeded\",\"exitCode\":0,\"durationMs\":1000}"
+}
+
+# build 流：按场景吐 NDJSON 序列；happy-path 比 reducer 判据多真实 CLI 的 session/context 前缀。
+build() {
+    case "$SCENARIO" in
+        waiting)
+            emit '{"event":"job_submitted","jobId":"job_1","status":"waiting","workspaceQueuePosition":2,"runnerQueuePosition":null,"etaSeconds":null}'
+            ;;
+        queued)
+            emit '{"event":"job_submitted","jobId":"job_1","status":"waiting","workspaceQueuePosition":2,"runnerQueuePosition":null,"etaSeconds":null}'
+            emit '{"event":"queue","jobId":"job_1","workspaceQueuePosition":0,"runnerQueuePosition":1,"etaSeconds":240}'
+            ;;
+        image-build)
+            emit '{"event":"status","jobId":"job_1","jobStatus":"running","runnerPhase":"image-build","timestamp":1000,"errorCode":null}'
+            ;;
+        artifact-failed)
+            emit '{"event":"completed","jobId":"job_1","jobStatus":"succeeded","exitCode":3,"durationMs":1000}'
+            ;;
+        partial-failure)
+            emit '{"event":"completed","jobId":"job_1","jobStatus":"succeeded","exitCode":0,"durationMs":1000}'
+            ;;
+        happy-path)
+            emit '{"event":"session_started","protocolVersion":2,"clientVersion":"0.8.0","cwd":"/workspace/app","command":["./gradlew",":app:assembleDebug"]}'
+            emit '{"event":"context","project":"fake-project","workspaceTag":"fake-workspace","gitHead":null,"dirty":false}'
+            emit '{"event":"job_submitted","jobId":"job_1","status":"waiting","workspaceQueuePosition":0,"runnerQueuePosition":null,"etaSeconds":null}'
+            emit '{"event":"status","jobId":"job_1","jobStatus":"running","runnerPhase":"image-build","timestamp":1000,"errorCode":null}'
+            emit '{"event":"status","jobId":"job_1","jobStatus":"running","runnerPhase":"running","timestamp":2000,"errorCode":null}'
+            emit '{"event":"completed","jobId":"job_1","jobStatus":"succeeded","exitCode":0,"durationMs":1000}'
+            ;;
+        *)
+            printf 'fake-forge: 未知场景 %s（合法值：happy-path waiting queued image-build artifact-failed partial-failure incompatible missing-features recover-running recover-succeeded）\n' "$SCENARIO" >&2
+            exit 2
+            ;;
+    esac
+}
+
+if [ -n "$FIXTURE" ]; then
+    emit_fixture "$FIXTURE"
+    exit 0
+fi
+
+case "${1:-}" in
+    capabilities) capabilities "$@" ;;
+    cancel) cancel "$@" ;;
+    inspect) inspect "$@" ;;
+    attach) attach "$@" ;;
+    *)
+        while [ "$#" -gt 0 ]; do
+            case "$1" in
+                --output|--wait-timeout|--artifact) shift 2 ;;
+                --replace|--no-pull) shift ;;
+                run) build; exit 0 ;;
+                *) break ;;
+            esac
+        done
+        printf 'fake-forge: 远程构建必须显式指定 run\n' >&2
+        exit 2
+        ;;
+esac

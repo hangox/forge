@@ -1,0 +1,62 @@
+# manager/docker-compose.yml
+#
+# 两容器拓扑的参考编排——manager 后端不托管静态文件，前端调相对路径 /api/*，
+# 所以需要 forge-web 这层做"静态文件 + 按路径反代"（见 web-server/server.mjs 文件头）。
+#
+# 【如实说明】生产首次部署（forge-ctrl-01，#39）没有用这份 compose——当时是手动
+# docker save/load + docker run 一步步搭起来的（构建机 runner-host-01 拉不到目标机器能用
+# 的所有镜像，必须先在能拉镜像的机器上构建、导出、再传过去导入，compose 的
+# `build:` 在这种"构建机/部署机分离"的场景里用不上）。这份文件是 #48 补的标准化
+# 编排，本地开发、或构建机和部署机是同一台时应该用它；跨机部署仍然是
+# "在能构建的机器上 docker compose build → docker save → 传输 → 目标机器 docker load
+# → 用这份 compose 的镜像名 docker compose up"。
+#
+# 用法（假设 manager/web/dist 已经用 `cd web && npm ci && npm run build` 产出）：
+#   cp -r web/dist web-server/dist   # web-server 的构建上下文需要 dist/ 在同一目录下
+#   docker compose build
+#   FORGE_BOOTSTRAP_KEY=<真实key> docker compose up -d
+
+services:
+  manager:
+    build: .
+    environment:
+      FORGE_PORT: 7878
+      FORGE_BOOTSTRAP_KEY: ${FORGE_BOOTSTRAP_KEY:?必须显式提供，不给默认值——docs/manager/06 明确要求不落库、不留默认}
+      # #76：初始保持 observe；只有所有 active runner 已显示 protocol=compatible 且跑过真实
+      # forge 构建后才切 enforce。详见 docs/manager/06 的“协议模式切换”。
+      FORGE_PROTOCOL_COMPATIBILITY: ${FORGE_PROTOCOL_COMPATIBILITY:-observe}
+      FORGE_DB_PATH: /data/forge.db
+      # 客户端日志上传（2026-08-27）的存储根目录。**必须指向大盘**：稳态占用可达 200 GB
+      # （单份 200MB / 总量 200GB / 保留 7 天），落在容器可写层或系统盘上，写满的是整台
+      # 宿主机。不配则功能关闭并以 503 REPORT_STORAGE_UNCONFIGURED 明确拒绝上传（不静默）。
+      # 详见 docs/manager/06-部署.md「客户端日志上传的存储目录」。
+      FORGE_REPORTS_DIR: /data/reports
+    volumes:
+      # ⚠️ 具名卷默认落在 /var/lib/docker/volumes——**用之前先确认那块盘装得下 200 GB**，
+      # 否则把这里换成宿主机大盘的绑定挂载（如 `- /srv/forge-data:/data`）。
+      - forge-data:/data
+    restart: unless-stopped
+
+  web:
+    build: ./web-server
+    environment:
+      BACKEND_HOST: manager
+      BACKEND_PORT: 7878
+      # 🔴 走这份 compose 部署的人**必须**设它：/install.sh 与 /install.ps1 里"默认 manager 地址"
+      # 的占位符由它替换。不设 ⇒ 脚本里留着占位符，人下载安装时会拿着一个非 URL 的值去请求
+      # （症状与"手工 docker run 漏了 -e"完全一样：容器照常起、页面照常开，只有下载安装脚本
+      # 的人失败，且失败不在部署者这里）。手工 `docker run` 那条路见 forge-deploy skill「目标 A」。
+      # 用 `${…:-}` 而不是 `${…:?}`：这份 compose 的既定用途包含本地开发，`:?` 会让
+      # `docker compose up` 直接起不来，人一定会绕过它（塞 .env 或删掉这一行），闸门反而失效
+      # ——安全默认值不该装在被绕过成本最低的位置。不设 ⇒ 空串 ⇒ server.mjs 按"未配置"处理
+      # 并打响亮的启动日志（浏览器侧也打得出来）。
+      # 例：FORGE_PUBLIC_URL=https://forge.example.com
+      FORGE_PUBLIC_URL: ${FORGE_PUBLIC_URL:-}
+    ports:
+      - '${FORGE_WEB_PORT:-7877}:80'
+    depends_on:
+      - manager
+    restart: unless-stopped
+
+volumes:
+  forge-data:

@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 844" width="1200" height="844" role="img" aria-label="Forge End-to-End Build Sequence (dark)">
+
+  <defs>
+    <pattern id="seq-en-dark-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.15" fill="#1e293b" opacity="0.85" />
+    </pattern>
+    <filter id="seq-en-dark-shadow" x="-6%" y="-10%" width="112%" height="126%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.42" />
+    </filter>
+    <filter id="seq-en-dark-card-shadow" x="-4%" y="-8%" width="108%" height="122%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.42" />
+    </filter>
+    <marker id="seq-en-dark-arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#60a5fa" />
+    </marker>
+    <marker id="seq-en-dark-arrow-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#22d3ee" />
+    </marker>
+    <marker id="seq-en-dark-arrow-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#4ade80" />
+    </marker>
+    <marker id="seq-en-dark-arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#a78bfa" />
+    </marker>
+    <marker id="seq-en-dark-arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#fbbf24" />
+    </marker>
+    <style>
+      .sans { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="842" rx="18" fill="#0b0f17" stroke="#1e293b" stroke-width="1.5" />
+  <rect x="2" y="2" width="1196" height="840" rx="17" fill="url(#seq-en-dark-dots)" />
+
+  <!-- Header -->
+  <g>
+    <rect x="36" y="20" width="34" height="34" rx="8" fill="#16161A" />
+    <path d="M45 29 L63 25 L59 31 L51 33 L51 37 L61 35 L58 40 L51 42 L51 48 L45 48 Z" fill="#60A5FA" />
+    <text x="82" y="35" class="sans" font-size="14.8" font-weight="700" fill="#f8fafc" letter-spacing="0.02em">FORGE END-TO-END BUILD SEQUENCE (PRE-SYNC + 5-STAGE LIFECYCLE)</text>
+    <text x="82" y="52" class="sans" font-size="11.2" fill="#94a3b8">Lightweight control orchestration · Direct P2P / Relay data plane · Verified artifact delivery</text>
+  </g>
+
+  <!-- Group A & B backdrops rendered behind lifelines so swimlanes stay crystal-clear -->
+  <rect x="44" y="150" width="1112" height="114" rx="12" fill="#07212b" stroke="#0e7490" stroke-width="1.2" opacity="0.92" />
+  <rect x="44" y="280" width="1112" height="534" rx="12" fill="#0f172a" stroke="#243045" stroke-width="1.2" opacity="0.94" />
+
+  <!-- 4 Lifelines -->
+  <line x1="170" y1="132" x2="170" y2="812" stroke="#334155" stroke-width="1.6" stroke-dasharray="5 4" />
+  <line x1="456" y1="132" x2="456" y2="812" stroke="#334155" stroke-width="1.6" stroke-dasharray="5 4" />
+  <line x1="744" y1="132" x2="744" y2="812" stroke="#334155" stroke-width="1.6" stroke-dasharray="5 4" />
+  <line x1="1030" y1="132" x2="1030" y2="812" stroke="#334155" stroke-width="1.6" stroke-dasharray="5 4" />
+
+  <!-- 4 Swimlane Header Cards -->
+  <g filter="url(#seq-en-dark-card-shadow)">
+    <rect x="64" y="74" width="212" height="58" rx="11" fill="#083344" stroke="#0e7490" stroke-width="1.3" />
+    <text x="170" y="99" text-anchor="middle" class="sans" font-size="13.2" font-weight="700" fill="#f1f5f9">forge daemon</text>
+    <text x="170" y="118" text-anchor="middle" class="sans" font-size="10.6" fill="#22d3ee">Background Pre-Sync</text>
+
+    <rect x="350" y="74" width="212" height="58" rx="11" fill="#172554" stroke="#1d4ed8" stroke-width="1.3" />
+    <text x="456" y="99" text-anchor="middle" class="sans" font-size="13.2" font-weight="700" fill="#f1f5f9">forge CLI</text>
+    <text x="456" y="118" text-anchor="middle" class="sans" font-size="10.6" fill="#60a5fa">Submit &amp; Pull</text>
+
+    <rect x="638" y="74" width="212" height="58" rx="11" fill="#2e1065" stroke="#6d28d9" stroke-width="1.3" />
+    <text x="744" y="99" text-anchor="middle" class="sans" font-size="13.2" font-weight="700" fill="#f1f5f9">Forge Manager</text>
+    <text x="744" y="118" text-anchor="middle" class="sans" font-size="10.6" fill="#a78bfa">Auth · Pick · Mutex</text>
+
+    <rect x="924" y="74" width="212" height="58" rx="11" fill="#052e16" stroke="#15803d" stroke-width="1.3" />
+    <text x="1030" y="99" text-anchor="middle" class="sans" font-size="13.2" font-weight="700" fill="#f1f5f9">forge-runner</text>
+    <text x="1030" y="118" text-anchor="middle" class="sans" font-size="10.6" fill="#4ade80">CAS · Sandbox · Build</text>
+  </g>
+
+  <!-- Group A Title -->
+  <rect x="58" y="160" width="440" height="22" rx="6" fill="#083344" stroke="#0e7490" stroke-width="1" />
+  <text x="70" y="175" class="sans" font-size="10.6" font-weight="700" fill="#22d3ee">BACKGROUND SILENT PRE-SYNC (DECOUPLED FROM BUILD INVOCATION)</text>
+
+  <!-- A1: Daemon <-> Runner -->
+  <line x1="176" y1="208" x2="1024" y2="208" stroke="#22d3ee" stroke-width="2" stroke-dasharray="5 3" marker-start="url(#seq-en-dark-arrow-cyan)" marker-end="url(#seq-en-dark-arrow-cyan)" />
+  <rect x="372" y="194" width="456" height="22" rx="6" fill="#111827" stroke="#0e7490" stroke-width="0.9" />
+  <text x="600" y="209" text-anchor="middle" class="sans" font-size="10.8" font-weight="600" fill="#f1f5f9">Check manifest ledger version on save (0-diff push when matched)</text>
+
+  <!-- A2: Daemon -> Runner -->
+  <line x1="176" y1="244" x2="1024" y2="244" stroke="#22d3ee" stroke-width="2.6" marker-end="url(#seq-en-dark-arrow-cyan)" />
+  <rect x="394" y="230" width="412" height="22" rx="6" fill="#111827" stroke="#0e7490" stroke-width="0.9" />
+  <text x="600" y="245" text-anchor="middle" class="sans" font-size="10.8" font-weight="600" fill="#22d3ee">Stream batched zstd CAS deltas &amp; update remote manifest</text>
+
+  <!-- Group B Title -->
+  <rect x="58" y="290" width="596" height="22" rx="6" fill="#172554" stroke="#1d4ed8" stroke-width="1" />
+  <text x="70" y="305" class="sans" font-size="10.6" font-weight="700" fill="#60a5fa">BUILD LIFECYCLE (① SUBMIT → ② VERIFY → ③ EXECUTE → ④ LIVE LOGS → ⑤ ARTIFACTS)</text>
+
+  <!-- Step 1: Submit & Schedule -->
+  <g>
+      <circle cx="72" cy="352" r="11" fill="#60a5fa" />
+      <text x="72" y="352.5" text-anchor="middle" dominant-baseline="central" class="sans" font-size="11.5" font-weight="800" fill="#ffffff">1</text>
+    </g>
+  <text x="600" y="334" text-anchor="middle" class="sans" font-size="10.4" font-weight="600" fill="#60a5fa">POST /v1/builds (command, tags, config, artifacts)</text>
+  <line x1="462" y1="343" x2="738" y2="343" stroke="#60a5fa" stroke-width="2.2" marker-end="url(#seq-en-dark-arrow-blue)" />
+
+  <rect x="518" y="356" width="454" height="26" rx="7" fill="#2e1065" stroke="#6d28d9" stroke-width="1" />
+  <text x="745" y="373" text-anchor="middle" class="sans" font-size="10.4" font-weight="600" fill="#a78bfa">Validate policy · Sticky/load pick runner · Acquire (device, project) mutex &amp; lease</text>
+
+  <text x="600" y="400" text-anchor="middle" class="sans" font-size="10.2" fill="#cbd5e1">Return jobId + runner endpoint + jobSecret + lease</text>
+  <line x1="738" y1="409" x2="462" y2="409" stroke="#60a5fa" stroke-width="1.9" stroke-dasharray="5 3" marker-end="url(#seq-en-dark-arrow-blue)" />
+
+  <!-- Step 2: Backstop Sync & Plugin Collect -->
+  <g>
+      <circle cx="72" cy="464" r="11" fill="#22d3ee" />
+      <text x="72" y="464.5" text-anchor="middle" dominant-baseline="central" class="sans" font-size="11.5" font-weight="800" fill="#ffffff">2</text>
+    </g>
+  <rect x="218" y="430" width="476" height="26" rx="7" fill="#083344" stroke="#0e7490" stroke-width="1" />
+  <text x="456" y="447" text-anchor="middle" class="sans" font-size="10.4" font-weight="600" fill="#22d3ee">Fast local stat reconciliation + on-demand plugin collection (e.g. forge-plugin-git)</text>
+
+  <text x="743" y="476" text-anchor="middle" class="sans" font-size="10.5" font-weight="600" fill="#22d3ee">Upload any missing CAS blobs &amp; finalize manifest</text>
+  <line x1="462" y1="485" x2="1024" y2="485" stroke="#22d3ee" stroke-width="2.6" marker-end="url(#seq-en-dark-arrow-cyan)" />
+
+  <text x="600" y="510" text-anchor="middle" class="mono" font-size="10.4" font-weight="600" fill="#60a5fa">POST /ready (sync complete)</text>
+  <line x1="462" y1="519" x2="738" y2="519" stroke="#60a5fa" stroke-width="2" marker-end="url(#seq-en-dark-arrow-blue)" />
+
+  <!-- Step 3: Claim & Execute -->
+  <g>
+      <circle cx="72" cy="570" r="11" fill="#4ade80" />
+      <text x="72" y="570.5" text-anchor="middle" dominant-baseline="central" class="sans" font-size="11.5" font-weight="800" fill="#ffffff">3</text>
+    </g>
+  <text x="887" y="548" text-anchor="middle" class="sans" font-size="10.3" font-weight="600" fill="#4ade80">Claim JobSpec via long-poll / control tunnel</text>
+  <line x1="1024" y1="557" x2="750" y2="557" stroke="#4ade80" stroke-width="2" stroke-dasharray="5 3" marker-start="url(#seq-en-dark-arrow-green)" marker-end="url(#seq-en-dark-arrow-green)" />
+
+  <rect x="692" y="574" width="452" height="28" rx="7" fill="#052e16" stroke="#15803d" stroke-width="1.1" />
+  <text x="918" y="592" text-anchor="middle" class="sans" font-size="10.4" font-weight="600" fill="#4ade80">Materialize CAS (independent inodes) · Mount RO forge-shim · Run isolated build</text>
+
+  <!-- Step 4: Live Logs -->
+  <g>
+      <circle cx="72" cy="638" r="11" fill="#a78bfa" />
+      <text x="72" y="638.5" text-anchor="middle" dominant-baseline="central" class="sans" font-size="11.5" font-weight="800" fill="#ffffff">4</text>
+    </g>
+  <text x="743" y="630" text-anchor="middle" class="sans" font-size="10.6" font-weight="600" fill="#a78bfa">Stream live SSE build logs (resumable byte offsets)</text>
+  <line x1="1024" y1="640" x2="462" y2="640" stroke="#a78bfa" stroke-width="2.6" marker-end="url(#seq-en-dark-arrow-purple)" />
+
+  <!-- Step 5: Report & Pull Artifacts -->
+  <g>
+      <circle cx="72" cy="728" r="11" fill="#fbbf24" />
+      <text x="72" y="728.5" text-anchor="middle" dominant-baseline="central" class="sans" font-size="11.5" font-weight="800" fill="#ffffff">5</text>
+    </g>
+  <text x="887" y="680" text-anchor="middle" class="sans" font-size="10.2" fill="#cbd5e1">Report terminal status, execution stats &amp; artifact list</text>
+  <line x1="1024" y1="690" x2="750" y2="690" stroke="#60a5fa" stroke-width="2" marker-end="url(#seq-en-dark-arrow-blue)" />
+
+  <rect x="492" y="710" width="502" height="24" rx="6" fill="#451a03" stroke="#b45309" stroke-width="1.1" />
+  <text x="743" y="726" text-anchor="middle" class="sans" font-size="10.4" font-weight="700" fill="#fbbf24">Pull artifacts (Android delta APK diff / iOS archive stream + full SHA-256 verify)</text>
+  <line x1="1024" y1="742" x2="462" y2="742" stroke="#fbbf24" stroke-width="2.8" marker-end="url(#seq-en-dark-arrow-amber)" />
+
+  <text x="600" y="774" text-anchor="middle" class="sans" font-size="10.2" fill="#94a3b8">Report pull observations (delta savings, throughput, duration)</text>
+  <line x1="462" y1="784" x2="738" y2="784" stroke="#60a5fa" stroke-width="1.9" stroke-dasharray="5 3" marker-end="url(#seq-en-dark-arrow-blue)" />
+</svg>

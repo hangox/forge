@@ -1,0 +1,47 @@
+{
+  "inputFacts": {
+    "factRevision": 1,
+    "factsHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "observedAt": 1788076800000,
+    "osVersion": "macOS 26.0",
+    "osBuild": "25A123",
+    "arch": "arm64",
+    "executorCapability": "native-v1",
+    "developerDirSlot": "xcode-17c519",
+    "xcodeVersion": "26.3",
+    "xcodeBuildVersion": "17C519",
+    "sdkCanonicalName": "iphoneos",
+    "sdkProductVersion": "26.2",
+    "sdkProductBuildVersion": "23C71",
+    "simulatorRuntimeInstalled": true,
+    "metalToolchainInstalled": true,
+    "ruby": {
+      "ready": true,
+      "version": "3.2.10"
+    },
+    "cocoaPods": {
+      "ready": true,
+      "version": "1.16.2"
+    },
+    "signing": {
+      "ready": true,
+      "certificateFingerprint": "AABBCCDD",
+      "profilesDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "preflightHealth": "healthy",
+    "nativeTargetCatalogRevision": "ios-catalog-v1",
+    "wrapperDigests": [
+      {
+        "target": "ios.preflight",
+        "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+      },
+      {
+        "target": "ios.simulator-build",
+        "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    ],
+    "brokerBuildIdentity": "forge-broker/1"
+  },
+  "canonicalJson": "{\"arch\":\"arm64\",\"brokerBuildIdentity\":\"forge-broker/1\",\"cocoaPods\":{\"ready\":true,\"version\":\"1.16.2\"},\"developerDirSlot\":\"xcode-17c519\",\"domain\":\"forge-native-facts-v1\",\"executorCapability\":\"native-v1\",\"factRevision\":1,\"metalToolchainInstalled\":true,\"nativeTargetCatalogRevision\":\"ios-catalog-v1\",\"osBuild\":\"25A123\",\"osVersion\":\"macOS 26.0\",\"preflightHealth\":\"healthy\",\"ruby\":{\"ready\":true,\"version\":\"3.2.10\"},\"sdkCanonicalName\":\"iphoneos\",\"sdkProductBuildVersion\":\"23C71\",\"sdkProductVersion\":\"26.2\",\"signing\":{\"certificateFingerprint\":\"AABBCCDD\",\"profilesDigest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"ready\":true},\"simulatorRuntimeInstalled\":true,\"wrapperDigests\":[{\"digest\":\"sha256:1111111111111111111111111111111111111111111111111111111111111111\",\"target\":\"ios.preflight\"},{\"digest\":\"sha256:2222222222222222222222222222222222222222222222222222222222222222\",\"target\":\"ios.simulator-build\"}],\"xcodeBuildVersion\":\"17C519\",\"xcodeVersion\":\"26.3\"}",
+  "expectedHash": "sha256:be5177a76c5ec4eb9b7c2a4d7871891dfcec5b7eb3c77fb42d82c8494fca5a5a"
+}

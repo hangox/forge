@@ -1,0 +1,8 @@
+{
+  "httpStatus": 429,
+  "body": {
+    "error": "machine-readable code: RELEASE_DOWNLOAD_BUSY",
+    "code": "RELEASE_DOWNLOAD_BUSY"
+  },
+  "retryable": true
+}

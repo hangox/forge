@@ -1,0 +1,51 @@
+{
+  "$ref": "#/definitions/AllocatedEvent",
+  "definitions": {
+    "AllocatedEvent": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "runner": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^run_[A-Za-z0-9_-]+$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "httpUrl": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "httpUrl"
+          ]
+        },
+        "wsPath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "leaseUntil": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "jobId",
+        "runner",
+        "wsPath",
+        "leaseUntil"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,45 @@
+{
+  "$ref": "#/definitions/LogViewUnavailableEvent",
+  "definitions": {
+    "LogViewUnavailableEvent": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "runnerId": {
+          "type": "string",
+          "pattern": "^run_[A-Za-z0-9_-]+$"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "upgrade_required",
+            "runner_unreachable",
+            "request_failed",
+            "not_started",
+            "never_produced",
+            "gone"
+          ]
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192
+        }
+      },
+      "required": [
+        "jobId",
+        "runnerId",
+        "reason",
+        "retryable",
+        "message"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

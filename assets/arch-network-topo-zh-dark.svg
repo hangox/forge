@@ -1,0 +1,256 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 760" width="1280" height="760" role="img" aria-label="Forge Iroh 跨网桥接工程网络拓扑图（暗色）">
+  <defs>
+    <pattern id="nt-zh-dark-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.15" fill="#1e293b" opacity="0.85" />
+    </pattern>
+    <filter id="nt-zh-dark-shadow" x="-6%" y="-10%" width="112%" height="126%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+    <filter id="nt-zh-dark-card-shadow" x="-4%" y="-8%" width="108%" height="122%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3.5" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+    <marker id="nt-zh-dark-arr-ctrl" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#7c93b5" />
+    </marker>
+    <marker id="nt-zh-dark-arr-p2p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#22c55e" />
+    </marker>
+    <marker id="nt-zh-dark-arr-relay" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#22d3ee" />
+    </marker>
+    <style>
+      .sans { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace; }
+    </style>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect x="1" y="1" width="1278" height="758" rx="18" fill="#0b0f17" stroke="#1e293b" stroke-width="1.5" />
+  <rect x="2" y="2" width="1276" height="756" rx="17" fill="url(#nt-zh-dark-dots)" />
+
+  <!-- Top Header -->
+  <g>
+    <rect x="34" y="20" width="36" height="36" rx="9" fill="#16161A" />
+    <path d="M43 29.5 L62 25.5 L58 31.5 L49.5 33.5 L49.5 37.5 L60 35.5 L57 40.5 L49.5 42.5 L49.5 49 L43 49 Z" fill="#22D3EE" />
+    <text x="84" y="36" class="sans" font-size="15.5" font-weight="700" fill="#f8fafc" letter-spacing="0.02em">IROH 跨网桥接网络拓扑（有线构建网段 ↔ 办公 Wi-Fi 网段）</text>
+    <text x="84" y="54" class="sans" font-size="11.5" fill="#94a3b8">同网段自动 QUIC P2P 高速直连 · 跨网隔离由双网卡 iroh-relay :3340 透明桥接 · 零 VPN 依赖</text>
+  </g>
+
+  <!-- ================= TOP: CONTROL PLANE (FORGE MANAGER) ================= -->
+  <g filter="url(#nt-zh-dark-shadow)">
+    <rect x="316" y="74" width="648" height="74" rx="14" fill="#132347" stroke="#1e40af" stroke-width="1.4" />
+  </g>
+  <rect x="336" y="91" width="40" height="40" rx="10" fill="#101726" stroke="#1e40af" stroke-width="1" />
+  <g transform="translate(342,97)" fill="none" stroke="#60a5fa" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9.5 20.5h11a4.5 4.5 0 0 0 .8-8.9A6 6 0 0 0 9.6 10a4 4 0 0 0-.1 10.5Z" />
+    <circle cx="14.5" cy="15.5" r="1.4" fill="#60a5fa" stroke="none" />
+    <path d="M10.8 15.5h2.2M16 15.5h2.2" />
+  </g>
+  <text x="392" y="108" class="sans" font-size="14" font-weight="700" fill="#60a5fa">Forge Manager · forge.example.com</text>
+  <text x="392" y="129" class="sans" font-size="11.2" fill="#94a3b8">轻量 HTTPS 控制面（调度 · 心跳 · 动态下发 RelayMap，不走大流量）</text>
+
+  <!-- Control Plane Dedicated Top Bus (y=148..274, zero intersection with firewall or data lines) -->
+  <line x1="640" y1="148" x2="640" y2="274" stroke="#7c93b5" stroke-width="1.8" stroke-dasharray="5 3.5" marker-end="url(#nt-zh-dark-arr-ctrl)" />
+  <path d="M 640 180 L 228 180 L 228 208" fill="none" stroke="#7c93b5" stroke-width="1.8" stroke-dasharray="5 3.5" marker-end="url(#nt-zh-dark-arr-ctrl)" />
+  <path d="M 640 180 L 1052 180 L 1052 208" fill="none" stroke="#7c93b5" stroke-width="1.8" stroke-dasharray="5 3.5" marker-end="url(#nt-zh-dark-arr-ctrl)" />
+  <rect x="556" y="206" width="168" height="22" rx="11" fill="#0b0f17" stroke="#1e40af" stroke-width="1" />
+  <text x="640" y="220.5" text-anchor="middle" class="sans" font-size="10.2" font-weight="600" fill="#60a5fa">HTTPS 控制面 · RelayMap</text>
+
+  <!-- ================= LEFT ZONE: WIRED BUILD LAN (10.10.0.0/22) ================= -->
+  <g filter="url(#nt-zh-dark-shadow)">
+    <rect x="32" y="214" width="392" height="460" rx="16" fill="#101726" stroke="#15803d" stroke-width="1.4" />
+  </g>
+  <rect x="52" y="232" width="116" height="24" rx="7" fill="#052e16" stroke="#15803d" stroke-width="1" />
+  <text x="110" y="248" text-anchor="middle" class="sans" font-size="11" font-weight="700" fill="#22c55e">有线构建网段</text>
+  <text x="404" y="248" text-anchor="end" class="mono" font-size="11.5" font-weight="700" fill="#94a3b8">10.10.0.0/22</text>
+
+  <!-- Card L1: runner-linux-01 -->
+  <g filter="url(#nt-zh-dark-card-shadow)">
+    <rect x="72" y="274" width="332" height="78" rx="12" fill="#162033" stroke="#26344d" stroke-width="1.1" />
+  </g>
+  <rect x="86" y="293" width="40" height="40" rx="10" fill="#052e16" stroke="#15803d" stroke-width="1" />
+  <g transform="translate(92,299)" fill="none" stroke="#22c55e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="6" y="6" width="16" height="6.5" rx="1.8" />
+    <rect x="6" y="15.5" width="16" height="6.5" rx="1.8" />
+    <circle cx="9.5" cy="9.25" r="1" fill="#22c55e" stroke="none" />
+    <circle cx="9.5" cy="18.75" r="1" fill="#22c55e" stroke="none" />
+    <line x1="13" y1="9.25" x2="18.5" y2="9.25" />
+    <line x1="13" y1="18.75" x2="18.5" y2="18.75" />
+  </g>
+  <text x="138" y="309" class="mono" font-size="13.2" font-weight="700" fill="#f1f5f9">runner-linux-01</text>
+  <text x="390" y="309" text-anchor="end" class="mono" font-size="10.5" fill="#22c55e">10.10.1.11</text>
+  <text x="138" y="331" class="sans" font-size="11" fill="#94a3b8">Docker Runner · Android / iOS-on-Linux</text>
+
+  <!-- Card L2: runner-linux-02 -->
+  <g filter="url(#nt-zh-dark-card-shadow)">
+    <rect x="72" y="372" width="332" height="78" rx="12" fill="#162033" stroke="#26344d" stroke-width="1.1" />
+  </g>
+  <rect x="86" y="391" width="40" height="40" rx="10" fill="#052e16" stroke="#15803d" stroke-width="1" />
+  <g transform="translate(92,397)" fill="none" stroke="#22c55e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="6" y="6" width="16" height="6.5" rx="1.8" />
+    <rect x="6" y="15.5" width="16" height="6.5" rx="1.8" />
+    <circle cx="9.5" cy="9.25" r="1" fill="#22c55e" stroke="none" />
+    <circle cx="9.5" cy="18.75" r="1" fill="#22c55e" stroke="none" />
+    <line x1="13" y1="9.25" x2="18.5" y2="9.25" />
+    <line x1="13" y1="18.75" x2="18.5" y2="18.75" />
+  </g>
+  <text x="138" y="407" class="mono" font-size="13.2" font-weight="700" fill="#f1f5f9">runner-linux-02</text>
+  <text x="390" y="407" text-anchor="end" class="mono" font-size="10.5" fill="#22c55e">10.10.1.12</text>
+  <text x="138" y="429" class="sans" font-size="11" fill="#94a3b8">Docker Runner · Android</text>
+
+  <!-- Card L3: dev-workstation-lan -->
+  <g filter="url(#nt-zh-dark-card-shadow)">
+    <rect x="72" y="554" width="332" height="84" rx="12" fill="#162033" stroke="#15803d" stroke-width="1.2" />
+  </g>
+  <rect x="86" y="576" width="40" height="40" rx="10" fill="#132347" stroke="#1e40af" stroke-width="1" />
+  <g transform="translate(92,582)" fill="none" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="5.5" y="6" width="17" height="11.5" rx="2" />
+    <line x1="10" y1="21.5" x2="18" y2="21.5" />
+    <line x1="14" y1="17.5" x2="14" y2="21.5" />
+    <path d="M9.5 11.8l2 2 4-4" />
+  </g>
+  <text x="138" y="592" class="mono" font-size="13" font-weight="700" fill="#f1f5f9">dev-workstation-lan</text>
+  <text x="390" y="592" text-anchor="end" class="mono" font-size="10.5" fill="#60a5fa">10.10.2.21</text>
+  <text x="138" y="615" class="sans" font-size="11" fill="#94a3b8">有线开发机 · 同网段直连全部构建机</text>
+
+  <!-- ================= CENTER: DUAL-HOMED BRIDGE HOST + FIREWALL BELOW ================= -->
+  <g filter="url(#nt-zh-dark-shadow)">
+    <rect x="496" y="280" width="288" height="278" rx="16" fill="#101726" stroke="#22d3ee" stroke-width="2" />
+  </g>
+  <rect x="558" y="294" width="164" height="22" rx="6" fill="#083344" stroke="#0e7490" stroke-width="1" />
+  <text x="640" y="308.5" text-anchor="middle" class="sans" font-size="10.6" font-weight="700" fill="#22d3ee">双网卡桥接节点</text>
+
+  <!-- Mac mini Icon + Host Title -->
+  <rect x="518" y="328" width="44" height="44" rx="11" fill="#1e293b" stroke="#26344d" stroke-width="1" />
+  <g transform="translate(524,336)">
+    <rect x="3" y="8.5" width="26" height="12.5" rx="4" fill="#101726" stroke="#f1f5f9" stroke-width="1.8" />
+    <line x1="8" y1="14.8" x2="16.5" y2="14.8" stroke="#f1f5f9" stroke-width="1.8" stroke-linecap="round" />
+    <circle cx="23.5" cy="14.8" r="1.4" fill="#f1f5f9" />
+    <rect x="7" y="21" width="18" height="2" rx="1" fill="#f1f5f9" opacity="0.45" />
+  </g>
+  <text x="576" y="347" class="mono" font-size="14.2" font-weight="700" fill="#f1f5f9">runner-macos-01</text>
+  <text x="576" y="366" class="sans" font-size="11.2" fill="#94a3b8">macOS Native Runner</text>
+
+  <!-- Central iroh-relay :3340 Service Pill -->
+  <rect x="518" y="388" width="244" height="52" rx="11" fill="#083344" stroke="#0e7490" stroke-width="1.3" />
+  <text x="640" y="410" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#22d3ee">iroh-relay :3340</text>
+  <text x="640" y="429" text-anchor="middle" class="sans" font-size="10.8" fill="#94a3b8">跨网透明中继桥接</text>
+
+  <!-- Internal bridge line linking en0 <-> iroh-relay <-> en1 -->
+  <path d="M 573 478 L 573 458 L 707 458 L 707 478" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="4 3" />
+  <line x1="640" y1="440" x2="640" y2="458" stroke="#22d3ee" stroke-width="2" />
+
+  <!-- Physical NIC Badges: Left en0 (Wired) & Right en1 (Wi-Fi) -->
+  <rect x="510" y="480" width="124" height="54" rx="10" fill="#052e16" stroke="#15803d" stroke-width="1.2" />
+  <g transform="translate(565,488)" fill="none" stroke="#22c55e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="1.5" y="2" width="11" height="10" rx="1.8" />
+    <line x1="4.5" y1="2" x2="4.5" y2="5.5" />
+    <line x1="7" y1="2" x2="7" y2="5.5" />
+    <line x1="9.5" y1="2" x2="9.5" y2="5.5" />
+  </g>
+  <text x="572" y="520" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#22c55e">en0 · 10.10.x.x</text>
+
+  <rect x="646" y="480" width="124" height="54" rx="10" fill="#2e1065" stroke="#6d28d9" stroke-width="1.2" />
+  <g transform="translate(701,488)" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-linecap="round">
+    <path d="M2 5.2a7.5 7.5 0 0 1 10 0" />
+    <path d="M4.2 7.8a4.5 4.5 0 0 1 5.6 0" />
+    <circle cx="7" cy="10.8" r="1.1" fill="#a78bfa" stroke="none" />
+  </g>
+  <text x="708" y="520" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#a78bfa">en1 · 10.20.x.x</text>
+
+  <!-- Firewall Isolation Band BELOW Bridge Host (cleanly separated from control plane) -->
+  <rect x="633" y="566" width="14" height="108" rx="7" fill="#450a0a" opacity="0.65" />
+  <line x1="640" y1="566" x2="640" y2="674" stroke="#f87171" stroke-width="2.2" stroke-dasharray="6 5" />
+  <g filter="url(#nt-zh-dark-card-shadow)">
+    <rect x="514" y="602" width="252" height="36" rx="18" fill="#450a0a" stroke="#b91c1c" stroke-width="1.3" />
+  </g>
+  <g transform="translate(560,610)">
+    <path d="M9 1.5L16 4.2V9.3c0 4.1-2.9 7.2-7 8.4-4.1-1.2-7-4.3-7-8.4V4.2L9 1.5Z" fill="#101726" stroke="#f87171" stroke-width="1.7" stroke-linejoin="round" />
+    <path d="M6.3 6.8l5.4 5.4M11.7 6.8l-5.4 5.4" stroke="#f87171" stroke-width="1.7" stroke-linecap="round" />
+  </g>
+  <text x="654" y="624" text-anchor="middle" class="sans" font-size="11" font-weight="700" fill="#f87171">防火墙隔离 · 不可直连</text>
+
+  <!-- ================= RIGHT ZONE: OFFICE WI-FI (10.20.0.0/16) ================= -->
+  <g filter="url(#nt-zh-dark-shadow)">
+    <rect x="856" y="214" width="392" height="460" rx="16" fill="#101726" stroke="#6d28d9" stroke-width="1.4" />
+  </g>
+  <rect x="876" y="232" width="128" height="24" rx="7" fill="#2e1065" stroke="#6d28d9" stroke-width="1" />
+  <text x="940" y="248" text-anchor="middle" class="sans" font-size="11" font-weight="700" fill="#a78bfa">办公 Wi-Fi 网段</text>
+  <text x="1228" y="248" text-anchor="end" class="mono" font-size="11.5" font-weight="700" fill="#94a3b8">10.20.0.0/16</text>
+
+  <!-- Card R1: dev-laptop-wifi -->
+  <g filter="url(#nt-zh-dark-card-shadow)">
+    <rect x="880" y="324" width="344" height="114" rx="12" fill="#162033" stroke="#6d28d9" stroke-width="1.2" />
+  </g>
+  <rect x="898" y="346" width="44" height="44" rx="11" fill="#2e1065" stroke="#6d28d9" stroke-width="1" />
+  <g transform="translate(906,353)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 8.5a6.5 6.5 0 0 1 6 0" stroke="#a78bfa" stroke-width="1.7" />
+    <path d="M8.8 5.8a10 10 0 0 1 10.4 0" stroke="#a78bfa" stroke-width="1.7" opacity="0.7" />
+    <rect x="6.5" y="11" width="15" height="9.5" rx="1.6" stroke="#f1f5f9" stroke-width="1.8" />
+    <line x1="4" y1="22.5" x2="24" y2="22.5" stroke="#f1f5f9" stroke-width="2" />
+  </g>
+  <text x="956" y="364" class="mono" font-size="13.5" font-weight="700" fill="#f1f5f9">dev-laptop-wifi</text>
+  <text x="1208" y="364" text-anchor="end" class="mono" font-size="10.5" fill="#a78bfa">10.20.x.x</text>
+  <text x="956" y="386" class="sans" font-size="11.4" fill="#94a3b8">办公 Wi-Fi 开发笔记本</text>
+  <rect x="898" y="402" width="308" height="24" rx="6" fill="#101726" stroke="#26344d" stroke-width="0.9" />
+  <text x="1052" y="418" text-anchor="middle" class="mono" font-size="10.4" fill="#94a3b8">CLI · Android Studio · AI Agents</text>
+
+  <!-- Summary Info Card inside Wi-Fi Zone -->
+  <rect x="880" y="492" width="344" height="146" rx="12" fill="#083344" stroke="#0e7490" stroke-width="1.2" />
+  <text x="900" y="522" class="sans" font-size="12.5" font-weight="700" fill="#22d3ee">跨网透明桥接 · 切网无感</text>
+  <text x="900" y="552" class="sans" font-size="11.2" font-weight="600" fill="#f87171">✗ 无法直连左侧 10.10.0.0/22 网段</text>
+  <text x="900" y="580" class="sans" font-size="11.2" fill="#f1f5f9">✓ 自动经 en1:3340 → en0 桥接全部有线 Runner</text>
+  <text x="900" y="608" class="sans" font-size="11.2" fill="#f1f5f9">✓ 也可直接落在 runner-macos-01 执行 macOS 构建</text>
+
+  <!-- ================= TOP Z-ORDER DATA PLANE LINES (ZERO CROSSINGS, NEVER OCCLUDED) ================= -->
+  <!-- 1. Same-Subnet Direct P2P (Green Solid): dev-workstation-lan <-> runner-linux-02, runner-linux-01, runner-macos-01(en0) -->
+  <!-- 1a. dev-workstation-lan <-> runner-linux-02 (center vertical) -->
+  <line x1="238" y1="548" x2="238" y2="456" stroke="#22c55e" stroke-width="2.8" marker-start="url(#nt-zh-dark-arr-p2p)" marker-end="url(#nt-zh-dark-arr-p2p)" />
+  <rect x="120" y="486" width="236" height="28" rx="8" fill="#052e16" stroke="#15803d" stroke-width="1.1" />
+  <text x="238" y="504" text-anchor="middle" class="sans" font-size="10.8" font-weight="700" fill="#22c55e">QUIC P2P 直连（不绕 Relay）</text>
+
+  <!-- 1b. dev-workstation-lan <-> runner-linux-01 (dedicated left corridor x=52, ZERO crossing with cyan lines!) -->
+  <path d="M 67 596 L 52 596 L 52 313 L 67 313" fill="none" stroke="#22c55e" stroke-width="2.6" marker-start="url(#nt-zh-dark-arr-p2p)" marker-end="url(#nt-zh-dark-arr-p2p)" />
+
+  <!-- 1c. dev-workstation-lan <-> runner-macos-01 (en0 lower port, lower left-center corridor) -->
+  <path d="M 410 596 L 460 596 L 460 520 L 489 520" fill="none" stroke="#22c55e" stroke-width="2.6" marker-start="url(#nt-zh-dark-arr-p2p)" marker-end="url(#nt-zh-dark-arr-p2p)" />
+  <line x1="496" y1="520" x2="510" y2="520" stroke="#22c55e" stroke-width="2.4" />
+  <circle cx="496" cy="520" r="3.6" fill="#22c55e" stroke="#101726" stroke-width="1.5" />
+
+  <!-- 2. Cross-Subnet Relay Bridge (Cyan Thick Solid): dev-laptop-wifi <-> en1:3340 <-> en0 <-> runner-linux-01/02 -->
+  <!-- 2a. Right: dev-laptop-wifi <-> runner-macos-01 (en1 port) -->
+  <path d="M 874 381 L 820 381 L 820 507 L 792 507" fill="none" stroke="#22d3ee" stroke-width="3.4" marker-start="url(#nt-zh-dark-arr-relay)" marker-end="url(#nt-zh-dark-arr-relay)" />
+  <line x1="770" y1="507" x2="784" y2="507" stroke="#22d3ee" stroke-width="2.8" />
+  <circle cx="784" cy="507" r="4" fill="#22d3ee" stroke="#101726" stroke-width="1.6" />
+  <!-- Corridor-fitted two-line pill (x=792..848 fits strictly inside 784..856 corridor!) -->
+  <rect x="792" y="423" width="56" height="34" rx="8" fill="#083344" stroke="#0e7490" stroke-width="1.1" />
+  <text x="820" y="437" text-anchor="middle" class="mono" font-size="9.8" font-weight="700" fill="#22d3ee">Relay</text>
+  <text x="820" y="451" text-anchor="middle" class="mono" font-size="9.8" font-weight="700" fill="#22d3ee">:3340</text>
+
+  <!-- 2b. Left: runner-macos-01 (en0 upper port) <-> runner-linux-01 & runner-linux-02 -->
+  <path d="M 488 494 L 460 494 L 460 313 L 410 313" fill="none" stroke="#22d3ee" stroke-width="3.2" marker-start="url(#nt-zh-dark-arr-relay)" marker-end="url(#nt-zh-dark-arr-relay)" />
+  <path d="M 460 411 L 410 411" fill="none" stroke="#22d3ee" stroke-width="3.2" marker-end="url(#nt-zh-dark-arr-relay)" />
+  <line x1="496" y1="494" x2="510" y2="494" stroke="#22d3ee" stroke-width="2.8" />
+  <circle cx="496" cy="494" r="4" fill="#22d3ee" stroke="#101726" stroke-width="1.6" />
+
+  <!-- ================= BOTTOM LEGEND BAR ================= -->
+  <g filter="url(#nt-zh-dark-card-shadow)">
+    <rect x="44" y="694" width="1192" height="44" rx="12" fill="#111827" stroke="#26344d" stroke-width="1.1" />
+  </g>
+
+  <!-- Legend Item 1: P2P -->
+  <line x1="74" y1="716" x2="112" y2="716" stroke="#22c55e" stroke-width="2.8" marker-start="url(#nt-zh-dark-arr-p2p)" marker-end="url(#nt-zh-dark-arr-p2p)" />
+  <text x="122" y="720" class="sans" font-size="11.2" font-weight="600" fill="#f1f5f9">同网段 Iroh QUIC P2P 直连</text>
+
+  <!-- Legend Item 2: Relay Bridge -->
+  <line x1="348" y1="716" x2="386" y2="716" stroke="#22d3ee" stroke-width="3.4" marker-start="url(#nt-zh-dark-arr-relay)" marker-end="url(#nt-zh-dark-arr-relay)" />
+  <text x="396" y="720" class="sans" font-size="11.2" font-weight="600" fill="#f1f5f9">跨网双网卡 iroh-relay :3340 桥接</text>
+
+  <!-- Legend Item 3: Control Plane -->
+  <line x1="680" y1="716" x2="716" y2="716" stroke="#7c93b5" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#nt-zh-dark-arr-ctrl)" />
+  <text x="726" y="720" class="sans" font-size="11.2" font-weight="600" fill="#f1f5f9">HTTPS 控制面（调度 / RelayMap）</text>
+
+  <!-- Legend Item 4: Firewall Isolated -->
+  <line x1="960" y1="716" x2="994" y2="716" stroke="#f87171" stroke-width="2.2" stroke-dasharray="5 4" />
+  <text x="1004" y="720" class="sans" font-size="11.2" font-weight="600" fill="#f87171">防火墙隔离（不可直连）</text>
+</svg>

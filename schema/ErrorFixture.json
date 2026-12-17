@@ -1,0 +1,140 @@
+{
+  "$ref": "#/definitions/ErrorFixture",
+  "definitions": {
+    "ErrorFixture": {
+      "type": "object",
+      "properties": {
+        "httpStatus": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 599
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "string"
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "BAD_BOOTSTRAP",
+                "POLICY_COMMAND",
+                "POLICY_IMAGE",
+                "POLICY_DOCKER_ARGS",
+                "NO_RUNNER",
+                "RUNNER_PROTOCOL_INCOMPATIBLE",
+                "RUNNER_CAPABILITY_UNSUPPORTED",
+                "CLIENT_EXECUTION_PLAN_UNSUPPORTED",
+                "JOB_SPEC_INVALID",
+                "RUNNER_TAG_UNSATISFIED",
+                "NO_COMPATIBLE_NATIVE_RUNNER",
+                "NATIVE_TARGET_FORBIDDEN",
+                "NATIVE_SIGNING_SCOPE_REQUIRED",
+                "NATIVE_RUNNER_PIN_NOT_FOUND",
+                "NATIVE_RUNNER_PIN_UNAVAILABLE",
+                "STALE_RUNNER_EPOCH",
+                "NATIVE_PROTOCOL_INCOMPATIBLE",
+                "JOB_NOT_FOUND",
+                "LEASE_EXPIRED",
+                "WRONG_STATE",
+                "RESERVATION_REQUIRED",
+                "RESERVATION_MISMATCH",
+                "BAD_JOB_SECRET",
+                "WRONG_RUNNER",
+                "ALREADY_TERMINAL",
+                "NAME_TAKEN",
+                "BAD_TOKEN",
+                "ROLE_FORBIDDEN",
+                "NOT_FOUND",
+                "NOT_UNCERTAIN",
+                "INVALID_BODY",
+                "RUNNER_UNREACHABLE",
+                "RUNNER_REQUEST_FAILED",
+                "ENDPOINT_NOT_BOUND",
+                "ENDPOINT_ALREADY_BOUND",
+                "ENDPOINT_MISMATCH",
+                "ENDPOINT_ROTATION_REQUIRES_CONFIRMATION",
+                "CHALLENGE_NOT_FOUND",
+                "CHALLENGE_EXPIRED",
+                "CHALLENGE_CONSUMED",
+                "ENDPOINT_PROOF_INVALID",
+                "RUNNER_ENDPOINT_STALE",
+                "RUNNER_CAPABILITY_UNAVAILABLE",
+                "RUNNER_CAPABILITY_INCOMPATIBLE",
+                "OPERATION_FORBIDDEN",
+                "INVALID_RELAY_URL",
+                "CAPABILITY_KEY_UNAVAILABLE",
+                "RUNNER_ENDPOINT_RELAY_LIMIT_EXCEEDED",
+                "RELAY_GROUP_TOO_LARGE",
+                "REPORT_TOO_LARGE",
+                "REPORT_STORAGE_FULL",
+                "REPORT_STORAGE_UNCONFIGURED",
+                "CLEANUP_PREVIEW_EXPIRED",
+                "CLEANUP_PREVIEW_CONSUMED",
+                "CLEANUP_PHRASE_MISMATCH",
+                "REPORT_DELETE_FAILED",
+                "LOGS_NOT_STARTED",
+                "LOGS_NEVER_PRODUCED",
+                "LOGS_GONE",
+                "RELAY_IN_USE",
+                "OBSERVATION_CONFLICT",
+                "PROJECT_HAS_ACTIVE_JOBS",
+                "INVALID_CLIENT_VERSION",
+                "UNSUPPORTED_CLIENT_PLATFORM",
+                "BAD_RELEASE_KEY",
+                "CLIENT_RELEASE_STORAGE_UNCONFIGURED",
+                "RELEASE_STORE_EMPTY",
+                "RELEASE_INCOMPLETE",
+                "RELEASE_ASSET_CONFLICT",
+                "RELEASE_CAS_CONFLICT",
+                "RELEASE_WRONG_STATE",
+                "CLIENT_RELEASE_FILE_MISSING",
+                "RELEASE_DOWNLOAD_BUSY",
+                "EMPTY_TAGS_REQUIRES_CONFIRMATION",
+                "DEBUG_CODE_INVALID",
+                "DEBUG_CODE_EXPIRED",
+                "DEBUG_SESSION_TAKEN",
+                "DEBUG_SESSION_ID_TAKEN",
+                "DEBUG_SESSION_LOCKED",
+                "DEBUG_TTL_OUT_OF_RANGE",
+                "DEBUG_RATE_LIMITED",
+                "WORKSPACE_RESERVED",
+                "WORKSPACE_LOCKED",
+                "SYNC_RULES_HASH_MISMATCH",
+                "RULES_MISMATCH",
+                "NO_WORKSPACE",
+                "VERSION_MISMATCH",
+                "HASH_MISMATCH",
+                "TOO_LARGE",
+                "DISK_FULL",
+                "VERSION_MOVED",
+                "ALREADY_RESERVED",
+                "NEED_OBJECTS",
+                "CHECKOUT_CONFLICT",
+                "NON_GIT_WORKSPACE",
+                "BUNDLE_INVALID",
+                "ARTIFACT_GONE",
+                "JOB_UNKNOWN",
+                "ARTIFACT_LEAF_PATH_MISSING",
+                "ARTIFACT_NOT_A_FILE"
+              ]
+            }
+          },
+          "required": [
+            "error",
+            "code"
+          ]
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "httpStatus",
+        "body"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

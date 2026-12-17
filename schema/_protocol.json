@@ -1,0 +1,173 @@
+{
+  "revision": 1,
+  "minPeerRevision": 1,
+  "tunnelWireVersion": 1,
+  "dataPlaneWireVersion": 1,
+  "capabilities": [
+    "job.relay.client.v1",
+    "job.execution-plan.v1"
+  ],
+  "controlSchemas": [
+    {
+      "name": "AuthVerifyRequest",
+      "sha256": "8c5ada69ab0387364d149f8a4cad50632bf1dd50fc1966b31477326f480a76c7"
+    },
+    {
+      "name": "AuthVerifyResponse",
+      "sha256": "99aa1da00ead957f72c85de7b8292aaed31c4c93c516e3567b49e301c91027f8"
+    },
+    {
+      "name": "HeartbeatRequest",
+      "sha256": "b58d5bb7e4c684f01de874f5b66af7619eb9e70c314f850019425061f8ebbb5d"
+    },
+    {
+      "name": "HeartbeatResponse",
+      "sha256": "c4666bcc8e71fedced78675095acb4971370ce1bbd34dbaaa1126c73e04be762"
+    },
+    {
+      "name": "JobSpec",
+      "sha256": "0b725b61c4ec0803c498d93fa8245ced7a71a98c740488575d58528088552de3"
+    },
+    {
+      "name": "PostJobResultRequest",
+      "sha256": "fb751ed2a4c54c91da821646e80fbfbf57bb6502415ac6ac3d7beb4c5839664e"
+    },
+    {
+      "name": "PostJobResultResponse",
+      "sha256": "106b6dc67dc6b9698afdbd2a8fac1ef26de0f558685a85f1489ee466748ffe21"
+    },
+    {
+      "name": "PostJobStatusRequest",
+      "sha256": "16ac2f4fb129b8fcc4626353706c6d43d9702bee828dd8db3b4e544fb39ee3ed"
+    },
+    {
+      "name": "PostJobStatusResponse",
+      "sha256": "aaea27aa79233e8f0543c28f7e5b1d700df45967e2b52ac3e2509aed4a835583"
+    },
+    {
+      "name": "RegisterRunnerRequest",
+      "sha256": "add5bf8048efd4be3618ac27e99a35b373af2a00b02297c6fc326e03123f8b17"
+    },
+    {
+      "name": "RegisterRunnerResponse",
+      "sha256": "421f309dc2d4c39488eab335cdc05bfd09f301786361210b3ab23e6fef4dbb0b"
+    },
+    {
+      "name": "ReportWorkspaceRequest",
+      "sha256": "62818cf8449d47013925d61701da3cd52082fcaa0fa847ef1f6558e669211370"
+    },
+    {
+      "name": "VerifyReservationRequest",
+      "sha256": "0eb50b407f00e1ddfbfaaa1ea7af019f84cf92404ad0134f0420b4b210fcdb30"
+    },
+    {
+      "name": "VerifyReservationResponse",
+      "sha256": "bb4933ce032b9d4b1e252e9984ffa30038bb48b3b5b99662860fbdb473228613"
+    }
+  ],
+  "digest": "sha256:3986372d0851d5f0be428166c56aeb09b0965d934a1da744ffded27f2634784a",
+  "nativeControl": {
+    "revision": 1,
+    "minPeerRevision": 1,
+    "schemas": [
+      {
+        "name": "NativeHeartbeatRequest",
+        "sha256": "200a3731fb4232751e71b4eb9089144110f2743150dc349c8fcdd75695dc8841"
+      },
+      {
+        "name": "NativeHeartbeatResponse",
+        "sha256": "8023dcd53648fed7808a326bd09c3847fb7ca9378beb55e36f0a6e77964dafcc"
+      },
+      {
+        "name": "NativeJobsNextResponse",
+        "sha256": "f7c86977a85d795375f4d8ad532da3f763eb58751f33048d682da5458945289c"
+      },
+      {
+        "name": "PostNativeJobResultRequest",
+        "sha256": "0a9c0561857d4303dc72f577de3f2d222a8578e289ba512821a479f053adbcaa"
+      },
+      {
+        "name": "PostNativeJobResultResponse",
+        "sha256": "e31caa243840d1ed62aa1bfbea1d5f85071663767ba7dfe44c15bb45a6b52e40"
+      },
+      {
+        "name": "PostNativeJobStatusRequest",
+        "sha256": "f961358f413701081c7b6e16b030f2222852e38906d85f97e812e236f7559d82"
+      },
+      {
+        "name": "PostNativeJobStatusResponse",
+        "sha256": "0872822d2ba8bb1c5e13329d4532ce4010318533018107cc00af6085b1f56bfc"
+      },
+      {
+        "name": "RegisterNativeRunnerRequest",
+        "sha256": "2c95ae33cb8757d37190011d149a45840bf178741ce1be751d2eaff968642d5b"
+      },
+      {
+        "name": "RegisterNativeRunnerResponse",
+        "sha256": "4e750908e49f57d9c191cd2fcc9038e610bf4e87ef772416d02788ca649eb5d8"
+      }
+    ],
+    "digest": "sha256:952220cc986a7a39780a6c5555a60498044adffc460630ad360b10f874ece3ac"
+  },
+  "optionalCapabilities": {
+    "iroh-data-v1": {
+      "schemas": [
+        {
+          "name": "BindNetworkEndpointRequest",
+          "sha256": "83226ba7c022fc0342c53e6a1482dfa45659990e576419bda92095b30110c430"
+        },
+        {
+          "name": "BindNetworkEndpointResponse",
+          "sha256": "89da01def0c4f9a3e6030e48a59c5a32893ef2a4e1a1dbdcc108fb17d587aaf4"
+        },
+        {
+          "name": "NetworkChallengeResponse",
+          "sha256": "20dba39219c7a0de2d6ceb3779233708606da6ded6070a0463c0f3738bba5db6"
+        },
+        {
+          "name": "NetworkParametersResponse",
+          "sha256": "72ef63e24b13ee864c98d3d80da8ac7d19e35dad3300d0d655b77d3ac9bf5546"
+        },
+        {
+          "name": "UpdateNetworkAddressRequest",
+          "sha256": "61bff74faae78ca5d51c197efed390d1b2f9835e1d57569512c0088fb2c878b7"
+        },
+        {
+          "name": "UpdateNetworkAddressResponse",
+          "sha256": "c73343f7b3cbad5577b24c0fce59dd593fa7f5a71d37ce9aa7f4fd02d980971d"
+        }
+      ],
+      "digest": "sha256:56d6623d4073a1116bc68128bb43424f92e0a3c7362331ba10afd070d08077b4"
+    },
+    "runner-telemetry-v1": {
+      "schemas": [
+        {
+          "name": "TelemetryPlanResponse",
+          "sha256": "2d2c4bfb5595a49678599cfb0621e2203dc090d3593492623edc762290d05e58"
+        },
+        {
+          "name": "TelemetrySamplesRequest",
+          "sha256": "0a7afee95b9d974aae4bc5f9f6c9fd648c2b8d210a7f174e8af4e0bafbdaba1f"
+        },
+        {
+          "name": "TelemetrySamplesResponse",
+          "sha256": "3ddf6d26d09b848b143f54e2a18cd27c6df63758b0d93e901b716659ddf79c5d"
+        }
+      ],
+      "digest": "sha256:d4160e1fec60c789a3ecea50cf7451d4b5458e7593593ce829f8e7e6d54da201"
+    },
+    "runner-lifecycle-v1": {
+      "schemas": [
+        {
+          "name": "RunnerShuttingDownRequest",
+          "sha256": "57c315a17c61aa83a32fbf02935a455deec747679271b35da932d2ce4314bb0f"
+        },
+        {
+          "name": "RunnerShuttingDownResponse",
+          "sha256": "c9c620f67d8c6e9b3f78af06293c9751fc928e8c01b422800392dc68082c18a7"
+        }
+      ],
+      "digest": "sha256:75ee5f67df31489459f981d8553319b8e4c331fc6d536a064fdb4b70d294dbe4"
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "status": "succeeded",
+  "artifacts": [],
+  "error": null,
+  "errorCode": null,
+  "executionStats": { "imageBuilt": false, "durationMs": 338000 }
+}

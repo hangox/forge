@@ -1,0 +1,18 @@
+{
+  "$ref": "#/definitions/GitBaseRequest",
+  "definitions": {
+    "GitBaseRequest": {
+      "type": "object",
+      "properties": {
+        "baseCommit": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "baseCommit"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

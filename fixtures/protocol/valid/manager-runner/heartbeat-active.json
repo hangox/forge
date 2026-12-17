@@ -1,0 +1,8 @@
+{
+  "epoch": 7,
+  "activeJobs": [
+    { "jobId": "job_8dk2m1pq0s9x", "executionId": "exe_3k9m", "phase": "running" }
+  ],
+  "diskFreePct": 41.3,
+  "diskTotalBytes": 512110190592
+}

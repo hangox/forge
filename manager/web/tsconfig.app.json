@@ -1,0 +1,37 @@
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    "target": "es2023",
+    "lib": ["ES2023", "DOM"],
+    "module": "esnext",
+    "types": ["vite/client"],
+    "allowArbitraryExtensions": true,
+    "skipLibCheck": true,
+
+    /* Bundler mode */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+
+    /* Path aliases（与 vite.config.ts 的 resolve.alias 保持一致）——TS 6 起 baseUrl 已弃用，
+       没有 baseUrl 时 paths 直接相对 tsconfig 所在目录解析，效果等价。 */
+    "paths": {
+      "@/*": ["./src/*"],
+      "@schema": ["../schema/index.ts"],
+      "@schema/*": ["../schema/*"]
+    },
+
+    /* Linting —— noUnusedLocals/noUnusedParameters 特意不开：manager/schema/ 里的源文件
+       会通过 @schema 别名进入本项目的编译单元，但那边不受本项目管辖（任务边界：不碰
+       manager/schema/），它自己的 tsconfig 也没开这两项，跟着开会对着别人代码里的
+       "未使用 import" 报红，噪音大于收益；erasableSyntaxOnly/noFallthroughCasesInSwitch
+       不受此影响，照常开启。 */
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src", "../schema"],
+  "exclude": ["../schema/__tests__"]
+}

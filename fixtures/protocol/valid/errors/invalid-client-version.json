@@ -1,0 +1,8 @@
+{
+  "httpStatus": 400,
+  "body": {
+    "error": "machine-readable code: INVALID_CLIENT_VERSION",
+    "code": "INVALID_CLIENT_VERSION"
+  },
+  "retryable": false
+}

@@ -1,0 +1,88 @@
+{
+  "$ref": "#/definitions/queue",
+  "definitions": {
+    "queue": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "type": "string",
+              "const": "queue"
+            },
+            "jobId": {
+              "type": "string",
+              "pattern": "^job_[A-Za-z0-9_-]+$"
+            },
+            "workspaceQueuePosition": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "runnerQueuePosition": {
+              "type": "null"
+            },
+            "etaSeconds": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "event",
+            "jobId",
+            "workspaceQueuePosition",
+            "runnerQueuePosition",
+            "etaSeconds"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "type": "string",
+              "const": "queue"
+            },
+            "jobId": {
+              "type": "string",
+              "pattern": "^job_[A-Za-z0-9_-]+$"
+            },
+            "workspaceQueuePosition": {
+              "type": "null"
+            },
+            "runnerQueuePosition": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "etaSeconds": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "event",
+            "jobId",
+            "workspaceQueuePosition",
+            "runnerQueuePosition",
+            "etaSeconds"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

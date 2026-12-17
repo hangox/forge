@@ -1,0 +1,7 @@
+{
+  "project": "forge-e2e",
+  "clientEndpointId": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "workspaceTag": "wst_abc123xyz",
+  "operations": ["sync.workspace-init", "sync.manifest", "git.refs"],
+  "dataPlaneVersion": 1
+}

@@ -1,0 +1,8 @@
+{
+  "event": "warning",
+  "jobId": "job_example",
+  "code": "SYNC_FALLBACK",
+  "message": "git 基线不可用，降级为全量同步",
+  "retryable": false,
+  "actionHint": "用完整 clone（去掉 --depth）"
+}

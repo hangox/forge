@@ -1,0 +1,822 @@
+{
+  "$ref": "#/definitions/BuildSnapshot",
+  "definitions": {
+    "BuildSnapshot": {
+      "type": "object",
+      "properties": {
+        "invocation": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "artifacts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "imageTag": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "config": {
+              "type": "object",
+              "properties": {
+                "executionPlan": {
+                  "type": "object",
+                  "properties": {
+                    "beforeScript": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "maxItems": 256
+                      },
+                      "maxItems": 32,
+                      "default": []
+                    },
+                    "script": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "maxItems": 256
+                      },
+                      "minItems": 1,
+                      "maxItems": 32
+                    }
+                  },
+                  "required": [
+                    "script"
+                  ]
+                },
+                "mounts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "volume": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "path": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "volume",
+                      "path"
+                    ]
+                  }
+                },
+                "dockerArgs": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "env": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "sync": {
+                  "type": "object",
+                  "properties": {
+                    "exclude": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "exclude"
+                  ]
+                },
+                "image": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "const": "dockerfile"
+                        },
+                        "dockerfile": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "context": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "dockerfile"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "const": "archive"
+                        },
+                        "archive": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "archive"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "const": "registry"
+                        },
+                        "image": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "image"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "const": "none"
+                        }
+                      },
+                      "required": [
+                        "source"
+                      ]
+                    }
+                  ]
+                },
+                "relay": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "client"
+                      ],
+                      "default": "client"
+                    }
+                  },
+                  "required": [
+                    "enabled"
+                  ],
+                  "default": {
+                    "enabled": false,
+                    "role": "client"
+                  }
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": []
+                }
+              },
+              "required": [
+                "mounts",
+                "dockerArgs",
+                "env",
+                "sync",
+                "image"
+              ]
+            }
+          },
+          "required": [
+            "command",
+            "artifacts",
+            "imageTag",
+            "config"
+          ]
+        },
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "executionPlan": {
+          "type": "object",
+          "properties": {
+            "beforeScript": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "maxItems": 256
+              },
+              "maxItems": 32,
+              "default": []
+            },
+            "script": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "maxItems": 256
+              },
+              "minItems": 1,
+              "maxItems": 32
+            }
+          },
+          "required": [
+            "script"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "leased",
+            "syncing",
+            "ready",
+            "queued",
+            "assigned",
+            "running",
+            "succeeded",
+            "failed",
+            "expired",
+            "canceled"
+          ]
+        },
+        "runner": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^run_[A-Za-z0-9_-]+$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "httpUrl": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "httpUrl"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workspaceQueuePosition": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runnerQueuePosition": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "etaSeconds": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "timeline": {
+          "type": "object",
+          "properties": {
+            "createdAt": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "promotedAt": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "readyAt": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "assignedAt": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "startedAt": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "finishedAt": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "createdAt",
+            "promotedAt",
+            "readyAt",
+            "assignedAt",
+            "startedAt",
+            "finishedAt"
+          ]
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "relativePath": {
+                "type": "string",
+                "minLength": 1
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "downloadUrl": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "required": [
+              "index",
+              "name",
+              "relativePath",
+              "size",
+              "sha256",
+              "downloadUrl"
+            ]
+          }
+        },
+        "jobSecret": {
+          "type": "string",
+          "minLength": 1
+        },
+        "jobSecretExpiresAt": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uncertainSince": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "errorCode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "RUNNER_RESTARTED",
+                "EXECUTION_LOST",
+                "LEASE_EXPIRED",
+                "IMAGE_FAILED",
+                "NO_ARTIFACT",
+                "RELAY_TIMEOUT",
+                "RELAY_LISTEN_FAILED",
+                "NETWORK_SESSION_REQUIRED",
+                "WORKSPACE_NOT_WRITABLE"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "allocationStats": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "sticky": {
+                  "type": "boolean"
+                },
+                "coldStart": {
+                  "type": "boolean"
+                },
+                "candidateCount": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "preferredRunnerId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "allocationReason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sticky-hit",
+                        "preferred-queued",
+                        "preferred-busy",
+                        "preferred-suspect",
+                        "preferred-unavailable",
+                        "no-history"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "sticky",
+                "coldStart",
+                "candidateCount"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "syncStats": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "incremental",
+                    "full",
+                    "git-base",
+                    "none"
+                  ]
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "files": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "gitBundleBytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "mode",
+                "bytes",
+                "files"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "executionStats": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "imageBuilt": {
+                  "type": "boolean"
+                },
+                "durationMs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "logWatchHits": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "logTruncated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "imageBuilt",
+                "durationMs"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runnerPhase": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "image-build",
+                "running",
+                "collecting"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "submittedByHostname": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workspaceTag": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clientEndpointId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "submittedByEndpointId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clientVersion": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clientPlatform": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clientOsVersion": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clientGitCommit": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clientGitDirty": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "clientInvokedVia": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transport": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "iroh",
+                "http"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "canceledByKind": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "project-token",
+                "admin-session",
+                "replace"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "canceledBy": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "jobId",
+        "project",
+        "command",
+        "status",
+        "runner",
+        "workspaceQueuePosition",
+        "runnerQueuePosition",
+        "etaSeconds",
+        "timeline",
+        "artifacts",
+        "jobSecretExpiresAt",
+        "uncertainSince",
+        "error",
+        "errorCode",
+        "allocationStats",
+        "syncStats",
+        "executionStats",
+        "runnerPhase"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,8 @@
+{
+  "httpStatus": 400,
+  "body": {
+    "error": "machine-readable code: ARTIFACT_NOT_A_FILE",
+    "code": "ARTIFACT_NOT_A_FILE"
+  },
+  "retryable": false
+}

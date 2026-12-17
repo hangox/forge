@@ -1,0 +1,22 @@
+{
+  "headerType": 4,
+  "headerTitle": "Forge 严重告警 · 磁盘空间危急",
+  "summary": "Runner runner-mac-1-ios-host 可用磁盘危急：仅剩 8.2%（阈值 <10%）",
+  "hasRunner": true,
+  "runnerTitle": "runner-mac-1-ios-host",
+  "runnerSub": "runner-mac-1.local · native · tags: acme-app-ios, runner-mac-1",
+  "hasFields": true,
+  "fields": [
+    { "label": "可用磁盘", "val": "8.2%" },
+    { "label": "告警阈值", "val": "< 10%" },
+    { "label": "读数来源", "val": "observed" },
+    { "label": "发生时间", "val": "2026-12-08 15:58:00 +08:00" }
+  ],
+  "hasLink": true,
+  "linkLabel": "查看 Runner 详情 ↗",
+  "linkUrl": "https://forge.example.com/runners/run_smoke_demo",
+  "hasManageLink": true,
+  "manageLabel": "管理订阅",
+  "manageUrl": "https://forge.example.com/subscribe",
+  "footerMeta": "runner.disk_critical"
+}

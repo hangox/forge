@@ -1,0 +1,8 @@
+{
+  "httpStatus": 409,
+  "body": {
+    "error": "machine-readable code: NOT_UNCERTAIN",
+    "code": "NOT_UNCERTAIN"
+  },
+  "retryable": false
+}

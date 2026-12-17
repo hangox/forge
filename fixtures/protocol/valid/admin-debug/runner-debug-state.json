@@ -1,0 +1,20 @@
+{
+  "runnerId": "run_host01",
+  "epoch": 7,
+  "startedAt": 1786957000000,
+  "slots": [
+    {
+      "slot": 0,
+      "state": "running",
+      "jobId": "job_8dk2m1pq0s9x",
+      "executionId": "exe_3k9m",
+      "phase": "running",
+      "containerName": "forge-build-job_8dk2m1pq0s9x",
+      "cpuset": "0-7"
+    }
+  ],
+  "pendingResults": [{ "jobId": "job_7ab1a2b3c4d5", "executionId": "exe_9x2n", "retries": 3 }],
+  "pendingCancels": ["job_5cd0d1e2f3a4"],
+  "managerReachable": true,
+  "lastHeartbeatAt": 1786958340000
+}

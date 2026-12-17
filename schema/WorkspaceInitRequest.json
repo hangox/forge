@@ -1,0 +1,33 @@
+{
+  "$ref": "#/definitions/WorkspaceInitRequest",
+  "definitions": {
+    "WorkspaceInitRequest": {
+      "type": "object",
+      "properties": {
+        "syncRules": {
+          "type": "object",
+          "properties": {
+            "exclude": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "exclude"
+          ]
+        },
+        "syncRulesHash": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "syncRules",
+        "syncRulesHash"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,8 @@
+{
+  "httpStatus": 413,
+  "body": {
+    "error": "machine-readable code: TOO_LARGE",
+    "code": "TOO_LARGE"
+  },
+  "retryable": false
+}

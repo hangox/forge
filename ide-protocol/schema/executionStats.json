@@ -1,0 +1,37 @@
+{
+  "$ref": "#/definitions/executionStats",
+  "definitions": {
+    "executionStats": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "execution_stats"
+        },
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "imageBuilt": {
+          "type": "boolean"
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "logTruncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "event",
+        "jobId",
+        "imageBuilt",
+        "durationMs",
+        "logTruncated"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

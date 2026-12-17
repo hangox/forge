@@ -1,0 +1,23 @@
+-- 0031 job_reports.network_diagnosis（T5，2026-09-14）：把客户端日志包内
+-- `meta.json.network_diagnosis`（本机 → manager/relay 连通性自诊断结论，macOS 本地网络
+-- 隐私策略 LNP 排查用）解出来单独存一列，让管理页不必下载整个包就能看到结论。
+--
+-- 【为什么是"可空、无默认值"】可空是这一列的全部要点，不能退化成''：
+--   NULL   = 包里没有这个字段（更早版本的 CLI 打的报告）——**不是"诊断结论为空"**；
+--   非空   = meta.json 里就是这个字符串（它自己会说明它是结论还是"没能跑成"）。
+-- 加 DEFAULT '' 会把上面第一种情况静默并进"有值但是空的"，而那正是这个功能最不能搞错的
+-- 那一条（页面上要把"旧版本没这项记录"和"有记录"分开说）。
+--
+-- 【手写迁移的原因】跟 0005/0006/0007/0010/0012/0020/0026/0027 同一个理由：
+-- `drizzle-kit generate` 需要 TTY 交互（本环境是非交互 shell，实测报
+-- "Interactive prompts require a TTY terminal"），且这个仓库的
+-- `drizzle/meta/*_snapshot.json` 从 0004 之后就没再跟上——那是存量问题，不在这条迁移的
+-- 范围内去修，只手写 SQL + 更新 `_journal.json`，跟前几条先例一致。
+--
+-- 【编号与 when】写这条前现查过本树 `drizzle/meta/_journal.json`：31 条（idx 0..30），
+-- 最大 when=1789055860000（0030_load_aware_scheduling_threshold）。本条 when 严格大于它
+-- ——drizzle 只认 journal 的 when 单调性（`created_at` 严格小于才执行），when 相等或更小
+-- 会被**静默跳过**（列不加、不报错，见 0024 那次真实事故记录）。
+--
+-- 纯新增可空列，SQLite 原生 `ADD COLUMN` 就够，不需要表重建。
+ALTER TABLE `job_reports` ADD `network_diagnosis` text;

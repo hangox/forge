@@ -1,0 +1,28 @@
+{
+  "$ref": "#/definitions/VerifyReservationResponse",
+  "definitions": {
+    "VerifyReservationResponse": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "const": true
+        },
+        "projectId": {
+          "type": "string",
+          "pattern": "^prj_[A-Za-z0-9_-]+$"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "ok",
+        "projectId",
+        "project"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,43 @@
+{
+  "$ref": "#/definitions/sessionStarted",
+  "definitions": {
+    "sessionStarted": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "session_started"
+        },
+        "protocolVersion": {
+          "type": "number",
+          "const": 2
+        },
+        "clientVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cwd": {
+          "type": "string",
+          "minLength": 1
+        },
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "event",
+        "protocolVersion",
+        "clientVersion",
+        "cwd",
+        "command"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

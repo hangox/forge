@@ -1,0 +1,57 @@
+[package]
+name = "forge-proto"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+regress = "0.11"
+thiserror.workspace = true
+# D 档 T04：decode_capability 需要 base64url 解码（URL_SAFE_NO_PAD）。ed25519 验签只在测试里做，
+# 见下面 dev-dependencies（lib 只做字节构造+解码，不做 Ed25519 sign/verify——那是 T12 runner/T08
+# manager 的事，不在 forge-proto 里）。
+base64 = "0.22"
+# D 档 T03：framing.rs 需要 AsyncRead/AsyncWrite（AsyncReadExt/AsyncWriteExt 的 read_exact/
+# write_all 都在 io-util feature）。不开 full——forge-proto 是库，不需要 rt/macros 进 lib。
+tokio = { version = "1", features = ["io-util"] }
+# LNP 自诊断的日志出口（`log_diagnosis`）——同一个结论在 runner 启动期与 client 侧都要按
+# 级别打出去，级别选择本身就是结论的一部分（全部可达只值 DEBUG）。
+tracing = "0.1"
+# LNP 自诊断的探测目标解析（`ProbeTarget::from_url`）。用它而不是 `iroh::RelayUrl`：
+# ① 语义上本模块要解析的是"任意 http(s) URL"（manager base URL、runner 直连地址、relay URL
+#    三种来源），而 `RelayUrl` 是"合法 relay URL"这个更窄的类型；
+# ② 引 `iroh` 会把整个 quinn/data-plane 依赖拖进这一个库 crate，而本模块只想要一个 URL 解析器。
+# ⚠️ **不要照抄早期注释里"RelayUrl 不接受带 path 的 URL"那句**——实测 iroh-base 1.0.3 的
+# `RelayUrl` 只是 `Url` 的纯包装、`FromStr` 只做 `Url::from_str`，没有任何 path 校验
+# （reviewer 核过：iroh-base-1.0.3/src/relay_url.rs:32-45）。换成 `url` 在行为上是等价的，
+# 理由只有上面那两条。
+# `url` 本来就在本 workspace 的依赖图里（reqwest / iroh 都用它），不是新引入的编译单元。
+url = "2"
+
+# LNP 自诊断（`network_diag.rs`）里**只有 macOS 那半 IO glue** 用到的依赖——放 target 段而不是
+# 无条件依赖，理由跟同文件里"`Duration` 必须 gate 成 macOS"是同一个：Linux 构建里它们是白编的
+# （reviewer 指出；Cargo 的 feature 不能按 cfg 开关，但**依赖可以按 target 声明**）。
+# `futures-util`：并发探测多个目标（`join_all`，总耗时约等于最慢的那个而不是逐个累加）。
+# `tokio` 的 `net`/`time`/`process`：TCP connect 探测、超时、以及跑 `route -n get`。
+# 下面这条与 `[dependencies]` 里的 tokio 是**同一个依赖**，features 取并集——不是引入第二份。
+[target.'cfg(target_os = "macos")'.dependencies]
+futures-util = "0.3"
+tokio = { version = "1", features = ["net", "time", "process"] }
+
+[build-dependencies]
+typify = "0.7"
+schemars = "0.8"
+serde.workspace = true
+serde_json.workspace = true
+syn = { version = "2", features = ["full"] }
+prettyplease = "0.2"
+
+[dev-dependencies]
+serde_json.workspace = true
+# 测试里用 tokio::io::duplex（内存双工流）+ #[tokio::test]（需要 macros/rt）。这些只进测试
+# 构建，不进 lib（见上面 dependencies 那条注释）。
+tokio = { version = "1", features = ["io-util", "macros", "rt"] }
+# T04 跨语言签名测试：Rust 用固定测试密钥重新签 endpoint proof、验 capability token——ed25519
+# 只在测试里用，不进 lib。
+ed25519-dalek = "3"

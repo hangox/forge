@@ -1,0 +1,13 @@
+-- 0013 产物拉取会话网络路径观测（docs/design/20 §4.5，2026-08-31）：给 artifact_pull_sessions
+-- 加 nullable JSON 文本列 network_path。
+--
+-- 【编号与 when】0012 的 when=1788163200003，本条 when=1788163200004，严格大于 0012——
+-- drizzle 只认 journal 的 when 单调性，when 更小会被静默跳过（列不加、不报错）。
+--
+-- 【为什么不回填】旧行/旧 client/transport 建立前失败在 DB 里同为 null（§4.5 #4）。历史上
+-- 根本没有路径事实，回填只能伪造（§6.4「旧 DB 行 → 新 manager/Web」组合）。
+--
+-- 【为什么是 text 而不是单独多列表】路径是「最终候选 + 选中历史 + 事件丢失计数」的有界结构，
+-- 长度上限 16+16 条短字符串，直接整存一个 JSON 文本即可；拆表会让 session 视图多一次 join，
+-- 且 V1 没有任何按路径字段查询的需求（§4.5 字段结构）。
+ALTER TABLE `artifact_pull_sessions` ADD `network_path` text;

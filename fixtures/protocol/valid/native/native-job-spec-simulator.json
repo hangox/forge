@@ -1,0 +1,15 @@
+{
+  "jobId": "job_ios123",
+  "executionId": "exe_ios123",
+  "jobSecret": "js_ios123",
+  "projectId": "prj_ios123",
+  "project": "acme_iOS",
+  "workspaceTag": "wst_ios_m4",
+  "target": "ios.simulator-build",
+  "simulatorHostArch": "arm64",
+  "selectedRunnerEpoch": 7,
+  "selectedFactsHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "nativeTargetCatalogRevision": "ios-catalog-v1",
+  "wrapperDigest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "sourceDigest": null
+}

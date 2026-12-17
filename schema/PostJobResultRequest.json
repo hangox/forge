@@ -1,0 +1,115 @@
+{
+  "$ref": "#/definitions/PostJobResultRequest",
+  "definitions": {
+    "PostJobResultRequest": {
+      "type": "object",
+      "properties": {
+        "executionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "succeeded",
+            "failed",
+            "canceled"
+          ]
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "relativePath": {
+                "type": "string",
+                "minLength": 1
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "index",
+              "name",
+              "relativePath",
+              "size",
+              "sha256"
+            ]
+          }
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "errorCode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "RUNNER_RESTARTED",
+                "EXECUTION_LOST",
+                "LEASE_EXPIRED",
+                "IMAGE_FAILED",
+                "NO_ARTIFACT",
+                "RELAY_TIMEOUT",
+                "RELAY_LISTEN_FAILED",
+                "NETWORK_SESSION_REQUIRED",
+                "WORKSPACE_NOT_WRITABLE"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "executionStats": {
+          "type": "object",
+          "properties": {
+            "imageBuilt": {
+              "type": "boolean"
+            },
+            "durationMs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "logWatchHits": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "logTruncated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "imageBuilt",
+            "durationMs"
+          ]
+        }
+      },
+      "required": [
+        "executionId",
+        "status",
+        "artifacts",
+        "error",
+        "executionStats"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

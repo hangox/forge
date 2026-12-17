@@ -1,0 +1,354 @@
+{
+  "fixtures": [
+    {
+      "id": "capability-v2-full-feature-set",
+      "file": "valid/capability-v2-full-feature-set.json",
+      "schema": "capabilityHandshake",
+      "valid": true
+    },
+    {
+      "id": "hook-step-started-client-before",
+      "file": "valid/hook-step-started-client-before.json",
+      "schema": "hookStepStarted",
+      "valid": true
+    },
+    {
+      "id": "hook-step-finished-runner-after",
+      "file": "valid/hook-step-finished-runner-after.json",
+      "schema": "hookStepFinished",
+      "valid": true
+    },
+    {
+      "id": "plugin-audit-project-service-started",
+      "file": "valid/plugin-audit-project-service-started.json",
+      "schema": "pluginAuditEvent",
+      "valid": true
+    },
+    {
+      "id": "queue-with-workspace-position",
+      "file": "valid/queue-with-workspace-position.json",
+      "schema": "ideEvent",
+      "valid": true
+    },
+    {
+      "id": "job-submitted-waiting",
+      "file": "valid/job-submitted-waiting.json",
+      "schema": "jobSubmitted",
+      "valid": true
+    },
+    {
+      "id": "runner-allocated",
+      "file": "valid/runner-allocated.json",
+      "schema": "runnerAllocated",
+      "valid": true
+    },
+    {
+      "id": "context-with-git",
+      "file": "valid/context-with-git.json",
+      "schema": "context",
+      "valid": true
+    },
+    {
+      "id": "uncertain-runner-lost",
+      "file": "valid/uncertain-runner-lost.json",
+      "schema": "uncertain",
+      "valid": true
+    },
+    {
+      "id": "execution-stats",
+      "file": "valid/execution-stats.json",
+      "schema": "executionStats",
+      "valid": true
+    },
+    {
+      "id": "artifact-started",
+      "file": "valid/artifact-started.json",
+      "schema": "artifactStarted",
+      "valid": true
+    },
+    {
+      "id": "warning-sync-fallback",
+      "file": "valid/warning-sync-fallback.json",
+      "schema": "warning",
+      "valid": true
+    },
+    {
+      "id": "error-submit-rejected",
+      "file": "valid/error-submit-rejected.json",
+      "schema": "error",
+      "valid": true
+    },
+    {
+      "id": "artifact-completed-with-verified-identity",
+      "file": "valid/artifact-completed-with-verified-identity.json",
+      "schema": "ideEvent",
+      "valid": true
+    },
+    {
+      "id": "log-from-client",
+      "file": "valid/log-from-client.json",
+      "schema": "log",
+      "valid": true
+    },
+    {
+      "id": "log-from-runner-job-transport",
+      "file": "valid/log-from-runner-job-transport.json",
+      "schema": "log",
+      "valid": true
+    },
+    {
+      "id": "attach-waiting-to-leased-continues-sync",
+      "file": "valid/attach-waiting-to-leased-continues-sync.json",
+      "schema": "ideEventSequence",
+      "valid": true,
+      "expectedEvents": [
+        {
+          "event": "session_started"
+        },
+        {
+          "event": "status",
+          "jobStatus": "waiting"
+        },
+        {
+          "event": "status",
+          "jobStatus": "leased"
+        },
+        {
+          "event": "sync_completed"
+        },
+        {
+          "event": "status",
+          "jobStatus": "ready"
+        }
+      ]
+    },
+    {
+      "id": "attach-leased-and-syncing-resumes-sync",
+      "file": "valid/attach-leased-and-syncing-resumes-sync.json",
+      "schema": "ideEventSequence",
+      "valid": true,
+      "expectedEvents": [
+        {
+          "event": "session_started"
+        },
+        {
+          "event": "status",
+          "jobStatus": "leased"
+        },
+        {
+          "event": "status",
+          "jobStatus": "syncing"
+        },
+        {
+          "event": "sync_completed"
+        }
+      ]
+    },
+    {
+      "id": "attach-queued-and-running-restores-live-logs-and-terminal",
+      "file": "valid/attach-queued-and-running-restores-live-logs-and-terminal.json",
+      "schema": "ideEventSequence",
+      "valid": true,
+      "expectedEvents": [
+        {
+          "event": "session_started"
+        },
+        {
+          "event": "status",
+          "jobStatus": "queued"
+        },
+        {
+          "event": "log",
+          "source": "runner",
+          "transport": "job-transport",
+          "seq": 20
+        },
+        {
+          "event": "status",
+          "jobStatus": "running",
+          "runnerPhase": "running"
+        },
+        {
+          "event": "log",
+          "source": "runner",
+          "transport": "job-transport",
+          "seq": 21
+        },
+        {
+          "event": "completed",
+          "jobStatus": "succeeded",
+          "exitCode": 0
+        }
+      ]
+    },
+    {
+      "id": "attach-history-uses-manager-proxy",
+      "file": "valid/attach-history-uses-manager-proxy.json",
+      "schema": "ideEventSequence",
+      "valid": true,
+      "expectedEvents": [
+        {
+          "event": "session_started"
+        },
+        {
+          "event": "status",
+          "jobStatus": "succeeded"
+        },
+        {
+          "event": "log",
+          "source": "runner",
+          "transport": "manager-proxy"
+        },
+        {
+          "event": "completed",
+          "jobStatus": "succeeded",
+          "exitCode": 0
+        }
+      ]
+    },
+    {
+      "id": "attach-job-secret-refetch-failure-is-structured",
+      "file": "valid/attach-job-secret-refetch-failure-is-structured.json",
+      "schema": "ideEventSequence",
+      "valid": true,
+      "expectedEvents": [
+        {
+          "event": "session_started"
+        },
+        {
+          "event": "status",
+          "jobStatus": "running"
+        },
+        {
+          "event": "error",
+          "stage": "attach",
+          "code": "JOB_SECRET_UNAVAILABLE",
+          "retryable": true,
+          "exitCode": 3
+        }
+      ]
+    },
+    {
+      "id": "attach-capability-issuance-failure-is-structured",
+      "file": "valid/attach-capability-issuance-failure-is-structured.json",
+      "schema": "ideEventSequence",
+      "valid": true,
+      "expectedEvents": [
+        {
+          "event": "session_started"
+        },
+        {
+          "event": "status",
+          "jobStatus": "running"
+        },
+        {
+          "event": "error",
+          "stage": "attach",
+          "code": "CAPABILITY_KEY_UNAVAILABLE",
+          "retryable": true,
+          "exitCode": 3
+        }
+      ]
+    },
+    {
+      "id": "attach-active-job-uses-manager-proxy",
+      "file": "invalid/attach-active-job-uses-manager-proxy.json",
+      "schema": "ideEventSequence",
+      "valid": false,
+      "expectedIssuePath": [
+        2,
+        "transport"
+      ],
+      "expectedIssueMessage": "活跃 job job_example 必须从 job-transport 恢复 runner 日志"
+    },
+    {
+      "id": "attach-runner-log-duplicate-seq",
+      "file": "invalid/attach-runner-log-duplicate-seq.json",
+      "schema": "ideEventSequence",
+      "valid": false,
+      "expectedIssuePath": [
+        3,
+        "seq"
+      ],
+      "expectedIssueMessage": "runner:job_example 的 log.seq 必须严格递增"
+    },
+    {
+      "id": "attach-running-before-queued",
+      "file": "invalid/attach-running-before-queued.json",
+      "schema": "ideEventSequence",
+      "valid": false,
+      "expectedIssuePath": [
+        2,
+        "jobStatus"
+      ],
+      "expectedIssueMessage": "job job_example 的状态不能从 running 倒退到 queued"
+    },
+    {
+      "id": "capability-with-unknown-feature",
+      "file": "invalid/capability-with-unknown-feature.json",
+      "schema": "capabilityHandshake",
+      "valid": false,
+      "expectedIssuePath": [
+        "features",
+        1
+      ]
+    },
+    {
+      "id": "capability-with-unsupported-higher-protocol-version",
+      "file": "invalid/capability-with-unsupported-higher-protocol-version.json",
+      "schema": "capabilityHandshake",
+      "valid": false,
+      "expectedIssuePath": [
+        "ideProtocolVersion"
+      ]
+    },
+    {
+      "id": "capability-with-unsupported-lower-protocol-version",
+      "file": "invalid/capability-with-unsupported-lower-protocol-version.json",
+      "schema": "capabilityHandshake",
+      "valid": false,
+      "expectedIssuePath": [
+        "ideProtocolVersion"
+      ]
+    },
+    {
+      "id": "queue-with-two-positions",
+      "file": "invalid/queue-with-two-positions.json",
+      "schema": "ideEvent",
+      "valid": false
+    },
+    {
+      "id": "log-with-unknown-source",
+      "file": "invalid/log-with-unknown-source.json",
+      "schema": "log",
+      "valid": false,
+      "expectedIssuePath": [
+        "source"
+      ]
+    },
+    {
+      "id": "session-started-missing-command",
+      "file": "invalid/session-started-missing-command.json",
+      "schema": "sessionStarted",
+      "valid": false,
+      "expectedIssuePath": [
+        "command"
+      ]
+    },
+    {
+      "id": "unknown-event-type",
+      "file": "invalid/unknown-event-type.json",
+      "schema": "ideEvent",
+      "valid": false
+    },
+    {
+      "id": "hook-step-finished-unknown-on",
+      "file": "invalid/hook-step-finished-unknown-on.json",
+      "schema": "hookStepFinished",
+      "valid": false,
+      "expectedIssuePath": [
+        "on"
+      ]
+    }
+  ]
+}

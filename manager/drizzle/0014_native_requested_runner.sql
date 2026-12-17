@@ -1,0 +1,20 @@
+-- 0014 native job 的 runner 钉选（2026-09-02）：给 native_jobs 加 nullable 列 requested_runner_id。
+--
+-- 【它是什么】client `--runner <name>` 点名的那台机器（仅测试/排障）。manager 在提交事务里把
+-- name 解析成 runner id 落这一列。
+--
+-- 【为什么不复用已有的 runner_id】两列语义不同：
+--   runner_id           = 实际派给了谁（结果；waiting→leased、失败重分配都会重写它）
+--   requested_runner_id = 调用方要求的是谁（意图；写入后不再改动）
+-- 合成一列会在 job 排队一轮之后把原始意图擦掉，promotion 无从判断"必须是那台"。
+--
+-- 【编号与 when】0013 的 when=1788163200004，本条 when=1788163200005，严格大于 0013——
+-- drizzle 只认 journal 的 when 单调性，when 更小会被静默跳过（列不加、不报错）。
+--
+-- 【为什么不回填，2026-09-04 更正】纯 DDL、无数据迁移——但理由不是"反正能清库重部署"，
+-- 那句已经过期：forge 已上线（生产库数百 job、多台真实机器、插件已发市场），schema 改动
+-- 走的是 additive-nullable 真迁移，不再假设可以清库重来。不回填的真正理由是**历史行本来
+-- 就没有"曾经点名过谁"这个事实，通常没有一个诚实的数据源可回填**——旧行留 NULL 正是它的
+-- 真实语义（没有指定），编一个值填进去比留空更糟。⚠️ 这条改的是"本项目尚未上线"这句本身
+-- 已过期的断言，不是引入新规则——本迁移文件其余内容不变，只更正这一段的措辞与理由。
+ALTER TABLE `native_jobs` ADD `requested_runner_id` text REFERENCES `runners`(`id`);

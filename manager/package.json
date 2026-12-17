@@ -1,0 +1,49 @@
+{
+  "name": "forge-manager",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "forge 调度中心。协议 schema（manager/schema/）+ job 状态机模型（manager/src/core/model/）+ 持久化层（manager/src/db/）+ HTTP 主链路（manager/src/routes/ + middleware/ + app.ts，T9）；前端尚未实现，见仓库 docs/design/08-交付范围.md",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "schema:generate": "tsx scripts/generate-schema.ts",
+    "schema:check": "tsx scripts/generate-schema.ts && git diff --exit-code -- ../schema",
+    "semantics:check": "tsx scripts/check-semantics-coverage.ts",
+    "error-fixtures:generate": "tsx scripts/generate-error-fixtures.ts",
+    "error-fixtures:check": "tsx scripts/generate-error-fixtures.ts && git diff --exit-code -- ../fixtures/protocol/valid/errors",
+    "fixture-manifest:generate": "tsx scripts/generate-fixture-manifest.ts",
+    "fixture-manifest:check": "tsx scripts/generate-fixture-manifest.ts && git diff --exit-code -- ../fixtures/protocol/manifest.json",
+    "db:generate": "drizzle-kit generate",
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "smoke": "tsx scripts/smoke-main-path.ts",
+    "seed:native-policy": "tsx scripts/seed-native-policy.ts",
+    "test": "vitest run",
+    "test:contract": "vitest run schema/__tests__",
+    "test:model": "vitest run src/core/model/__tests__",
+    "test:db": "vitest run src/db/__tests__",
+    "test:http": "vitest run src/__tests__",
+    "build": "npm run typecheck && npm run schema:generate"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.1",
+    "@hono/zod-validator": "^0.9.0",
+    "better-sqlite3": "^13.0.3",
+    "drizzle-orm": "^0.45.2",
+    "hono": "^4.13.2",
+    "nanoid": "^6.0.1",
+    "ws": "^8.21.3",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.10.5",
+    "@types/ws": "^8.18.1",
+    "drizzle-kit": "^0.31.10",
+    "fast-check": "^4.9.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4",
+    "zod-to-json-schema": "^3.25.2"
+  }
+}

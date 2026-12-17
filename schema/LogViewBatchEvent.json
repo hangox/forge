@@ -1,0 +1,73 @@
+{
+  "$ref": "#/definitions/LogViewBatchEvent",
+  "definitions": {
+    "LogViewBatchEvent": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "generation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "fromSeq": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "toSeq": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 524288
+              },
+              "omitted": {
+                "type": "boolean"
+              },
+              "seq": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "key",
+              "text",
+              "omitted",
+              "seq"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 256
+        },
+        "cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "jobId",
+        "generation",
+        "fromSeq",
+        "toSeq",
+        "lines",
+        "cursor"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

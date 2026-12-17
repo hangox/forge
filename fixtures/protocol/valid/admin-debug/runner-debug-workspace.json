@@ -1,0 +1,18 @@
+{
+  "deviceId": "dev_k3jf9s02mfk1",
+  "project": "acme-app",
+  "path": "/srv/forge/ws/dev_k3jf9s02mfk1/acme-app/src",
+  "manifestVersion": 44,
+  "entryCount": 26014,
+  "syncRulesHash": "sha256:7f3a000000000000000000000000000000000000000000000000000000000000",
+  "reservation": {
+    "reservationId": "rsv_7h3k9m2p",
+    "jobId": "job_8dk2m1pq0s9x",
+    "manifestVersion": 44,
+    "expiresAt": 1786960500000
+  },
+  "buildLocked": true,
+  "syncLockHeld": false,
+  "gitBase": { "hasBare": true, "headCommit": "cccd3a8cfea9199e8b921c76f9c76cf90d49575899d", "isWorktree": true },
+  "diskBytes": 3758096384
+}

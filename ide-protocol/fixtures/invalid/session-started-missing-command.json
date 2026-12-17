@@ -1,0 +1,6 @@
+{
+  "event": "session_started",
+  "protocolVersion": 2,
+  "clientVersion": "0.8.0",
+  "cwd": "/workspace/app"
+}

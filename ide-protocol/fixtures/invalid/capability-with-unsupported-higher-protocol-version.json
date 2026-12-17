@@ -1,0 +1,5 @@
+{
+  "clientVersion": "0.9.0",
+  "ideProtocolVersion": 3,
+  "features": ["build.ndjson", "inspect.json", "attach.ndjson"]
+}

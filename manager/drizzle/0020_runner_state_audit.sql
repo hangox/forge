@@ -1,0 +1,43 @@
+-- 0020 runner state 变更审计（2026-09-04）：给 runners 加两个 nullable 列
+-- state_changed_at（时间戳）、state_change_reason（原因，可选）。
+--
+-- 【编号踩过两次坑，记一笔】本条最初提交为 0018（when=1788163200009）。后来发现
+-- 0019_canceled_by（when=1788163200010）已经先一步进了 main——**提交顺序**和**journal
+-- 数组顺序**不是一回事：0018 在数组里排在 0019 前面，但 git 历史上是 0019 先落地的。
+-- 后果是**静默跳过**：任何在 0019 落地之后才跑过 migrate() 的长期库，`__drizzle_migrations`
+-- 里已经记了 when=…010；再补跑 0018（when=…009，比已记录的最大值还小）时，drizzle
+-- 判定"这个 when 已经被覆盖过了"，直接跳过——不报错、列也不会被建出来。**本地
+-- :memory: 测试查不出这个问题**（每次全新建库、按 journal 顺序全量跑一遍），只有
+-- 长期存在的库才会中招。改成 0020（when=…011，严格大于当前 journal 里的任何一条）
+-- 从根子上避免这个问题——新 when 保证在所有已提交迁移之后。
+-- 原 idx 18 是这次重新编号留下的空档，**不回填**：往后接的人应该跳过它，
+-- 而不是把某条新迁移塞回 18——回填等于在没有实际执行顺序的地方伪造一个顺序。
+--
+-- 【为什么要加】runner-pool-3 被 disabled 之后事后完全查不出"什么时候"——心跳照常、管理页
+-- 显示在线，只是不再领活，是个"错了但什么都不响"的状态。加时间戳，就能去对当天的日志。
+--
+-- 【只记时间，不记"谁"】用户明确要求：当前系统只有一个管理账号，加一列"操作者"永远是
+-- 同一个值，那不是审计，是**看起来有审计、实际什么都没记**的字段，比不加还糟。
+--
+-- 【原因字段为什么现在能加】用户同样明确要求：一个没有填写入口的"原因"字段永远是 null，
+-- 同样是假审计。这次一并给管理页的禁用交互加了原因输入框（可选填，见
+-- web/src/pages/runners.tsx 与 web/src/components/confirm-dialog.tsx），有了填写入口，
+-- 这一列才有意义存在。
+--
+-- 【语义】state_changed_at 只在 state 真正发生变化（新值 ≠ 旧值）时更新，no-op PATCH
+-- 不刷新，避免把"最近一次真正的变更"冲掉（见 routes/api-runners.ts 的 PATCH handler）。
+-- state_change_reason 只在变成 disabled 时可能非空；变回 active 时清空——旧的禁用原因
+-- 对一台已经重新启用的 runner 是过期信息。
+--
+-- 【为什么不回填】forge 已上线、生产库有真实数据（2026-09-03 起不再是"未上线可清库重部署"
+-- 那个前提，见 docs/verification/13/14 与 team-lead 记忆库更正）——旧行没有这个事实（这次
+-- 之前系统压根没记录过 state 变更时间），回填只能编造一个虚假的时间戳，比留空更糟。
+--
+-- 【编号与 when】提交前现查 meta/_journal.json 最后一条：0017（project_archive_name_reuse）
+-- when=1788163200008，本条 when=1788163200009，严格大于 0017——drizzle 只认 journal 的
+-- when 单调性，when 更小/不变会被静默跳过（列不加、不报错）。
+-- ⚠️ 提交时另有一个未登记进 journal 的 `0017_canceled_by.sql`（同队友并发编辑），
+-- 本条与它不冲突（两者都是加列，互不覆盖），但两者的 journal idx 由最终合并的人核对。
+ALTER TABLE `runners` ADD `state_changed_at` integer;
+--> statement-breakpoint
+ALTER TABLE `runners` ADD `state_change_reason` text;

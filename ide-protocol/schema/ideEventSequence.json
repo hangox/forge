@@ -1,0 +1,962 @@
+{
+  "$ref": "#/definitions/ideEventSequence",
+  "definitions": {
+    "ideEventSequence": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "const": "session_started"
+              },
+              "protocolVersion": {
+                "type": "number",
+                "const": 2
+              },
+              "clientVersion": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cwd": {
+                "type": "string",
+                "minLength": 1
+              },
+              "command": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "event",
+              "protocolVersion",
+              "clientVersion",
+              "cwd",
+              "command"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "const": "context"
+              },
+              "project": {
+                "type": "string",
+                "minLength": 1
+              },
+              "workspaceTag": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gitHead": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "dirty": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "event",
+              "project",
+              "workspaceTag",
+              "gitHead",
+              "dirty"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "const": "job_submitted"
+              },
+              "jobId": {
+                "type": "string",
+                "pattern": "^job_[A-Za-z0-9_-]+$"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "waiting",
+                  "leased",
+                  "syncing",
+                  "ready",
+                  "queued",
+                  "assigned",
+                  "running",
+                  "succeeded",
+                  "failed",
+                  "expired",
+                  "canceled",
+                  "uncertain"
+                ]
+              },
+              "workspaceQueuePosition": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "runnerQueuePosition": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "etaSeconds": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "event",
+              "jobId",
+              "status",
+              "workspaceQueuePosition",
+              "runnerQueuePosition",
+              "etaSeconds"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "const": "runner_allocated"
+              },
+              "jobId": {
+                "type": "string",
+                "pattern": "^job_[A-Za-z0-9_-]+$"
+              },
+              "runnerId": {
+                "type": "string",
+                "pattern": "^run_[A-Za-z0-9_-]+$"
+              },
+              "runnerName": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "event",
+              "jobId",
+              "runnerId",
+              "runnerName"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "const": "status"
+              },
+              "jobId": {
+                "type": "string",
+                "pattern": "^job_[A-Za-z0-9_-]+$"
+              },
+              "jobStatus": {
+                "type": "string",
+                "enum": [
+                  "waiting",
+                  "leased",
+                  "syncing",
+                  "ready",
+                  "queued",
+                  "assigned",
+                  "running",
+                  "succeeded",
+                  "failed",
+                  "expired",
+                  "canceled",
+                  "uncertain"
+                ]
+              },
+              "runnerPhase": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "image-build",
+                      "running",
+                      "collecting"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "timestamp": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "errorCode": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "event",
+              "jobId",
+              "jobStatus",
+              "runnerPhase",
+              "timestamp",
+              "errorCode"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "const": "queue"
+                  },
+                  "jobId": {
+                    "type": "string",
+                    "pattern": "^job_[A-Za-z0-9_-]+$"
+                  },
+                  "workspaceQueuePosition": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "runnerQueuePosition": {
+                    "type": "null"
+                  },
+                  "etaSeconds": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "event",
+                  "jobId",
+                  "workspaceQueuePosition",
+                  "runnerQueuePosition",
+                  "etaSeconds"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "const": "queue"
+                  },
+                  "jobId": {
+                    "type": "string",
+                    "pattern": "^job_[A-Za-z0-9_-]+$"
+                  },
+                  "workspaceQueuePosition": {
+                    "type": "null"
+                  },
+                  "runnerQueuePosition": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "etaSeconds": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "event",
+                  "jobId",
+                  "workspaceQueuePosition",
+                  "runnerQueuePosition",
+                  "etaSeconds"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "const": "uncertain"
+              },
+              "jobId": {
+                "type": "string",
+                "pattern": "^job_[A-Za-z0-9_-]+$"
+              },
+              "uncertainSince": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "lastKnownStatus": {
+                "type": "string",
+                "enum": [
+                  "waiting",
+                  "leased",
+                  "syncing",
+                  "ready",
+                  "queued",
+                  "assigned",
+                  "running",
+                  "succeeded",
+                  "failed",
+                  "expired",
+                  "canceled",
+                  "uncertain"
+                ]
+              },
+              "runnerId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^run_[A-Za-z0-9_-]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "event",
+              "jobId",
+              "uncertainSince",
+              "lastKnownStatus",
+              "runnerId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "const": "sync_completed"
+              },
+              "jobId": {
+                "type": "string",
+                "pattern": "^job_[A-Za-z0-9_-]+$"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "incremental",
+                  "full",
+                  "git-base",
+                  "none"
+                ]
+              },
+              "files": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "throughputBytesPerSecond": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "event",
+              "jobId",
+              "mode",
+              "files",
+              "bytes",
+              "durationMs",
+              "throughputBytesPerSecond"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "const": "execution_stats"
+              },
+              "jobId": {
+                "type": "string",
+                "pattern": "^job_[A-Za-z0-9_-]+$"
+              },
+              "imageBuilt": {
+                "type": "boolean"
+              },
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "logTruncated": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "event",
+              "jobId",
+              "imageBuilt",
+              "durationMs",
+              "logTruncated"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "const": "log"
+                  },
+                  "jobId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^job_[A-Za-z0-9_-]+$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "source": {
+                    "type": "string",
+                    "const": "client"
+                  },
+                  "transport": {
+                    "type": "null"
+                  },
+                  "stream": {
+                    "type": "string",
+                    "enum": [
+                      "stdout",
+                      "stderr"
+                    ]
+                  },
+                  "seq": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "line": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "event",
+                  "jobId",
+                  "source",
+                  "transport",
+                  "stream",
+                  "seq",
+                  "line"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "const": "log"
+                  },
+                  "jobId": {
+                    "type": "string",
+                    "pattern": "^job_[A-Za-z0-9_-]+$"
+                  },
+                  "source": {
+                    "type": "string",
+                    "const": "runner"
+                  },
+                  "transport": {
+                    "type": "string",
+                    "enum": [
+                      "job-transport",
+                      "manager-proxy"
+                    ]
+                  },
+                  "stream": {
+                    "type": "string",
+                    "enum": [
+                      "stdout",
+                      "stderr"
+                    ]
+                  },
+                  "seq": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "line": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "event",
+                  "jobId",
+                  "source",
+                  "transport",
+                  "stream",
+                  "seq",
+                  "line"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "const": "artifact_started"
+              },
+              "jobId": {
+                "type": "string",
+                "pattern": "^job_[A-Za-z0-9_-]+$"
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "event",
+              "jobId",
+              "index",
+              "name",
+              "size"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "const": "artifact_completed"
+              },
+              "jobId": {
+                "type": "string",
+                "pattern": "^job_[A-Za-z0-9_-]+$"
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "relativePath": {
+                "type": "string",
+                "minLength": 1
+              },
+              "localPath": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "delta",
+                  "full"
+                ]
+              },
+              "bytesTransferred": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "savedBytes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "event",
+              "jobId",
+              "index",
+              "name",
+              "relativePath",
+              "localPath",
+              "sha256",
+              "mode",
+              "bytesTransferred",
+              "savedBytes"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "const": "warning"
+              },
+              "jobId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^job_[A-Za-z0-9_-]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "code": {
+                "type": "string",
+                "minLength": 1
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              },
+              "retryable": {
+                "type": "boolean"
+              },
+              "actionHint": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "event",
+              "jobId",
+              "code",
+              "message",
+              "retryable",
+              "actionHint"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "const": "error"
+              },
+              "jobId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^job_[A-Za-z0-9_-]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "stage": {
+                "type": "string",
+                "minLength": 1
+              },
+              "code": {
+                "type": "string",
+                "minLength": 1
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              },
+              "retryable": {
+                "type": "boolean"
+              },
+              "exitCode": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "event",
+              "jobId",
+              "stage",
+              "code",
+              "message",
+              "retryable",
+              "exitCode"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "const": "completed"
+              },
+              "jobId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^job_[A-Za-z0-9_-]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "jobStatus": {
+                "type": "string",
+                "enum": [
+                  "succeeded",
+                  "failed",
+                  "expired",
+                  "canceled"
+                ]
+              },
+              "exitCode": {
+                "type": "integer"
+              },
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "event",
+              "jobId",
+              "jobStatus",
+              "exitCode",
+              "durationMs"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "const": "hook_step_started"
+              },
+              "jobId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^job_[A-Za-z0-9_-]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "on": {
+                "type": "string",
+                "enum": [
+                  "client",
+                  "runner"
+                ]
+              },
+              "phase": {
+                "type": "string",
+                "enum": [
+                  "before",
+                  "after"
+                ]
+              },
+              "stepIndex": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "attemptId": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "event",
+              "jobId",
+              "on",
+              "phase",
+              "stepIndex",
+              "attemptId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "const": "hook_step_finished"
+              },
+              "jobId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^job_[A-Za-z0-9_-]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "on": {
+                "type": "string",
+                "enum": [
+                  "client",
+                  "runner"
+                ]
+              },
+              "phase": {
+                "type": "string",
+                "enum": [
+                  "before",
+                  "after"
+                ]
+              },
+              "stepIndex": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "attemptId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "exitCode": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "signal": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "resultDir": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "event",
+              "jobId",
+              "on",
+              "phase",
+              "stepIndex",
+              "attemptId",
+              "exitCode",
+              "signal",
+              "durationMs",
+              "resultDir"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "minItems": 1
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

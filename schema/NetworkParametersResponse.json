@@ -1,0 +1,88 @@
+{
+  "$ref": "#/definitions/NetworkParametersResponse",
+  "definitions": {
+    "NetworkParametersResponse": {
+      "type": "object",
+      "properties": {
+        "dataPlaneWireVersion": {
+          "type": "number",
+          "const": 1
+        },
+        "alpn": {
+          "type": "string",
+          "const": "forge/data/1"
+        },
+        "relayUrls": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1
+        },
+        "relayAuthToken": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "capabilityKeys": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kid": {
+                "type": "string",
+                "pattern": "^cap-key-[a-f0-9]{16}$"
+              },
+              "publicKey": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "notBefore": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "notAfter": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kid",
+              "publicKey",
+              "notBefore",
+              "notAfter"
+            ]
+          },
+          "minItems": 1
+        },
+        "endpointAddressTtlSeconds": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "dataPlaneWireVersion",
+        "alpn",
+        "relayUrls",
+        "relayAuthToken",
+        "capabilityKeys",
+        "endpointAddressTtlSeconds"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

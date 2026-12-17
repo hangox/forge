@@ -1,0 +1,8 @@
+{
+  "httpStatus": 403,
+  "body": {
+    "error": "machine-readable code: POLICY_DOCKER_ARGS",
+    "code": "POLICY_DOCKER_ARGS"
+  },
+  "retryable": false
+}

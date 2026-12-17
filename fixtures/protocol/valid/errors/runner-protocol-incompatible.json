@@ -1,0 +1,8 @@
+{
+  "httpStatus": 503,
+  "body": {
+    "error": "machine-readable code: RUNNER_PROTOCOL_INCOMPATIBLE",
+    "code": "RUNNER_PROTOCOL_INCOMPATIBLE"
+  },
+  "retryable": true
+}

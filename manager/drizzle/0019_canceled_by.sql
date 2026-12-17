@@ -1,0 +1,66 @@
+-- 0019 取消发起方（2026-09-04）：给 jobs 加两列 canceled_by_kind / canceled_by，都 nullable。
+--
+-- 【为什么需要】2026-09-04 只读核实的结论：**manager 完全不记录取消是谁发起的。**
+--
+--   core/model/types.ts   Cancel/ForceRelease 事件里只有 jobId，没有任何 requester
+--   lib/job-actions.ts    performCancel(deps, jobId) —— 没有 actor 参数
+--   db/schema.ts          只有 cancel_requested_at / cancel_ack_at 两个**时间戳**
+--   （全库没有审计表，逐个看过 sqliteTable 的定义）
+--
+-- ⇒ 受害者只看到自己的 job 变成 canceled，**查不出是谁干的**。这是"错了但什么都不响"的
+-- 典型形状：取消动作本身成功、状态机正确、页面显示也对，唯一缺的是"谁"。
+--
+-- 【为什么值得做：身份早就在手里，只是没往下传】
+--   routes/builds.ts    projectAuth  ⇒ c.get('project').tokenId          （CLI 取消）
+--   routes/api-jobs.ts  sessionAuth  ⇒ c.get('session').name ?? .kind    （管理页取消/强制释放）
+--
+-- 【为什么是两列而不是一列】把"入口"和"身份"分开存，是因为**两者的区分度不同**：
+-- 管理页当前只有一个管理账号 ⇒ `canceled_by` 在那一侧很可能是常量；但 `canceled_by_kind`
+-- 始终能区分"是 CLI 取消的还是管理页取消的"。合成一列（比如存 "admin:xxx"）会逼消费方
+-- 去解析字符串，而且常量那一侧看起来像是记了东西、实际没有区分度。
+-- ⇒ **不要造一个恒定值的字段冒充审计**（team-lead 的判据）：诚实的做法是让"入口"这一维
+-- 自己可查，并接受"身份"这一维在管理页侧暂时没有区分度。
+--
+-- 【三条产生 canceled 的路径都要记，否则 null 会有歧义】
+--   Cancel        （CLI / 管理页显式取消）      kind='project-token' | 'admin-session'
+--   ForceRelease  （管理页强制释放，也落 canceled）kind='admin-session'
+--   cancelForReplace（client 带 --replace 提交时顺带取消上一个）kind='replace'
+-- 少记任何一条，那条路径产生的 canceled 就是 canceled_by=NULL，而 NULL 已经被"改动之前的
+-- 历史行"占用了 ⇒ **"没记录"和"这条路径没实现"会长得一模一样**（§㉟）。
+--
+-- ⚠️ `cancelForReplace` 那条的 `canceled_by` 存的是**替换它的那个新 job id**，不是 token id
+-- ——它的"发起方"就是同一个 project token（信息量为零），而"被哪个构建替换掉了"才是排查时
+-- 真正想知道的。这是有意的不对称，不是漏改。
+--
+-- 【为什么不回填】历史行没有这个事实，回填只能编造。旧行 NULL = "改动之前取消的，没记"。
+--
+-- 【编号与 when】本条 idx=19 / when=1788163200010。
+--
+-- 2026-09-04 三条迁移同时在途（本条 / runner_state_audit / project_archive_name_reuse），
+-- 三方各自"现查 journal 定号"会互撞（查的那一刻别人还没写进去），于是改成串行提交、
+-- 由 team-lead 分号。⚠️ 但**实际落地顺序与最初的分号又不同**，所以本条的号是
+-- **提交前现查 journal 定的，不是照抄分号**。
+--
+-- **最终落地形态（2026-09-04，事后据 journal 核对）**：
+--     0017 project_archive_name_reuse   when=…008
+--     【idx 18 是永久空档 —— 不要回填】
+--     0019 canceled_by（本条）           when=…010
+--     0020 runner_state_audit           when=…011
+--     0021 project_description          when=…012
+--
+-- 🔴 **空档不许回填**：drizzle 只认 `when` 单调递增。往 18 塞一条 when=…009 的迁移，
+-- 对**已经跑到 …010 的库**会被**静默跳过**（列不建、记录没有、不报错）——实测复现过。
+-- 后来者一律往末尾追加、`when` 取比当前最大值更大的数。
+--
+-- 🔴 **当时还暴露了静默跳过的第二种形态**：两个 `0017_*.sql` 一度躺在 drizzle/ 目录里、
+-- 但**都不在 `_journal.json` 里** ⇒ drizzle 永远不会执行它们。文件在、看着像做完了、
+-- 列永远不会被创建。第一种形态是 `when` 不递增被跳过，这是**根本没进 journal**——
+-- 两者的共同点仍然是**不报错**。
+-- ⇒ 落地后必须验两件事，缺一不可：
+--     PRAGMA table_info(jobs)   → canceled_by_kind / canceled_by 在不在
+--     __drizzle_migrations      → 有没有 **1788163200010**（= 本条的 when）
+--   **只看第一个分不清"这次加的"和"本来就有"。**
+--   ⚠️ 这一行原本写的是"有没有 …009"——**那是别人那条的 when，不是本条的**。
+--   一个查错对象的验证步骤，通过与否跟它声称验证的事情没有关系（2026-09-04 自查发现并更正）。
+ALTER TABLE `jobs` ADD `canceled_by_kind` text;--> statement-breakpoint
+ALTER TABLE `jobs` ADD `canceled_by` text;

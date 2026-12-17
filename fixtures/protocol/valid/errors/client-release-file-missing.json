@@ -1,0 +1,8 @@
+{
+  "httpStatus": 503,
+  "body": {
+    "error": "machine-readable code: CLIENT_RELEASE_FILE_MISSING",
+    "code": "CLIENT_RELEASE_FILE_MISSING"
+  },
+  "retryable": false
+}

@@ -1,0 +1,230 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 792" width="1200" height="792" role="img" aria-label="Forge 系统架构图（浅色）">
+
+  <defs>
+    <pattern id="fgz-light-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.15" fill="#cbd5e1" opacity="0.7" />
+    </pattern>
+    <filter id="fgz-light-shadow" x="-6%" y="-10%" width="112%" height="126%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.06" />
+    </filter>
+    <filter id="fgz-light-card-shadow" x="-4%" y="-8%" width="108%" height="122%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.06" />
+    </filter>
+    <marker id="fgz-light-arrow-ctrl" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#2563eb" />
+    </marker>
+    <marker id="fgz-light-arrow-data" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#0891b2" />
+    </marker>
+    <marker id="fgz-light-arrow-guide" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#7c3aed" />
+    </marker>
+    <style>
+      .sans { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace; }
+    </style>
+  </defs>
+
+  <!-- 背景画布与工程点阵 -->
+  <rect x="1" y="1" width="1198" height="790" rx="18" fill="#fafbfc" stroke="#e2e8f0" stroke-width="1.5" />
+  <rect x="2" y="2" width="1196" height="788" rx="17" fill="url(#fgz-light-dots)" />
+
+  <!-- 顶栏标题与图例 -->
+  <g>
+    <rect x="36" y="22" width="34" height="34" rx="8" fill="#16161A" />
+    <path d="M45 31 L63 27 L59 33 L51 35 L51 39 L61 37 L58 42 L51 44 L51 50 L45 50 Z" fill="#60A5FA" />
+    <text x="82" y="37" class="sans" font-size="15.5" font-weight="700" fill="#0f172a" letter-spacing="0.02em">FORGE 系统架构</text>
+    <text x="82" y="54" class="sans" font-size="11.2" fill="#64748b">TypeScript 控制面与 Rust P2P 数据面彻底解耦</text>
+
+    <!-- 图例胶囊 -->
+    <rect x="652" y="21" width="512" height="36" rx="10" fill="#ffffff" stroke="#dbe4f0" stroke-width="1" filter="url(#fgz-light-card-shadow)" />
+    <line x1="670" y1="39" x2="708" y2="39" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#fgz-light-arrow-ctrl)" />
+    <text x="718" y="43" class="sans" font-size="11.2" font-weight="600" fill="#0f172a">控制面</text>
+    <text x="758" y="43" class="mono" font-size="10.2" fill="#64748b">(HTTPS · JSON)</text>
+
+    <line x1="880" y1="39" x2="926" y2="39" stroke="#0891b2" stroke-width="3" marker-start="url(#fgz-light-arrow-data)" marker-end="url(#fgz-light-arrow-data)" />
+    <text x="938" y="43" class="sans" font-size="11.2" font-weight="600" fill="#0f172a">数据面</text>
+    <text x="978" y="43" class="mono" font-size="10.2" fill="#64748b">(Iroh QUIC · CAS · SSE)</text>
+  </g>
+
+  <!-- ================= 第 01 层：开发者与 AI 入口 ================= -->
+  <g filter="url(#fgz-light-shadow)">
+    <rect x="36" y="76" width="1128" height="124" rx="14" fill="#ffffff" stroke="#dbe4f0" stroke-width="1.2" />
+  </g>
+  <rect x="52" y="88" width="22" height="18" rx="5" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1" />
+  <text x="63" y="100.5" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#2563eb">01</text>
+  <text x="82" y="101" class="sans" font-size="12" font-weight="700" fill="#475569" letter-spacing="0.04em">开发者与 AI 入口层</text>
+  <text x="1146" y="101" text-anchor="end" class="sans" font-size="11" fill="#64748b">单一 Rust 可执行文件 · 插件零二进制打包</text>
+
+  <!-- 卡片 1A: Android Studio 插件 -->
+  <g filter="url(#fgz-light-card-shadow)">
+    <rect x="52" y="114" width="336" height="72" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+    <rect x="52" y="114" width="4" height="72" rx="2" fill="#16a34a" />
+  </g>
+  <text x="68" y="136" class="sans" font-size="13.5" font-weight="700" fill="#0f172a">Android Studio 原生插件</text>
+  <rect x="234" y="123" width="52" height="17" rx="5" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1" />
+  <text x="260" y="135" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#16a34a">原生插件</text>
+  <text x="68" y="155" class="sans" font-size="11.2" fill="#475569">原生 Run/Debug · 跟随变体 · 多设备与 AVD 装机</text>
+  <text x="68" y="173" class="mono" font-size="10" fill="#334155">真机 Java 断点 · forge attach · NDJSON 协议</text>
+
+  <!-- 卡片 1B: AI Coding Agents -->
+  <g filter="url(#fgz-light-card-shadow)">
+    <rect x="406" y="114" width="356" height="72" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+    <rect x="406" y="114" width="4" height="72" rx="2" fill="#7c3aed" />
+  </g>
+  <text x="422" y="136" class="sans" font-size="13.5" font-weight="700" fill="#0f172a">AI Coding Agent 原生集成</text>
+  <text x="422" y="155" class="sans" font-size="11.2" fill="#475569">Antigravity MCP 面板 + Sidecar · Claude Code 状态条</text>
+  <text x="422" y="173" class="mono" font-size="10" fill="#334155">Codex 插件 · AGENTS.md · .forge/recipe.md</text>
+
+  <!-- 卡片 1C: 跨平台 CLI + 本机 Daemon -->
+  <g filter="url(#fgz-light-card-shadow)">
+    <rect x="782" y="114" width="366" height="72" rx="10" fill="#f8fafc" stroke="#a5f3fc" stroke-width="1.2" />
+    <rect x="782" y="114" width="4" height="72" rx="2" fill="#0891b2" />
+  </g>
+  <text x="798" y="136" class="sans" font-size="13.5" font-weight="700" fill="#0f172a">跨平台 CLI + 本机 Daemon</text>
+  <text x="798" y="155" class="mono" font-size="10.8" fill="#0891b2">forge run · ui · debug · report · update · pull</text>
+  <text x="798" y="173" class="sans" font-size="11" fill="#475569">内嵌本机构建观察台 (127.0.0.1) · 文件监听预同步</text>
+
+  <!-- 小箭头：AS / AI -> CLI -->
+  <line x1="388" y1="150" x2="404" y2="150" stroke="#64748b" stroke-width="1.3" stroke-dasharray="2.5 2.5" />
+  <line x1="762" y1="150" x2="778" y2="150" stroke="#2563eb" stroke-width="1.6" marker-end="url(#fgz-light-arrow-ctrl)" />
+
+  <!-- ================= 第 02 层：控制面（调度中心） + 右侧数据面直连旁路 ================= -->
+  <g filter="url(#fgz-light-shadow)">
+    <rect x="36" y="248" width="844" height="134" rx="14" fill="#ffffff" stroke="#bfdbfe" stroke-width="1.3" />
+  </g>
+  <rect x="52" y="260" width="22" height="18" rx="5" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1" />
+  <text x="63" y="272.5" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#2563eb">02</text>
+  <text x="82" y="273" class="sans" font-size="12" font-weight="700" fill="#2563eb" letter-spacing="0.04em">控制面 · 调度中心（TypeScript · manager/）</text>
+  <text x="862" y="273" text-anchor="end" class="mono" font-size="10.5" fill="#64748b">Hono · Drizzle · SQLite · React</text>
+
+  <!-- 卡片 2A: 管理控制台 -->
+  <g filter="url(#fgz-light-card-shadow)">
+    <rect x="52" y="286" width="188" height="82" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+  </g>
+  <text x="66" y="308" class="sans" font-size="12.5" font-weight="700" fill="#0f172a">团队管理控制台</text>
+  <text x="66" y="326" class="sans" font-size="11" fill="#475569">总览 · 构建 · 节点治理</text>
+  <text x="66" y="342" class="sans" font-size="11" fill="#475569">资源遥测 · 中继 · CLI 发布</text>
+  <text x="66" y="358" class="mono" font-size="10" fill="#64748b">React + shadcn/ui</text>
+
+  <!-- 卡片 2B: Forge Manager API -->
+  <g filter="url(#fgz-light-card-shadow)">
+    <rect x="252" y="286" width="248" height="82" rx="10" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.1" />
+  </g>
+  <text x="266" y="308" class="sans" font-size="12.5" font-weight="700" fill="#0f172a">Forge Manager API</text>
+  <text x="266" y="326" class="sans" font-size="11" fill="#475569">鉴权 · 粘性与负载感知调度</text>
+  <text x="266" y="342" class="sans" font-size="11" fill="#475569">租约 · 互斥 · RelayMap · 诊断报告</text>
+  <text x="266" y="358" class="sans" font-size="10.2" fill="#2563eb">CLI 与插件自服务分发接口</text>
+
+  <!-- 卡片 2C: SQLite -->
+  <g filter="url(#fgz-light-card-shadow)">
+    <rect x="512" y="286" width="154" height="82" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+  </g>
+  <text x="526" y="308" class="sans" font-size="12.5" font-weight="700" fill="#0f172a">SQLite 元数据</text>
+  <text x="526" y="326" class="sans" font-size="11" fill="#475569">任务 · 构建节点</text>
+  <text x="526" y="342" class="sans" font-size="11" fill="#475569">项目 · 中继配置</text>
+  <text x="526" y="358" class="mono" font-size="10" fill="#64748b">Drizzle ORM</text>
+
+  <!-- 卡片 2D: Webhook 告警 -->
+  <g filter="url(#fgz-light-card-shadow)">
+    <rect x="678" y="286" width="186" height="82" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+  </g>
+  <text x="692" y="308" class="sans" font-size="12.5" font-weight="700" fill="#0f172a">Webhook 主动告警</text>
+  <text x="692" y="326" class="sans" font-size="11" fill="#475569">离线 · 磁盘危急 · 节点故障</text>
+  <text x="692" y="342" class="sans" font-size="10.4" fill="#334155">通用 JSON · Slack · 飞书</text>
+  <text x="692" y="358" class="sans" font-size="10.4" fill="#334155">钉钉 · 投递历史审计</text>
+
+  <!-- 右侧数据面直连旁路走廊 -->
+  <line x1="1033" y1="204" x2="1033" y2="424" stroke="#0891b2" stroke-width="3.6" marker-start="url(#fgz-light-arrow-data)" marker-end="url(#fgz-light-arrow-data)" />
+  <rect x="902" y="266" width="262" height="98" rx="12" fill="#ecfeff" stroke="#a5f3fc" stroke-width="1.2" stroke-dasharray="4 3" />
+  <text x="1033" y="294" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#0891b2">数据面直连旁路</text>
+  <text x="1033" y="314" text-anchor="middle" class="sans" font-size="11" fill="#475569">Manager 绝不中转源码树、</text>
+  <text x="1033" y="330" text-anchor="middle" class="sans" font-size="11" fill="#475569">实时日志或百兆构建产物</text>
+  <text x="1033" y="349" text-anchor="middle" class="sans" font-size="10.2" font-weight="600" fill="#0284c7">消除控制面带宽瓶颈</text>
+
+  <!-- ================= 第 03 层：数据面直连通道 ================= -->
+  <g filter="url(#fgz-light-shadow)">
+    <rect x="172" y="428" width="992" height="122" rx="14" fill="#ffffff" stroke="#a5f3fc" stroke-width="1.3" />
+  </g>
+  <rect x="188" y="440" width="22" height="18" rx="5" fill="#ecfeff" stroke="#a5f3fc" stroke-width="1" />
+  <text x="199" y="452.5" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#0891b2">03</text>
+  <text x="218" y="453" class="sans" font-size="12" font-weight="700" fill="#0891b2" letter-spacing="0.04em">数据面直连通道 · Rust P2P / 中继</text>
+  <text x="1146" y="453" text-anchor="end" class="sans" font-size="11" fill="#64748b">零覆盖网架构前提 · 拔掉覆盖网照常运行</text>
+
+  <!-- 卡片 3A: SHA-256 CAS 与双端 Manifest -->
+  <g filter="url(#fgz-light-card-shadow)">
+    <rect x="188" y="466" width="308" height="70" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+  </g>
+  <text x="204" y="487" class="sans" font-size="12.5" font-weight="700" fill="#0f172a">单文件 SHA-256 CAS 与双端清单</text>
+  <text x="204" y="505" class="sans" font-size="11" fill="#475569">0444 只读对象池 · 独立 inode 防写穿</text>
+  <text x="204" y="522" class="sans" font-size="10.4" fill="#334155">后台预同步 · zstd 分批 · 坏块毫秒自愈</text>
+
+  <!-- 卡片 3B: Iroh P2P + 自建中继 -->
+  <g filter="url(#fgz-light-card-shadow)">
+    <rect x="514" y="466" width="316" height="70" rx="10" fill="#ecfeff" stroke="#a5f3fc" stroke-width="1.1" />
+  </g>
+  <text x="530" y="487" class="sans" font-size="12.5" font-weight="700" fill="#0f172a">Iroh 1.0.3 QUIC 直连 + 自建 Relay</text>
+  <text x="530" y="505" class="sans" font-size="11" fill="#475569">优先 P2P NAT 打洞 · 多宿主 multihome 补丁</text>
+  <text x="530" y="522" class="sans" font-size="10.4" fill="#0891b2">不可直连自动平滑回退自建中继节点</text>
+
+  <!-- 卡片 3C: 实时日志与差量拉取 -->
+  <g filter="url(#fgz-light-card-shadow)">
+    <rect x="848" y="466" width="300" height="70" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+  </g>
+  <text x="864" y="487" class="sans" font-size="12.5" font-weight="700" fill="#0f172a">实时日志流与产物差量拉取</text>
+  <text x="864" y="505" class="sans" font-size="11" fill="#475569">SSE 流式日志回传 · 字节偏移断线续传</text>
+  <text x="864" y="522" class="sans" font-size="10.4" fill="#334155">APK ZIP 条目差量拉包 · 全文件 SHA-256 校验</text>
+
+  <!-- ================= 第 04 层：异构执行节点池 ================= -->
+  <g filter="url(#fgz-light-shadow)">
+    <rect x="36" y="598" width="1128" height="162" rx="14" fill="#ffffff" stroke="#dbe4f0" stroke-width="1.2" />
+  </g>
+  <rect x="52" y="610" width="22" height="18" rx="5" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1" />
+  <text x="63" y="622.5" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#16a34a">04</text>
+  <text x="82" y="623" class="sans" font-size="12" font-weight="700" fill="#475569" letter-spacing="0.04em">异构执行节点池 · Rust（forge-runner）</text>
+  <text x="1146" y="623" text-anchor="end" class="sans" font-size="11" fill="#64748b">按开发机隔离工作空间 · 硬运行上限 (2h) 与空闲超时 (30m) 保护</text>
+
+  <!-- 卡片 4A: Linux Docker Runner -->
+  <g filter="url(#fgz-light-card-shadow)">
+    <rect x="52" y="636" width="548" height="108" rx="11" fill="#f8fafc" stroke="#bbf7d0" stroke-width="1.15" />
+    <rect x="52" y="636" width="5" height="108" rx="2.5" fill="#16a34a" />
+  </g>
+  <text x="72" y="659" class="sans" font-size="14" font-weight="700" fill="#0f172a">Linux Docker 执行节点</text>
+  <rect x="242" y="646" width="116" height="18" rx="5" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1" />
+  <text x="300" y="658.5" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#16a34a">CI 级干净隔离</text>
+  <text x="72" y="680" class="sans" font-size="12" fill="#475569">承接 Android Gradle 与可选 iOS-on-Linux 容器构建</text>
+  <text x="72" y="700" class="mono" font-size="10.4" fill="#334155">docker run --rm · 非 root UID 映射 · 持久缓存挂载</text>
+  <text x="72" y="720" class="sans" font-size="10.6" font-weight="600" fill="#16a34a">插件体系：静态 forge-shim 命令虚拟化 + forge-plugin-git（可扩展）</text>
+
+  <!-- 卡片 4B: macOS Native Runner -->
+  <g filter="url(#fgz-light-card-shadow)">
+    <rect x="618" y="636" width="530" height="108" rx="11" fill="#f8fafc" stroke="#ddd6fe" stroke-width="1.15" />
+    <rect x="618" y="636" width="5" height="108" rx="2.5" fill="#7c3aed" />
+  </g>
+  <text x="638" y="659" class="sans" font-size="14" font-weight="700" fill="#0f172a">macOS 原生执行节点</text>
+  <rect x="804" y="646" width="116" height="18" rx="5" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1" />
+  <text x="862" y="658.5" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#7c3aed">原生 Xcode 宿主机</text>
+  <text x="638" y="680" class="sans" font-size="12" fill="#475569">承接 iOS / macOS 原生 Xcode 编译（模拟器与真机）</text>
+  <text x="638" y="700" class="mono" font-size="10.4" fill="#334155">按开发机工作空间槽位隔离 · launchd 系统服务托管</text>
+  <text x="638" y="720" class="sans" font-size="10.8" font-weight="600" fill="#7c3aed">可选 ForgeRunnerAdmin.app 面板（与命令行 100% 平权）</text>
+
+  <!-- ================= 清晰无交叉连接线 ================= -->
+  <!-- 1. 控制面细虚线: CLI -> Manager API -->
+  <path d="M 852 200 L 852 224 L 376 224 L 376 244" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="5.5 3.5" marker-end="url(#fgz-light-arrow-ctrl)" />
+  <rect x="468" y="212" width="284" height="23" rx="6" fill="#fafbfc" stroke="#bfdbfe" stroke-width="1" />
+  <text x="610" y="227" text-anchor="middle" class="sans" font-size="10.6" font-weight="600" fill="#2563eb">HTTPS 控制指令 · 提交 · 租约 · 状态查询</text>
+
+  <!-- 2. 控制面细虚线: Runners <-> Manager API（左侧专属走廊） -->
+  <line x1="104" y1="594" x2="104" y2="386" stroke="#2563eb" stroke-width="2" stroke-dasharray="5.5 3.5" marker-start="url(#fgz-light-arrow-ctrl)" marker-end="url(#fgz-light-arrow-ctrl)" />
+  <rect x="40" y="460" width="122" height="58" rx="8" fill="#fafbfc" stroke="#bfdbfe" stroke-width="1" />
+  <text x="101" y="478" text-anchor="middle" class="sans" font-size="10.8" font-weight="700" fill="#2563eb">控制面轮询</text>
+  <text x="101" y="494" text-anchor="middle" class="sans" font-size="9.8" fill="#475569">心跳 · 标签治理</text>
+  <text x="101" y="508" text-anchor="middle" class="sans" font-size="9.8" fill="#475569">遥测上报 · 领活</text>
+
+  <!-- 3. 数据面粗实线双箭头: Data Plane <-> Runners -->
+  <line x1="406" y1="554" x2="406" y2="594" stroke="#0891b2" stroke-width="3.4" marker-start="url(#fgz-light-arrow-data)" marker-end="url(#fgz-light-arrow-data)" />
+  <line x1="894" y1="554" x2="894" y2="594" stroke="#0891b2" stroke-width="3.4" marker-start="url(#fgz-light-arrow-data)" marker-end="url(#fgz-light-arrow-data)" />
+
+  <rect x="476" y="562" width="348" height="24" rx="6" fill="#fafbfc" stroke="#a5f3fc" stroke-width="1" />
+  <text x="650" y="577.5" text-anchor="middle" class="sans" font-size="10.6" font-weight="600" fill="#0891b2">直连 QUIC / 中继传输 · CAS 源码块 · 日志 · 产物</text>
+</svg>

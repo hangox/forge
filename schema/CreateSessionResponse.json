@@ -1,0 +1,35 @@
+{
+  "$ref": "#/definitions/CreateSessionResponse",
+  "definitions": {
+    "CreateSessionResponse": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "page"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "admin",
+            "readonly"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "role"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

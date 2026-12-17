@@ -1,0 +1,7 @@
+{
+  "event": "artifact_started",
+  "jobId": "job_example",
+  "index": 0,
+  "name": "app-debug.apk",
+  "size": 197
+}

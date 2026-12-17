@@ -1,0 +1,15 @@
+{
+  // smoke 用：把仓库里的 `forge-cc-plugin/hooks/register.tsx` 编成 JS 塞进假引擎跑（`build/`）。
+  // 与类型门禁同源（extends 它），差别只在"要产出"。
+  //
+  // `rootDir` 指到**插件根**（源码所在处），于是产物落在 `tests/forge-cc-plugin/build/hooks/register.js`
+  // —— 与 rescue 期那份 harness 的目录形状一致，smoke 里的 import 路径不用跟着改。
+  //
+  // ⚠ `build/` 是**构建产物**，不进版本控制（见本目录的 .gitignore）。
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "build",
+    "rootDir": "../../forge-cc-plugin"
+  }
+}

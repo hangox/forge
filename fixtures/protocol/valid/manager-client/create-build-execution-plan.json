@@ -1,0 +1,49 @@
+{
+  "project": "task-fixture",
+  "command": [],
+  "artifacts": [
+    "out.bin"
+  ],
+  "imageTag": "fixture:1",
+  "config": {
+    "mounts": [],
+    "dockerArgs": {},
+    "env": {
+      "MODE": "frozen"
+    },
+    "sync": {
+      "exclude": [
+        "out/**"
+      ]
+    },
+    "image": {
+      "source": "registry",
+      "image": "fixture:1"
+    },
+    "relay": {
+      "enabled": false,
+      "role": "client"
+    },
+    "tags": [
+      "plan"
+    ],
+    "executionPlan": {
+      "beforeScript": [
+        [
+          "bash",
+          "prepare.sh"
+        ]
+      ],
+      "script": [
+        [
+          "build",
+          "a b"
+        ],
+        [
+          "verify",
+          "out.bin"
+        ]
+      ]
+    }
+  }
+}

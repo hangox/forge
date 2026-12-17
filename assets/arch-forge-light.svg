@@ -1,0 +1,230 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 792" width="1200" height="792" role="img" aria-label="Forge System Architecture (light)">
+
+  <defs>
+    <pattern id="fg-light-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.15" fill="#cbd5e1" opacity="0.7" />
+    </pattern>
+    <filter id="fg-light-shadow" x="-6%" y="-10%" width="112%" height="126%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.06" />
+    </filter>
+    <filter id="fg-light-card-shadow" x="-4%" y="-8%" width="108%" height="122%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.06" />
+    </filter>
+    <marker id="fg-light-arrow-ctrl" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#2563eb" />
+    </marker>
+    <marker id="fg-light-arrow-data" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#0891b2" />
+    </marker>
+    <marker id="fg-light-arrow-guide" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#7c3aed" />
+    </marker>
+    <style>
+      .sans { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace; }
+    </style>
+  </defs>
+
+  <!-- 背景画布与工程点阵 -->
+  <rect x="1" y="1" width="1198" height="790" rx="18" fill="#fafbfc" stroke="#e2e8f0" stroke-width="1.5" />
+  <rect x="2" y="2" width="1196" height="788" rx="17" fill="url(#fg-light-dots)" />
+
+  <!-- 顶栏标题与图例 -->
+  <g>
+    <rect x="36" y="22" width="34" height="34" rx="8" fill="#16161A" />
+    <path d="M45 31 L63 27 L59 33 L51 35 L51 39 L61 37 L58 42 L51 44 L51 50 L45 50 Z" fill="#60A5FA" />
+    <text x="82" y="37" class="sans" font-size="15" font-weight="700" fill="#0f172a" letter-spacing="0.02em">FORGE SYSTEM ARCHITECTURE</text>
+    <text x="82" y="54" class="mono" font-size="11.2" fill="#64748b">Decoupled Control Plane (TypeScript) &amp; P2P Data Plane (Rust)</text>
+
+    <!-- 图例胶囊 -->
+    <rect x="630" y="21" width="534" height="36" rx="10" fill="#ffffff" stroke="#dbe4f0" stroke-width="1" filter="url(#fg-light-card-shadow)" />
+    <line x1="648" y1="39" x2="686" y2="39" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#fg-light-arrow-ctrl)" />
+    <text x="696" y="43" class="sans" font-size="11.2" font-weight="600" fill="#0f172a">Control Plane</text>
+    <text x="776" y="43" class="mono" font-size="10.2" fill="#64748b">(HTTPS · JSON)</text>
+
+    <line x1="886" y1="39" x2="932" y2="39" stroke="#0891b2" stroke-width="3" marker-start="url(#fg-light-arrow-data)" marker-end="url(#fg-light-arrow-data)" />
+    <text x="944" y="43" class="sans" font-size="11.2" font-weight="600" fill="#0f172a">Data Plane</text>
+    <text x="1008" y="43" class="mono" font-size="10.2" fill="#64748b">(Iroh QUIC · CAS · SSE)</text>
+  </g>
+
+  <!-- ================= LAYER 1: DEVELOPER & AI SURFACES ================= -->
+  <g filter="url(#fg-light-shadow)">
+    <rect x="36" y="76" width="1128" height="124" rx="14" fill="#ffffff" stroke="#dbe4f0" stroke-width="1.2" />
+  </g>
+  <rect x="52" y="88" width="22" height="18" rx="5" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1" />
+  <text x="63" y="100.5" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#2563eb">01</text>
+  <text x="82" y="101" class="sans" font-size="11.5" font-weight="700" fill="#475569" letter-spacing="0.06em">DEVELOPER &amp; AI SURFACES</text>
+  <text x="1146" y="101" text-anchor="end" class="mono" font-size="10.5" fill="#64748b">Single Rust binary · Zero binary-bundled plugins</text>
+
+  <!-- Card 1A: Android Studio Plugin -->
+  <g filter="url(#fg-light-card-shadow)">
+    <rect x="52" y="114" width="336" height="72" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+    <rect x="52" y="114" width="4" height="72" rx="2" fill="#16a34a" />
+  </g>
+  <text x="68" y="136" class="sans" font-size="13.5" font-weight="700" fill="#0f172a">Android Studio Plugin</text>
+  <rect x="218" y="123" width="52" height="17" rx="5" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1" />
+  <text x="244" y="135" text-anchor="middle" class="mono" font-size="10" font-weight="600" fill="#16a34a">Native</text>
+  <text x="68" y="155" class="sans" font-size="11.2" fill="#475569">Native Run/Debug · Build Variant · Multi-Device &amp; AVD</text>
+  <text x="68" y="173" class="mono" font-size="10" fill="#334155">Java Breakpoints · forge attach · NDJSON Protocol</text>
+
+  <!-- Card 1B: AI Coding Agents -->
+  <g filter="url(#fg-light-card-shadow)">
+    <rect x="406" y="114" width="356" height="72" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+    <rect x="406" y="114" width="4" height="72" rx="2" fill="#7c3aed" />
+  </g>
+  <text x="422" y="136" class="sans" font-size="13.5" font-weight="700" fill="#0f172a">AI Coding Agent Integrations</text>
+  <text x="422" y="155" class="sans" font-size="11.2" fill="#475569">Antigravity MCP App + Forge UI Sidecar · Claude Code Band</text>
+  <text x="422" y="173" class="mono" font-size="10" fill="#334155">Codex Plugin · AGENTS.md · .forge/recipe.md</text>
+
+  <!-- Card 1C: Cross-Platform CLI + Local Daemon -->
+  <g filter="url(#fg-light-card-shadow)">
+    <rect x="782" y="114" width="366" height="72" rx="10" fill="#f8fafc" stroke="#a5f3fc" stroke-width="1.2" />
+    <rect x="782" y="114" width="4" height="72" rx="2" fill="#0891b2" />
+  </g>
+  <text x="798" y="136" class="sans" font-size="13.5" font-weight="700" fill="#0f172a">Cross-Platform CLI + Local Daemon</text>
+  <text x="798" y="155" class="mono" font-size="10.8" fill="#0891b2">forge run · ui · debug · report · update · pull</text>
+  <text x="798" y="173" class="sans" font-size="11" fill="#475569">Embedded Local Observatory (127.0.0.1) · Pre-Sync Watcher</text>
+
+  <!-- 小箭头：AS / AI -> CLI -->
+  <line x1="388" y1="150" x2="404" y2="150" stroke="#64748b" stroke-width="1.3" stroke-dasharray="2.5 2.5" />
+  <line x1="762" y1="150" x2="778" y2="150" stroke="#2563eb" stroke-width="1.6" marker-end="url(#fg-light-arrow-ctrl)" />
+
+  <!-- ================= LAYER 2: CONTROL PLANE + RIGHT DATA BYPASS HIGHWAY ================= -->
+  <g filter="url(#fg-light-shadow)">
+    <rect x="36" y="248" width="844" height="134" rx="14" fill="#ffffff" stroke="#bfdbfe" stroke-width="1.3" />
+  </g>
+  <rect x="52" y="260" width="22" height="18" rx="5" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1" />
+  <text x="63" y="272.5" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#2563eb">02</text>
+  <text x="82" y="273" class="sans" font-size="11.5" font-weight="700" fill="#2563eb" letter-spacing="0.06em">CONTROL PLANE · TYPESCRIPT (manager/)</text>
+  <text x="862" y="273" text-anchor="end" class="mono" font-size="10.5" fill="#64748b">Hono · Drizzle · SQLite · React</text>
+
+  <!-- Card 2A: Manager Web -->
+  <g filter="url(#fg-light-card-shadow)">
+    <rect x="52" y="286" width="188" height="82" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+  </g>
+  <text x="66" y="308" class="sans" font-size="12.5" font-weight="700" fill="#0f172a">Manager Web Console</text>
+  <text x="66" y="326" class="sans" font-size="11" fill="#475569">Dashboard · Jobs · Runners</text>
+  <text x="66" y="342" class="sans" font-size="11" fill="#475569">Telemetry · Relays · Releases</text>
+  <text x="66" y="358" class="mono" font-size="10" fill="#64748b">React + shadcn/ui</text>
+
+  <!-- Card 2B: Forge Manager API -->
+  <g filter="url(#fg-light-card-shadow)">
+    <rect x="252" y="286" width="248" height="82" rx="10" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.1" />
+  </g>
+  <text x="266" y="308" class="sans" font-size="12.5" font-weight="700" fill="#0f172a">Forge Manager API</text>
+  <text x="266" y="326" class="sans" font-size="11" fill="#475569">Auth · Sticky &amp; Load Scheduler</text>
+  <text x="266" y="342" class="sans" font-size="11" fill="#475569">Leases · Mutex · RelayMap · Reports</text>
+  <text x="266" y="358" class="mono" font-size="10" fill="#2563eb">CLI &amp; Plugin Release APIs</text>
+
+  <!-- Card 2C: SQLite -->
+  <g filter="url(#fg-light-card-shadow)">
+    <rect x="512" y="286" width="154" height="82" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+  </g>
+  <text x="526" y="308" class="sans" font-size="12.5" font-weight="700" fill="#0f172a">SQLite Store</text>
+  <text x="526" y="326" class="sans" font-size="11" fill="#475569">Jobs · Runners</text>
+  <text x="526" y="342" class="sans" font-size="11" fill="#475569">Projects · Relays</text>
+  <text x="526" y="358" class="mono" font-size="10" fill="#64748b">Drizzle ORM</text>
+
+  <!-- Card 2D: Webhook Alerting -->
+  <g filter="url(#fg-light-card-shadow)">
+    <rect x="678" y="286" width="186" height="82" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+  </g>
+  <text x="692" y="308" class="sans" font-size="12.5" font-weight="700" fill="#0f172a">Webhook Alerting</text>
+  <text x="692" y="326" class="sans" font-size="11" fill="#475569">Offline · Disk · Faults</text>
+  <text x="692" y="342" class="mono" font-size="10" fill="#334155">JSON · Slack · Feishu</text>
+  <text x="692" y="358" class="mono" font-size="10" fill="#334155">DingTalk · Audit Log</text>
+
+  <!-- 右侧 Data Bypass Highway 说明框（先画粗实线通道，再在中间盖卡片，视觉连续无缝） -->
+  <line x1="1033" y1="204" x2="1033" y2="424" stroke="#0891b2" stroke-width="3.6" marker-start="url(#fg-light-arrow-data)" marker-end="url(#fg-light-arrow-data)" />
+  <rect x="902" y="266" width="262" height="98" rx="12" fill="#ecfeff" stroke="#a5f3fc" stroke-width="1.2" stroke-dasharray="4 3" />
+  <text x="1033" y="294" text-anchor="middle" class="sans" font-size="12" font-weight="700" fill="#0891b2">Direct Data Bypass</text>
+  <text x="1033" y="314" text-anchor="middle" class="sans" font-size="11" fill="#475569">Manager never proxies source</text>
+  <text x="1033" y="330" text-anchor="middle" class="sans" font-size="11" fill="#475569">trees, logs, or APK/IPA blobs</text>
+  <text x="1033" y="348" text-anchor="middle" class="mono" font-size="10" fill="#0284c7">Zero Control-Plane Bottleneck</text>
+
+  <!-- ================= LAYER 3: DATA PLANE ================= -->
+  <g filter="url(#fg-light-shadow)">
+    <rect x="172" y="428" width="992" height="122" rx="14" fill="#ffffff" stroke="#a5f3fc" stroke-width="1.3" />
+  </g>
+  <rect x="188" y="440" width="22" height="18" rx="5" fill="#ecfeff" stroke="#a5f3fc" stroke-width="1" />
+  <text x="199" y="452.5" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#0891b2">03</text>
+  <text x="218" y="453" class="sans" font-size="11.5" font-weight="700" fill="#0891b2" letter-spacing="0.06em">DATA PLANE · RUST DIRECT P2P / RELAY</text>
+  <text x="1146" y="453" text-anchor="end" class="mono" font-size="10.5" fill="#64748b">Zero overlay-network prerequisite</text>
+
+  <!-- Card 3A: SHA-256 CAS & Dual-Manifest -->
+  <g filter="url(#fg-light-card-shadow)">
+    <rect x="188" y="466" width="308" height="70" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+  </g>
+  <text x="204" y="487" class="sans" font-size="12.5" font-weight="700" fill="#0f172a">SHA-256 CAS &amp; Dual-Manifest</text>
+  <text x="204" y="505" class="sans" font-size="11" fill="#475569">Immutable 0444 Pool · Independent Inodes</text>
+  <text x="204" y="522" class="mono" font-size="10" fill="#334155">Daemon Pre-Sync · zstd · Self-Healing GC</text>
+
+  <!-- Card 3B: Iroh P2P + Relay -->
+  <g filter="url(#fg-light-card-shadow)">
+    <rect x="514" y="466" width="316" height="70" rx="10" fill="#ecfeff" stroke="#a5f3fc" stroke-width="1.1" />
+  </g>
+  <text x="530" y="487" class="sans" font-size="12.5" font-weight="700" fill="#0f172a">Iroh 1.0.3 QUIC + Self-Hosted Relay</text>
+  <text x="530" y="505" class="sans" font-size="11" fill="#475569">Direct Hole-Punching · Multi-Home Patch</text>
+  <text x="530" y="522" class="mono" font-size="10" fill="#0891b2">Automatic Relay Fallback · LAN / WAN</text>
+
+  <!-- Card 3C: Live Logs & Delta Pull -->
+  <g filter="url(#fg-light-card-shadow)">
+    <rect x="848" y="466" width="300" height="70" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+  </g>
+  <text x="864" y="487" class="sans" font-size="12.5" font-weight="700" fill="#0f172a">Live Logs &amp; Delta Artifact Pull</text>
+  <text x="864" y="505" class="sans" font-size="11" fill="#475569">Streamed SSE Build Logs · Resumable Offsets</text>
+  <text x="864" y="522" class="mono" font-size="10" fill="#334155">ZIP-Entry APK Diff · Full SHA-256 Verify</text>
+
+  <!-- ================= LAYER 4: HETEROGENEOUS RUNNERS ================= -->
+  <g filter="url(#fg-light-shadow)">
+    <rect x="36" y="598" width="1128" height="162" rx="14" fill="#ffffff" stroke="#dbe4f0" stroke-width="1.2" />
+  </g>
+  <rect x="52" y="610" width="22" height="18" rx="5" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1" />
+  <text x="63" y="622.5" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#16a34a">04</text>
+  <text x="82" y="623" class="sans" font-size="11.5" font-weight="700" fill="#475569" letter-spacing="0.06em">HETEROGENEOUS RUNNERS · RUST (forge-runner)</text>
+  <text x="1146" y="623" text-anchor="end" class="mono" font-size="10.5" fill="#64748b">Per-developer workspace isolation · Hard (2h) &amp; idle (30m) timeout protection</text>
+
+  <!-- Card 4A: Linux Docker Runner -->
+  <g filter="url(#fg-light-card-shadow)">
+    <rect x="52" y="636" width="548" height="108" rx="11" fill="#f8fafc" stroke="#bbf7d0" stroke-width="1.15" />
+    <rect x="52" y="636" width="5" height="108" rx="2.5" fill="#16a34a" />
+  </g>
+  <text x="72" y="659" class="sans" font-size="14" font-weight="700" fill="#0f172a">Linux Docker Runner</text>
+  <rect x="234" y="646" width="152" height="18" rx="5" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1" />
+  <text x="310" y="658.5" text-anchor="middle" class="mono" font-size="10" font-weight="600" fill="#16a34a">CI-Grade Isolation</text>
+  <text x="72" y="680" class="sans" font-size="12" fill="#475569">Android Gradle &amp; Optional iOS-on-Linux Build Containers</text>
+  <text x="72" y="700" class="mono" font-size="10.5" fill="#334155">docker run --rm · Non-Root UID · Persistent Cache Mounts</text>
+  <text x="72" y="720" class="mono" font-size="10.2" fill="#16a34a">Plugin System: static forge-shim + forge-plugin-git (extensible)</text>
+
+  <!-- Card 4B: macOS Native Runner -->
+  <g filter="url(#fg-light-card-shadow)">
+    <rect x="618" y="636" width="530" height="108" rx="11" fill="#f8fafc" stroke="#ddd6fe" stroke-width="1.15" />
+    <rect x="618" y="636" width="5" height="108" rx="2.5" fill="#7c3aed" />
+  </g>
+  <text x="638" y="659" class="sans" font-size="14" font-weight="700" fill="#0f172a">macOS Native Runner</text>
+  <rect x="804" y="646" width="144" height="18" rx="5" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1" />
+  <text x="876" y="658.5" text-anchor="middle" class="mono" font-size="10" font-weight="600" fill="#7c3aed">Native Xcode Host</text>
+  <text x="638" y="680" class="sans" font-size="12" fill="#475569">iOS / macOS Xcode Builds (xcodebuild · Simulator &amp; Device)</text>
+  <text x="638" y="700" class="mono" font-size="10.5" fill="#334155">Per-Developer Workspace Slots · launchd Service Management</text>
+  <text x="638" y="720" class="mono" font-size="10.5" fill="#7c3aed">Optional ForgeRunnerAdmin.app (100% CLI Config Parity)</text>
+
+  <!-- ================= 清晰无交叉连接线（全部纯实色/虚线，绝不使用垂直 objectBoundingBox 渐变） ================= -->
+  <!-- 1. Control Plane (细虚线): CLI -> Manager API -->
+  <path d="M 852 200 L 852 224 L 376 224 L 376 244" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="5.5 3.5" marker-end="url(#fg-light-arrow-ctrl)" />
+  <rect x="464" y="212" width="292" height="23" rx="6" fill="#fafbfc" stroke="#bfdbfe" stroke-width="1" />
+  <text x="610" y="227" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#2563eb">HTTPS Control · Submit · Lease · Status</text>
+
+  <!-- 2. Control Plane (细虚线): Runners <-> Manager API（左侧专属走廊） -->
+  <line x1="104" y1="594" x2="104" y2="386" stroke="#2563eb" stroke-width="2" stroke-dasharray="5.5 3.5" marker-start="url(#fg-light-arrow-ctrl)" marker-end="url(#fg-light-arrow-ctrl)" />
+  <rect x="40" y="460" width="122" height="58" rx="8" fill="#fafbfc" stroke="#bfdbfe" stroke-width="1" />
+  <text x="101" y="478" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#2563eb">Control Poll</text>
+  <text x="101" y="494" text-anchor="middle" class="mono" font-size="9.5" fill="#475569">Heartbeat · Tags</text>
+  <text x="101" y="508" text-anchor="middle" class="mono" font-size="9.5" fill="#475569">Telemetry · Jobs</text>
+
+  <!-- 3. Data Plane (粗实线双箭头): Data Plane <-> Linux & macOS Runners -->
+  <line x1="406" y1="554" x2="406" y2="594" stroke="#0891b2" stroke-width="3.4" marker-start="url(#fg-light-arrow-data)" marker-end="url(#fg-light-arrow-data)" />
+  <line x1="894" y1="554" x2="894" y2="594" stroke="#0891b2" stroke-width="3.4" marker-start="url(#fg-light-arrow-data)" marker-end="url(#fg-light-arrow-data)" />
+
+  <rect x="470" y="562" width="360" height="24" rx="6" fill="#fafbfc" stroke="#a5f3fc" stroke-width="1" />
+  <text x="650" y="577.5" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#0891b2">Direct QUIC / Relay · CAS Blobs · Logs · Artifacts</text>
+</svg>

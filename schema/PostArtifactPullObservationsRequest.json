@@ -1,0 +1,573 @@
+{
+  "$ref": "#/definitions/PostArtifactPullObservationsRequest",
+  "definitions": {
+    "PostArtifactPullObservationsRequest": {
+      "type": "object",
+      "properties": {
+        "pullId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clientInvocationId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trigger": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "manual"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "succeeded",
+            "partial-failed",
+            "failed"
+          ]
+        },
+        "expectedCount": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attemptedCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "succeededCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failedCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unattemptedCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "transportSetupMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "networkPath": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "transportKind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
+                "finalPaths": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 32
+                      },
+                      "localIp": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "anyOf": [
+                              {
+                                "format": "ipv4"
+                              },
+                              {
+                                "format": "ipv6"
+                              }
+                            ],
+                            "maxLength": 64
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "remoteIp": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "anyOf": [
+                              {
+                                "format": "ipv4"
+                              },
+                              {
+                                "format": "ipv6"
+                              }
+                            ],
+                            "maxLength": 64
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "relayUrl": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uri",
+                            "maxLength": 2048
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "interfaceName": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "selected": {
+                        "type": "boolean"
+                      },
+                      "rttMs": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 3600000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "localIp",
+                      "remoteIp",
+                      "relayUrl",
+                      "interfaceName",
+                      "selected",
+                      "rttMs"
+                    ]
+                  },
+                  "maxItems": 16
+                },
+                "selectedHistory": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "observedAtMs": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 86400000
+                      },
+                      "path": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "localIp": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "anyOf": [
+                                  {
+                                    "format": "ipv4"
+                                  },
+                                  {
+                                    "format": "ipv6"
+                                  }
+                                ],
+                                "maxLength": 64
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "remoteIp": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "anyOf": [
+                                  {
+                                    "format": "ipv4"
+                                  },
+                                  {
+                                    "format": "ipv6"
+                                  }
+                                ],
+                                "maxLength": 64
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "relayUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uri",
+                                "maxLength": 2048
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "interfaceName": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "selected": {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          "rttMs": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 3600000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "localIp",
+                          "remoteIp",
+                          "relayUrl",
+                          "interfaceName",
+                          "selected",
+                          "rttMs"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "observedAtMs",
+                      "path"
+                    ]
+                  },
+                  "maxItems": 16
+                },
+                "selectedChangeCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "missedEventCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "truncated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "transportKind",
+                "finalPaths",
+                "selectedHistory",
+                "selectedChangeCount",
+                "missedEventCount",
+                "truncated"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failureStage": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "transport_setup",
+                "query_failed",
+                "snapshot_error",
+                "network",
+                "local_disk",
+                "integrity",
+                "rejected",
+                "artifact_gone"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failureCode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "transport_setup_failed",
+                "snapshot_invalid",
+                "request_failed",
+                "stream_failed",
+                "disk_write_failed",
+                "permission_denied",
+                "integrity_mismatch",
+                "artifact_gone",
+                "rejected",
+                "infra_error"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lostObservationCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "clientStartedAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "clientEndpointId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hostname": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clientVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "artifactIndex": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ordinal": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "delta",
+                  "full",
+                  "fallback-full"
+                ]
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "succeeded",
+                  "failed"
+                ]
+              },
+              "transferredBytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "fallbackReason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "no_cache",
+                      "range_unsupported",
+                      "too_many_changed",
+                      "checksum_mismatch",
+                      "infra_error",
+                      "write_failed"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "failureStage": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "transport_setup",
+                      "query_failed",
+                      "snapshot_error",
+                      "network",
+                      "local_disk",
+                      "integrity",
+                      "rejected",
+                      "artifact_gone"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "failureCode": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "transport_setup_failed",
+                      "snapshot_invalid",
+                      "request_failed",
+                      "stream_failed",
+                      "disk_write_failed",
+                      "permission_denied",
+                      "integrity_mismatch",
+                      "artifact_gone",
+                      "rejected",
+                      "infra_error"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "entriesChanged": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "entriesTotal": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "artifactIndex",
+              "ordinal",
+              "mode",
+              "outcome",
+              "transferredBytes",
+              "durationMs",
+              "fallbackReason",
+              "failureStage",
+              "failureCode",
+              "entriesChanged",
+              "entriesTotal"
+            ]
+          },
+          "maxItems": 50
+        }
+      },
+      "required": [
+        "pullId",
+        "clientInvocationId",
+        "trigger",
+        "status",
+        "expectedCount",
+        "attemptedCount",
+        "succeededCount",
+        "failedCount",
+        "unattemptedCount",
+        "durationMs",
+        "transportSetupMs",
+        "failureStage",
+        "failureCode",
+        "lostObservationCount",
+        "clientStartedAt",
+        "clientEndpointId",
+        "hostname",
+        "clientVersion",
+        "items"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

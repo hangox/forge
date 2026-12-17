@@ -1,0 +1,32 @@
+# iroh-relay 配置（--dev 模式，办公网内测试场景，docs/design/13-05 §4 / 13-08 §五）。
+#
+# --dev 模式下：纯 HTTP（无 TLS）、默认绑定 [::]:3340、忽略 tls 相关字段。
+# 本轮不需要对外网开放，access 用 shared_token（13-05 §4.2：开发用 shared_token，
+# 禁止 access = "everyone"）。
+#
+# 真实 token 不进本仓库，通过环境变量 IROH_RELAY_ACCESS_TOKEN 注入（13-05 已核对：
+# env 单值会**整体替换** config 里的 shared_token 列表）。部署时在 compose 的
+# environment 里给两个容器各配不同的 token，或配同一个共享 token 均可。
+
+# dev 模式下 relay 主服务默认开启
+enable_relay = true
+# 省略 http_bind_addr：--dev 时默认 [::]:3340，与 compose 的端口映射对齐
+
+# 开发模式 access：只允许持有合法 token 的客户端。真实 token 走环境变量覆盖——
+# ⚠️ 这个占位值不是兜底：IROH_RELAY_ACCESS_TOKEN env 一旦设置（含设置为空字符串），
+# 就会**整体替换**整个 shared_token 列表（源码 main.rs TryFrom 实现），compose 里 env
+# 未设也会先被 :? 语法挡下。所以此处占位仅作"配置结构示例"，部署时必须以 env 提供
+# 非空 token（13-05 明确禁止生产 everyone）。
+access.shared_token = ["dev-token-placeholder"]
+
+# 本轮办公网内测试不启用 QUIC address discovery（它需要 TLS，dev 模式无 TLS）。
+enable_quic_addr_discovery = false
+
+# 限流上界（13-05 §10.1 初始建议值，per-client rx 256MiB/s、burst 512MiB）
+[limits.client.rx]
+bytes_per_second = 268435456
+max_burst_bytes = 536870912
+
+# metrics 默认开启（feature 启用时）。dev 模式默认绑 http_bind_addr 的 ip + 9090。
+# compose 里不对外映射 9090（13-05 §11：metrics 仅管理网可见），只留在容器/宿主内。
+enable_metrics = true

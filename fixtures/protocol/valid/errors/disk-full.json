@@ -1,0 +1,8 @@
+{
+  "httpStatus": 507,
+  "body": {
+    "error": "machine-readable code: DISK_FULL",
+    "code": "DISK_FULL"
+  },
+  "retryable": true
+}

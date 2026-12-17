@@ -1,0 +1,28 @@
+{
+  "$ref": "#/definitions/ReserveResponse",
+  "definitions": {
+    "ReserveResponse": {
+      "type": "object",
+      "properties": {
+        "reservationId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "manifestVersion": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expiresAt": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "reservationId",
+        "manifestVersion",
+        "expiresAt"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

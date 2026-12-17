@@ -1,0 +1,12 @@
+{
+  "description": "DataResponseHeader（status=error）的数据面 wire 样本（13-01 §7.4，字段 camelCase；error 响应 bodyLength=0 且不再发业务 body，见 13-04 §十一）。",
+  "header": {
+    "requestId": "req_Ab12Cd34Ef56",
+    "status": "error",
+    "mode": "fixed",
+    "bodyLength": 0,
+    "code": "NO_WORKSPACE",
+    "message": "workspace 尚未初始化，请先调用 workspace-init",
+    "metadata": {}
+  }
+}

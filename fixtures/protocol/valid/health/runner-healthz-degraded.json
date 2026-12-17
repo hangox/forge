@@ -1,0 +1,10 @@
+{
+  "status": "degraded",
+  "runnerId": "run_host01",
+  "epoch": 8,
+  "slots": { "total": 1, "busy": 0 },
+  "activeExecutions": [],
+  "diskFreePct": 3.1,
+  "diskTotalBytes": 512110190592,
+  "managerReachable": false
+}

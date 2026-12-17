@@ -1,0 +1,8 @@
+{
+  "httpStatus": 409,
+  "body": {
+    "error": "machine-readable code: DEBUG_SESSION_TAKEN",
+    "code": "DEBUG_SESSION_TAKEN"
+  },
+  "retryable": false
+}

@@ -1,0 +1,32 @@
+{
+  "kid": "cap-key-0123456789abcdef",
+  "publicKeyHex": "29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+  "secretKeyHex": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+  "payload": {
+    "version": 1,
+    "capabilityId": "cap_Ab12Cd34Ef56",
+    "kid": "cap-key-0123456789abcdef",
+    "issuer": "forge-manager",
+    "audience": "forge-data",
+    "scope": "job",
+    "projectId": "prj_abc123xyz",
+    "clientEndpointId": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "runnerId": "run_xyz789abc",
+    "runnerEndpointId": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+    "project": "forge-e2e",
+    "workspaceTag": null,
+    "jobId": "job_qwe456rty",
+    "operations": [
+      "job.logs",
+      "job.artifact"
+    ],
+    "limits": {
+      "maxConcurrentStreams": 64,
+      "maxBulkStreams": 8,
+      "maxRequestBytes": 1048576
+    },
+    "notBefore": 1785500000000,
+    "expiresAt": 1785500600000
+  },
+  "token": "fgc1.eyJ2ZXJzaW9uIjoxLCJjYXBhYmlsaXR5SWQiOiJjYXBfQWIxMkNkMzRFZjU2Iiwia2lkIjoiY2FwLWtleS0wMTIzNDU2Nzg5YWJjZGVmIiwiaXNzdWVyIjoiZm9yZ2UtbWFuYWdlciIsImF1ZGllbmNlIjoiZm9yZ2UtZGF0YSIsInNjb3BlIjoiam9iIiwicHJvamVjdElkIjoicHJqX2FiYzEyM3h5eiIsInByb2plY3QiOiJmb3JnZS1lMmUiLCJ3b3Jrc3BhY2VUYWciOm51bGwsImNsaWVudEVuZHBvaW50SWQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIiwicnVubmVySWQiOiJydW5feHl6Nzg5YWJjIiwicnVubmVyRW5kcG9pbnRJZCI6ImZlZGNiYTk4NzY1NDMyMTBmZWRjYmE5ODc2NTQzMjEwZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTAiLCJqb2JJZCI6ImpvYl9xd2U0NTZydHkiLCJvcGVyYXRpb25zIjpbImpvYi5sb2dzIiwiam9iLmFydGlmYWN0Il0sImxpbWl0cyI6eyJtYXhDb25jdXJyZW50U3RyZWFtcyI6NjQsIm1heEJ1bGtTdHJlYW1zIjo4LCJtYXhSZXF1ZXN0Qnl0ZXMiOjEwNDg1NzZ9LCJub3RCZWZvcmUiOjE3ODU1MDAwMDAwMDAsImV4cGlyZXNBdCI6MTc4NTUwMDYwMDAwMH0.YQ23LPrQfh6-o4aEfS-K4anQnQqZFcikuue_WcuWQcuFvhLaZx57FU1-VEZOFDdtif6bhyJufxfR1cLVRti-Bw"
+}

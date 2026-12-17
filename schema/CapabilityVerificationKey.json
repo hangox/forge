@@ -1,0 +1,40 @@
+{
+  "$ref": "#/definitions/CapabilityVerificationKey",
+  "definitions": {
+    "CapabilityVerificationKey": {
+      "type": "object",
+      "properties": {
+        "kid": {
+          "type": "string",
+          "pattern": "^cap-key-[a-f0-9]{16}$"
+        },
+        "publicKey": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "notBefore": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "notAfter": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kid",
+        "publicKey",
+        "notBefore",
+        "notAfter"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

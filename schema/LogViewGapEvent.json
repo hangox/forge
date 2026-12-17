@@ -1,0 +1,43 @@
+{
+  "$ref": "#/definitions/LogViewGapEvent",
+  "definitions": {
+    "LogViewGapEvent": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "generation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "fromSeq": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "toSeq": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "broadcast_lag",
+            "not_persisted",
+            "reconnect"
+          ]
+        }
+      },
+      "required": [
+        "jobId",
+        "generation",
+        "fromSeq",
+        "toSeq",
+        "reason"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

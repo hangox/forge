@@ -1,0 +1,8 @@
+{
+  "httpStatus": 503,
+  "body": {
+    "error": "machine-readable code: RUNNER_ENDPOINT_RELAY_LIMIT_EXCEEDED",
+    "code": "RUNNER_ENDPOINT_RELAY_LIMIT_EXCEEDED"
+  },
+  "retryable": false
+}

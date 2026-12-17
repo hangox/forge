@@ -1,0 +1,21 @@
+{
+  "items": [
+    {
+      "id": "run_host01",
+      "name": "runner-host-01",
+      "hostname": "runner-host-01",
+      "httpUrl": "http://192.168.3.4:7979",
+      "labels": ["linux", "docker"],
+      "maxConcurrent": 1,
+      "workspaceRoot": "/srv/forge",
+      "diskFreePct": 150,
+      "diskTotalBytes": 500000000000,
+      "state": "active",
+      "epoch": 7,
+      "online": true,
+      "lastHeartbeatAt": 1786958340000,
+      "createdAt": 1786000000000,
+      "retiredAt": null
+    }
+  ]
+}

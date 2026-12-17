@@ -1,0 +1,21 @@
+{
+  "command": "node",
+  "args": ["dist/server.mjs"],
+  "restart_policy": "always",
+  "display_name": "Forge UI",
+  "description": "在 Antigravity 面板直接打开完整版 Forge 本机构建观察台（历史构建、实时日志、产物下载与 APK 安装）。",
+  "has_web_ui": true,
+  "agent_permissions": {
+    "allows_user_interactions": false
+  },
+  "ui_config": {
+    "display_name": "Forge UI",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "Forge UI"
+      }
+    ]
+  }
+}

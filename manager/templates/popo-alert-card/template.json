@@ -1,0 +1,216 @@
+{
+  "type": "view",
+  "style": {
+    "backgroundColor": "abs-L/White"
+  },
+  "children": [
+    {
+      "type": "header",
+      "attrs": [
+        { "name": "type", "value": "this.data.headerType", "dynamic": true },
+        { "name": "suit", "value": 1 },
+        { "name": "icon", "value": "https://example.com/assets/forge-alert-icon.png" },
+        { "name": "content", "value": "this.data.headerTitle", "dynamic": true }
+      ]
+    },
+    {
+      "type": "view",
+      "style": {
+        "paddingLeft": 14,
+        "paddingRight": 14,
+        "paddingTop": 12
+      },
+      "children": [
+        {
+          "type": "text",
+          "attrs": [
+            { "name": "content", "value": "this.data.summary", "dynamic": true },
+            { "name": "bold", "value": true },
+            { "name": "color", "value": "Text-L/Primary" }
+          ],
+          "style": {
+            "fontSize": "Medium",
+            "lineHeight": "Loose"
+          }
+        },
+        {
+          "type": "view",
+          "directive": {
+            "name": "pp:if",
+            "value": "this.data.hasRunner"
+          },
+          "style": {
+            "flexDirection": "column",
+            "marginTop": 8,
+            "paddingTop": 8,
+            "paddingBottom": 8,
+            "paddingLeft": 10,
+            "paddingRight": 10,
+            "borderRadius": 6,
+            "backgroundColor": "Brand-L/50"
+          },
+          "children": [
+            {
+              "type": "text",
+              "attrs": [
+                { "name": "content", "value": "this.data.runnerTitle", "dynamic": true },
+                { "name": "bold", "value": true },
+                { "name": "color", "value": "Brand-L/700" }
+              ],
+              "style": {
+                "fontSize": "Small"
+              }
+            },
+            {
+              "type": "text",
+              "attrs": [
+                { "name": "content", "value": "this.data.runnerSub", "dynamic": true },
+                { "name": "color", "value": "Text-L/Secondary" }
+              ],
+              "style": {
+                "fontSize": "XSmall",
+                "marginTop": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "view",
+          "directive": {
+            "name": "pp:if",
+            "value": "this.data.hasFields"
+          },
+          "style": {
+            "marginTop": 6
+          },
+          "children": [
+            {
+              "type": "view",
+              "directive": {
+                "name": "pp:for",
+                "value": "this.data.fields",
+                "limit": 20
+              },
+              "style": {
+                "flexDirection": "row",
+                "alignItems": "flex-start",
+                "marginTop": 6
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "attrs": [
+                    { "name": "content", "value": "item.label", "dynamic": true },
+                    { "name": "color", "value": "Text-L/Tertiary" }
+                  ],
+                  "style": {
+                    "width": 78,
+                    "fontSize": "Small"
+                  }
+                },
+                {
+                  "type": "text",
+                  "attrs": [
+                    { "name": "content", "value": "item.val", "dynamic": true },
+                    { "name": "color", "value": "Text-L/Primary" }
+                  ],
+                  "style": {
+                    "flex": 1,
+                    "fontSize": "Small"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "divider",
+      "style": {
+        "marginLeft": 14,
+        "marginRight": 14,
+        "marginTop": 10,
+        "marginBottom": 8
+      }
+    },
+    {
+      "type": "view",
+      "style": {
+        "flexDirection": "row",
+        "justifyContent": "space-between",
+        "alignItems": "center",
+        "marginLeft": 14,
+        "marginRight": 14,
+        "marginBottom": 12
+      },
+      "children": [
+        {
+          "type": "view",
+          "directive": {
+            "name": "pp:if",
+            "value": "this.data.hasLink"
+          },
+          "children": [
+            {
+              "type": "text",
+              "attrs": [
+                { "name": "content", "value": "this.data.linkLabel", "dynamic": true },
+                { "name": "color", "value": "Link-L/Normal" },
+                { "name": "bold", "value": true },
+                { "name": "selectable", "value": false },
+                { "name": "hoverCursor", "value": "pointer" },
+                { "name": "pressCursor", "value": "pointer" }
+              ],
+              "style": {
+                "fontSize": "Small"
+              },
+              "events": {
+                "click": "this.openDetail"
+              }
+            }
+          ]
+        },
+        {
+          "type": "view",
+          "directive": {
+            "name": "pp:if",
+            "value": "this.data.hasManageLink"
+          },
+          "children": [
+            {
+              "type": "text",
+              "attrs": [
+                { "name": "content", "value": "this.data.manageLabel", "dynamic": true },
+                { "name": "color", "value": "Link-L/Normal" },
+                { "name": "selectable", "value": false },
+                { "name": "hoverCursor", "value": "pointer" },
+                { "name": "pressCursor", "value": "pointer" }
+              ],
+              "style": {
+                "fontSize": "XSmall"
+              },
+              "events": {
+                "click": "this.openManage"
+              }
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "directive": {
+            "name": "pp:if",
+            "value": "!this.data.hasManageLink"
+          },
+          "attrs": [
+            { "name": "content", "value": "this.data.footerMeta", "dynamic": true },
+            { "name": "color", "value": "Text-L/Tertiary" }
+          ],
+          "style": {
+            "fontSize": "XSmall"
+          }
+        }
+      ]
+    }
+  ]
+}

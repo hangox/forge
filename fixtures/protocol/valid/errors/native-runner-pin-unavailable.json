@@ -1,0 +1,8 @@
+{
+  "httpStatus": 503,
+  "body": {
+    "error": "machine-readable code: NATIVE_RUNNER_PIN_UNAVAILABLE",
+    "code": "NATIVE_RUNNER_PIN_UNAVAILABLE"
+  },
+  "retryable": true
+}

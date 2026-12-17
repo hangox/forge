@@ -1,0 +1,12 @@
+{
+  "capability": "fgc1.eyJ2ZXJzaW9uIjoxfQ.c2lnbmF0dXJl",
+  "runnerId": "run_xyz789abc",
+  "runnerEndpoint": {
+    "endpointId": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "relayUrls": ["https://relay-a.example.com"],
+    "directAddresses": ["192.168.1.5:3340"],
+    "dataPlaneVersions": [1],
+    "updatedAt": 1785500000000
+  },
+  "expiresAt": 1785500600000
+}

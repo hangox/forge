@@ -1,0 +1,32 @@
+{
+  "$ref": "#/definitions/RunnerShuttingDownRequest",
+  "definitions": {
+    "RunnerShuttingDownRequest": {
+      "type": "object",
+      "properties": {
+        "epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "sigterm",
+            "sigint",
+            "upgrade",
+            "other"
+          ]
+        },
+        "graceSeconds": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 300
+        }
+      },
+      "required": [
+        "epoch"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

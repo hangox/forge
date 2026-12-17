@@ -1,0 +1,7 @@
+# echo-artifact 的 forge 客户端配置占位。真实字段以 docs/client/01-配置与注册.md 为准；
+# 这里只保留集成测试需要的最小键，供 harness 生成实际 config 时参考/覆盖。
+[project]
+name = "echo-artifact"
+
+[build]
+command = ["./build.sh"]

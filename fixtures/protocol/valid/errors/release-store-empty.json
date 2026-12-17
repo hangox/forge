@@ -1,0 +1,8 @@
+{
+  "httpStatus": 404,
+  "body": {
+    "error": "machine-readable code: RELEASE_STORE_EMPTY",
+    "code": "RELEASE_STORE_EMPTY"
+  },
+  "retryable": true
+}

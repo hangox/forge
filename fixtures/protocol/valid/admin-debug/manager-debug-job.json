@@ -1,0 +1,19 @@
+{
+  "jobId": "job_8dk2m1pq0s9x",
+  "status": "running",
+  "runnerId": "run_host01",
+  "fence": { "runnerEpoch": 7, "executionId": "exe_3k9m", "cancelFenced": false },
+  "cancel": { "requestedAt": null, "ackAt": null },
+  "reservation": { "reservationId": "rsv_7h3k9m2p", "manifestVersion": 44 },
+  "lease": { "expiresAt": null },
+  "uncertainSince": null,
+  "queue": { "workspaceQueuePosition": null, "runnerQueuePosition": null },
+  "timeline": {
+    "createdAt": 1786958000000,
+    "promotedAt": null,
+    "readyAt": 1786958004500,
+    "assignedAt": 1786958005000,
+    "startedAt": 1786958011000,
+    "finishedAt": null
+  }
+}

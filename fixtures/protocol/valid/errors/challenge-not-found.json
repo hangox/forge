@@ -1,0 +1,8 @@
+{
+  "httpStatus": 404,
+  "body": {
+    "error": "machine-readable code: CHALLENGE_NOT_FOUND",
+    "code": "CHALLENGE_NOT_FOUND"
+  },
+  "retryable": false
+}

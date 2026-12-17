@@ -1,0 +1,14 @@
+{
+  "$ref": "#/definitions/PostJobStatusResponse",
+  "definitions": {
+    "PostJobStatusResponse": {
+      "type": "object",
+      "properties": {
+        "stale": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

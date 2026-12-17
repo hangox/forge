@@ -1,0 +1,34 @@
+[
+  {
+    "event": "session_started",
+    "protocolVersion": 2,
+    "clientVersion": "0.8.0",
+    "cwd": "/workspace/app",
+    "command": ["forge", "attach", "job_example", "--output", "ndjson"]
+  },
+  {
+    "event": "status",
+    "jobId": "job_example",
+    "jobStatus": "leased",
+    "runnerPhase": null,
+    "timestamp": 1000,
+    "errorCode": null
+  },
+  {
+    "event": "status",
+    "jobId": "job_example",
+    "jobStatus": "syncing",
+    "runnerPhase": null,
+    "timestamp": 1100,
+    "errorCode": null
+  },
+  {
+    "event": "sync_completed",
+    "jobId": "job_example",
+    "mode": "full",
+    "files": 88,
+    "bytes": 65536,
+    "durationMs": 800,
+    "throughputBytesPerSecond": 81920
+  }
+]

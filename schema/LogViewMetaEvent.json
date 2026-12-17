@@ -1,0 +1,96 @@
+{
+  "$ref": "#/definitions/LogViewMetaEvent",
+  "definitions": {
+    "LogViewMetaEvent": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "protocolVersion": {
+          "type": "number",
+          "const": 1
+        },
+        "generation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "history": {
+          "type": "object",
+          "properties": {
+            "beforeCursor": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "hasMore": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "beforeCursor",
+            "hasMore"
+          ]
+        },
+        "live": {
+          "type": "object",
+          "properties": {
+            "lastSeq": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cursor": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "lastSeq",
+            "cursor"
+          ]
+        },
+        "retention": {
+          "type": "object",
+          "properties": {
+            "available": {
+              "type": "boolean"
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "available",
+            "truncated"
+          ]
+        }
+      },
+      "required": [
+        "jobId",
+        "protocolVersion",
+        "generation",
+        "history",
+        "live",
+        "retention"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

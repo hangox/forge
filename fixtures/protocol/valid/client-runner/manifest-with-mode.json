@@ -1,0 +1,7 @@
+{
+  "manifestVersion": 42,
+  "entries": [
+    { "kind": "file", "path": "main/src/main/kotlin/com/example-org/gl/Foo.kt", "mtimeMs": 1786958000123, "size": 2048, "mode": 420 },
+    { "kind": "file", "path": "gradlew", "mtimeMs": 1786958000000, "size": 8118, "mode": 493 }
+  ]
+}

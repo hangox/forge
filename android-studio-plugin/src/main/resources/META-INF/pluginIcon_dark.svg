@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40" role="img" aria-label="Forge">
+  <defs>
+    <linearGradient id="forgePI" x1="0" y1="1" x2="0.35" y2="0">
+      <stop offset="0" stop-color="#4FA3FF"/>
+      <stop offset="0.55" stop-color="#A9D2FF"/>
+      <stop offset="1" stop-color="#EAF4FF"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#forgePI)" d="M5.45 8.35 L34.58 2 L28.86 10.95 L12.84 14.07 L12.84 20.73 L31.05 16.78 L25.84 24.89 L12.84 27.6 L12.84 38 L5.45 38 Z"/>
+</svg>

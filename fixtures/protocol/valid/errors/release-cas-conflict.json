@@ -1,0 +1,8 @@
+{
+  "httpStatus": 409,
+  "body": {
+    "error": "machine-readable code: RELEASE_CAS_CONFLICT",
+    "code": "RELEASE_CAS_CONFLICT"
+  },
+  "retryable": false
+}

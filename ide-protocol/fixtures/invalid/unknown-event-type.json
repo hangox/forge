@@ -1,0 +1,5 @@
+{
+  "event": "build_finished",
+  "jobId": "job_example",
+  "exitCode": 0
+}

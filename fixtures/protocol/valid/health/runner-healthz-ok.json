@@ -1,0 +1,12 @@
+{
+  "status": "ok",
+  "runnerId": "run_host01",
+  "epoch": 7,
+  "slots": { "total": 1, "busy": 1 },
+  "activeExecutions": [
+    { "jobId": "job_8dk2m1pq0s9x", "executionId": "exe_3k9m", "phase": "running", "startedAt": 1786958011000 }
+  ],
+  "diskFreePct": 41.3,
+  "diskTotalBytes": 512110190592,
+  "managerReachable": true
+}

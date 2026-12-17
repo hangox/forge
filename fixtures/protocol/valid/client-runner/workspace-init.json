@@ -1,0 +1,4 @@
+{
+  "syncRules": { "exclude": [".git/", "**/build/", ".gradle/", ".kotlin/", "tmpmob/"] },
+  "syncRulesHash": "sha256:7f3a000000000000000000000000000000000000000000000000000000000000"
+}

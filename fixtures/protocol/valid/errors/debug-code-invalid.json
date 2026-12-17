@@ -1,0 +1,8 @@
+{
+  "httpStatus": 401,
+  "body": {
+    "error": "machine-readable code: DEBUG_CODE_INVALID",
+    "code": "DEBUG_CODE_INVALID"
+  },
+  "retryable": false
+}

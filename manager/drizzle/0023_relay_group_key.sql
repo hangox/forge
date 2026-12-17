@@ -1,0 +1,21 @@
+-- 0023 relay 别名分组（2026-09-06，docs/manager/08 方案①c）：relays 表加 group_key。
+--
+-- 【它是什么】同一个 relay 服务进程/同一份 endpoint route 表的多个可达 URL（比如同一台
+-- 双网机器的有线面+WiFi 面），共享同一个 group_key。manager 响应 client 的 capability
+-- 请求时（lib/relay-list.ts::expandRelayAliases），把 runner 上报的 URL 按 group_key 展开成
+-- 组内全部 active URL 一并下发——这条别名展开只发生在"响应"这一刻，不改 runner 上报什么、
+-- 不改 DB 里的原始事实。
+--
+-- 【为什么不回填】同 0015 relay_name 的理由——旧行没有这个分组事实，回填只能编造；不分组
+-- 是默认状态，nullable 无默认值。
+--
+-- 【为什么加复合索引 (group_key, removed_at)】expandRelayAliases 的核心查询是"某个
+-- group_key 下所有 active（removed_at IS NULL）的 URL"，这个组合上索引避免全表扫描；
+-- group_key 本身大量 NULL（多数 relay 不分组），SQLite 对 WHERE group_key = ? 的等值查询
+-- 天然跳过 NULL 行，不需要 partial index。
+--
+-- 【编号与 when】0022 的 when=1788163200013，本条 when=1788163200014，严格大于 0022——
+-- drizzle 只认 journal 的 when 单调性，when 更小/不变会被静默跳过（列不加、不报错）。
+ALTER TABLE `relays` ADD `group_key` text;
+--> statement-breakpoint
+CREATE INDEX `relays_group_active_idx` ON `relays` (`group_key`,`removed_at`);

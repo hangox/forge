@@ -1,0 +1,9 @@
+{
+  "event": "error",
+  "jobId": "job_example",
+  "stage": "submit",
+  "code": "BAD_TOKEN",
+  "message": "提交构建被拒绝",
+  "retryable": false,
+  "exitCode": 2
+}

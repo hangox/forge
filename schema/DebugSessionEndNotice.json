@@ -1,0 +1,31 @@
+{
+  "$ref": "#/definitions/DebugSessionEndNotice",
+  "definitions": {
+    "DebugSessionEndNotice": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "ending"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "code_expired",
+            "ttl_expired",
+            "host_ended",
+            "daemon_stopped",
+            "code_locked",
+            "protocol_error",
+            "manager_restart"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "reason"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

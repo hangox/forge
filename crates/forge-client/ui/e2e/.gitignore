@@ -1,0 +1,3 @@
+# playwright-core 及其浏览器依赖是生成物，不入库（13MB+）
+node_modules/
+package-lock.json

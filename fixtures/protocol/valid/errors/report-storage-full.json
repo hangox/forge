@@ -1,0 +1,8 @@
+{
+  "httpStatus": 507,
+  "body": {
+    "error": "machine-readable code: REPORT_STORAGE_FULL",
+    "code": "REPORT_STORAGE_FULL"
+  },
+  "retryable": true
+}

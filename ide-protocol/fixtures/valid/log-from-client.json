@@ -1,0 +1,9 @@
+{
+  "event": "log",
+  "jobId": null,
+  "source": "client",
+  "transport": null,
+  "stream": "stderr",
+  "seq": 1,
+  "line": "同步工作区"
+}

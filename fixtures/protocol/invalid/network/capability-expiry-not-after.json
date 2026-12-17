@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "capabilityId": "cap_Ab12Cd34Ef56",
+  "kid": "cap-key-0123456789abcdef",
+  "issuer": "forge-manager",
+  "audience": "forge-data",
+  "scope": "workspace",
+  "projectId": "prj_abc123xyz",
+  "workspaceTag": null,
+  "clientEndpointId": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "runnerId": "run_xyz789abc",
+  "runnerEndpointId": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+  "project": "forge-e2e",
+  "jobId": null,
+  "operations": ["sync.manifest"],
+  "limits": {
+    "maxConcurrentStreams": 64,
+    "maxBulkStreams": 8,
+    "maxRequestBytes": 1048576
+  },
+  "notBefore": 1785500000000,
+  "expiresAt": 1785500000000
+}

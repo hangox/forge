@@ -1,0 +1,8 @@
+{
+  "httpStatus": 401,
+  "body": {
+    "error": "machine-readable code: BAD_TOKEN",
+    "code": "BAD_TOKEN"
+  },
+  "retryable": false
+}

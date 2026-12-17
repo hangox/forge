@@ -1,0 +1,23 @@
+{
+  "$ref": "#/definitions/ForceReleaseResponse",
+  "definitions": {
+    "ForceReleaseResponse": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "canceled"
+        },
+        "fenced": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "status",
+        "fenced"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

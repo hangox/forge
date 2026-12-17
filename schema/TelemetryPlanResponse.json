@@ -1,0 +1,111 @@
+{
+  "$ref": "#/definitions/TelemetryPlanResponse",
+  "definitions": {
+    "TelemetryPlanResponse": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "pollIntervalMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "instances": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "instanceId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "definitionId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "definitionRevision": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "collector": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "consumers": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
+                "minItems": 1
+              },
+              "scope": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "aggregation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "intervalMs": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "windowMs": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "retainedWindows": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "evidenceWindows": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "staleAfterMs": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "instanceId",
+              "definitionId",
+              "definitionRevision",
+              "collector",
+              "consumers",
+              "scope",
+              "aggregation",
+              "intervalMs",
+              "windowMs",
+              "retainedWindows",
+              "evidenceWindows",
+              "staleAfterMs"
+            ]
+          },
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "version",
+        "revision",
+        "pollIntervalMs",
+        "instances"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

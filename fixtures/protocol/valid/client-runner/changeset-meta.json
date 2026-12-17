@@ -1,0 +1,14 @@
+{
+  "baseVersion": 42,
+  "upserts": [
+    {
+      "kind": "file",
+      "path": "main/src/main/kotlin/com/example-org/gl/Foo.kt",
+      "mtimeMs": 1786958003000,
+      "size": 2148,
+      "mode": 420,
+      "sha256": "aaaa000000000000000000000000000000000000000000000000000000001111"
+    }
+  ],
+  "deletes": ["main/src/main/kotlin/com/example-org/gl/Old.kt"]
+}

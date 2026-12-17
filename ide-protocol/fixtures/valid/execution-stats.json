@@ -1,0 +1,7 @@
+{
+  "event": "execution_stats",
+  "jobId": "job_example",
+  "imageBuilt": true,
+  "durationMs": 42000,
+  "logTruncated": false
+}

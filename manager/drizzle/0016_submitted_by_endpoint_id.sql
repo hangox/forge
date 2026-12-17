@@ -1,0 +1,37 @@
+-- 0016 提交者机器标识（2026-09-04）：给 jobs 加 nullable 列 submitted_by_endpoint_id。
+--
+-- 【它是什么】**提交那一刻**客户端自报的 endpoint id，写入后任何路径都不改写。
+-- 用途是**归属展示 + 认领**（"这个构建是哪台机器提交的"），**不是鉴权**。
+--
+-- 【为什么不复用已有的三列】三列各自都不行，且失败方式都不响：
+--
+--   client_endpoint_id      **会被任何一次 pull/attach 改写**（routes/build-network.ts:52 与
+--                           routes/network-capabilities.ts:69 各一句 `.set({ clientEndpointId })`，
+--                           无状态守卫、无归属校验）⇒ 它的真实语义是"最近谁申请过凭据"。
+--                           2026-09-03 排查提交归属时正是被它误导的：拿它当"谁提交的"，
+--                           结论会随别人有没有拉过这个 job 而变。
+--   submitted_by_hostname   write-once 没错，但会变也会撞名（macOS 的 HostName 跟 DHCP 走；
+--                           生产库里有"一把密钥挂两个 hostname"的实例）。它是纯展示字段。
+--   workspace_tag           稳定且不可变，但它是**目录**维度不是**机器**维度（同一台机器的
+--                           不同 worktree 是不同 tag）。两个维度都需要，不是替代关系。
+--
+-- 【值从哪来】提交请求里早就带了（schema/api.ts 的 createBuild.req.clientEndpointId
+-- → routes/builds.ts → Submit 事件 → reducer → model-bridge 的 INSERT 块），
+-- 所以**这次改动不碰 client、不碰协议**：同一个值多存一份到一个没人会覆盖的列里。
+--
+-- 【不可变性怎么保证】结构性的：新列只出现在 model-bridge 的 **INSERT-only 内容块**，
+-- 而 `jobToStateColumns()`（UPDATE 与 INSERT 共用的那个）里没有它 ⇒ 状态迁移不可能重写它。
+-- 另有两道守卫（src/__tests__/immutable-job-columns.test.ts 扫源码找 `.set()`，
+-- 以及一条走真实状态迁移 + 两个 capability 路由的行为测试）。
+--
+-- 【编号与 when】0015 的 when=1788163200006，本条 when=1788163200007，严格大于 0015——
+-- drizzle 只认 journal 的 when 单调性，when 更小或相等会被**静默跳过**（列不加、不报错）。
+-- ⚠️ 这个号是提交前现查 `meta/_journal.json` 最后一条定的，不是照抄计划里预估的值。
+--
+-- 【为什么不回填】🔴 **不是"反正没上线"——forge 已经上线（生产库有数百 job）。**
+-- 而是**没有一个诚实的数据源**：唯一看起来可用的 client_endpoint_id 已经被 pull 改写过，
+-- 拿它回填出来的是"最近谁拉过"，却会长得像"谁提交的"。**这比留空更糟——它会生产出一批
+-- 看起来权威的错误归属**，而错误归属和正确归属在页面上完全同形。
+-- 旧行留 NULL 正是它的真实语义（当时没记这个事实），UI 侧显示「未记录」。
+-- ⚠️ 不要照抄 0014 文件头那句"本项目尚未上线，改 schema 一律清库重部署"——**那句已经过期**。
+ALTER TABLE `jobs` ADD `submitted_by_endpoint_id` text;

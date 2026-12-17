@@ -1,0 +1,14 @@
+{
+  "baseVersion": 42,
+  "upserts": [
+    {
+      "kind": "file",
+      "path": "main/scripts/evil.sh",
+      "mtimeMs": 1786958003000,
+      "size": 128,
+      "mode": 2541,
+      "sha256": "aaaa000000000000000000000000000000000000000000000000000000001111"
+    }
+  ],
+  "deletes": []
+}

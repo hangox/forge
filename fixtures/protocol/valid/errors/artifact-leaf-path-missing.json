@@ -1,0 +1,8 @@
+{
+  "httpStatus": 400,
+  "body": {
+    "error": "machine-readable code: ARTIFACT_LEAF_PATH_MISSING",
+    "code": "ARTIFACT_LEAF_PATH_MISSING"
+  },
+  "retryable": false
+}

@@ -1,0 +1,43 @@
+{
+  "$ref": "#/definitions/BindNetworkEndpointRequest",
+  "definitions": {
+    "BindNetworkEndpointRequest": {
+      "type": "object",
+      "properties": {
+        "endpointId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "challengeId": {
+          "type": "string",
+          "pattern": "^nch_[A-Za-z0-9_-]{12}$"
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "replace": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "endpointId",
+        "challengeId",
+        "signature"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

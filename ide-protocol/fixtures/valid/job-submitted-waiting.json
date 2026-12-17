@@ -1,0 +1,8 @@
+{
+  "event": "job_submitted",
+  "jobId": "job_example",
+  "status": "waiting",
+  "workspaceQueuePosition": 1,
+  "runnerQueuePosition": null,
+  "etaSeconds": 120
+}

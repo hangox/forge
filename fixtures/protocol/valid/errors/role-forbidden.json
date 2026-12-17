@@ -1,0 +1,8 @@
+{
+  "httpStatus": 403,
+  "body": {
+    "error": "machine-readable code: ROLE_FORBIDDEN",
+    "code": "ROLE_FORBIDDEN"
+  },
+  "retryable": false
+}

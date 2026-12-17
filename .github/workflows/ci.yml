@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  agent-configs:
+    name: Agent Configs & Skill Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check AGENTS.md & dual-dir skills
+        run: node scripts/check-agent-configs.ts --root .
+      - name: Check forge-cc-plugin skill flag whitelist
+        run: bash scripts/check-skill-flags.sh
+
+  rust-workspace:
+    name: Rust Workspace Check & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev git
+      - name: Install Rust toolchain 1.91
+        uses: dtolnay/rust-toolchain@1.91
+      - uses: Swatinem/rust-cache@v2
+      - name: Cargo check & test
+        run: |
+          ulimit -n "$(ulimit -Hn)" || true
+          cargo check --workspace --locked
+          cargo test --workspace --locked
+
+  manager-and-web:
+    name: Manager & Web Typecheck / Test / Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            manager/package-lock.json
+            manager/web/package-lock.json
+      - name: Install Manager Web dependencies
+        working-directory: manager/web
+        run: npm ci
+      - name: Install & test Manager (includes Web tests)
+        working-directory: manager
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+      - name: Build Manager Web
+        working-directory: manager/web
+        run: npm run build
+
+  agy-plugin:
+    name: Antigravity Plugin Typecheck & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: forge-agy-plugin/package-lock.json
+      - name: Typecheck, build & test forge-agy-plugin
+        working-directory: forge-agy-plugin
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          npm test

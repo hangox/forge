@@ -1,0 +1,209 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 666" width="1200" height="666" role="img" aria-label="Forge Workspace 与生产集群分工架构图（浅色）">
+
+  <defs>
+    <pattern id="wsz-light-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.15" fill="#cbd5e1" opacity="0.7" />
+    </pattern>
+    <filter id="wsz-light-shadow" x="-6%" y="-10%" width="112%" height="126%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.06" />
+    </filter>
+    <filter id="wsz-light-card-shadow" x="-4%" y="-8%" width="108%" height="122%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.06" />
+    </filter>
+    <marker id="wsz-light-arrow-ctrl" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#2563eb" />
+    </marker>
+    <marker id="wsz-light-arrow-data" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#0891b2" />
+    </marker>
+    <marker id="wsz-light-arrow-guide" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#7c3aed" />
+    </marker>
+    <style>
+      .sans { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace; }
+    </style>
+  </defs>
+
+  <!-- 背景画布与工程点阵 -->
+  <rect x="1" y="1" width="1198" height="664" rx="18" fill="#fafbfc" stroke="#e2e8f0" stroke-width="1.5" />
+  <rect x="2" y="2" width="1196" height="662" rx="17" fill="url(#wsz-light-dots)" />
+
+  <!-- 顶栏标题与图例 -->
+  <g>
+    <rect x="36" y="22" width="34" height="34" rx="8" fill="#16161A" />
+    <path d="M45 31 L63 27 L59 33 L51 35 L51 39 L61 37 L58 42 L51 44 L51 50 L45 50 Z" fill="#4ADE80" />
+    <text x="82" y="37" class="sans" font-size="15.5" font-weight="700" fill="#0f172a" letter-spacing="0.02em">FORGE WORKSPACE 与生产集群分工</text>
+    <text x="82" y="54" class="sans" font-size="11.2" fill="#64748b">外层团队私有运维模板仓 + 上游通用引擎子模块（forge/）</text>
+
+    <!-- 图例胶囊 -->
+    <rect x="614" y="21" width="550" height="36" rx="10" fill="#ffffff" stroke="#dbe4f0" stroke-width="1" filter="url(#wsz-light-card-shadow)" />
+    <line x1="630" y1="39" x2="664" y2="39" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#wsz-light-arrow-ctrl)" />
+    <text x="672" y="43" class="sans" font-size="11" font-weight="600" fill="#0f172a">控制面 (HTTPS)</text>
+
+    <line x1="772" y1="39" x2="812" y2="39" stroke="#0891b2" stroke-width="3" marker-start="url(#wsz-light-arrow-data)" marker-end="url(#wsz-light-arrow-data)" />
+    <text x="822" y="43" class="sans" font-size="11" font-weight="600" fill="#0f172a">数据面 (Iroh 直连/中继)</text>
+
+    <line x1="966" y1="39" x2="1000" y2="39" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="3 3" marker-end="url(#wsz-light-arrow-guide)" />
+    <text x="1008" y="43" class="sans" font-size="11" font-weight="600" fill="#0f172a">AI 技能引导 / 端到端验收</text>
+  </g>
+
+  <!-- ================= 左区：外层运维工作区 ================= -->
+  <g filter="url(#wsz-light-shadow)">
+    <rect x="36" y="80" width="504" height="552" rx="14" fill="#ffffff" stroke="#bbf7d0" stroke-width="1.3" />
+  </g>
+  <rect x="54" y="94" width="66" height="20" rx="5" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1" />
+  <text x="87" y="108" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#16a34a">运维模板</text>
+  <text x="130" y="108" class="mono" font-size="13" font-weight="700" fill="#0f172a">forge-workspace</text>
+  <text x="522" y="108" text-anchor="end" class="sans" font-size="10.8" fill="#64748b">团队私有运维仓库</text>
+
+  <!-- 卡片 W1: machines/ -->
+  <g filter="url(#wsz-light-card-shadow)">
+    <rect x="54" y="128" width="468" height="74" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+    <rect x="54" y="128" width="4" height="74" rx="2" fill="#16a34a" />
+  </g>
+  <text x="72" y="150" class="mono" font-size="12.5" font-weight="700" fill="#0f172a">machines/</text>
+  <text x="160" y="150" class="sans" font-size="11.5" font-weight="600" fill="#16a34a">脱敏机器台账与前置体检</text>
+  <text x="72" y="170" class="sans" font-size="11.2" fill="#475569">主机名 + IP + 角色三要素 · 网络拓扑 · env-checklist.md</text>
+  <text x="72" y="188" class="sans" font-size="10.4" fill="#64748b">按需读取 · 绝不写入 forge/ 核心源码子模块</text>
+
+  <!-- 卡片 W2: records/ -->
+  <g filter="url(#wsz-light-card-shadow)">
+    <rect x="54" y="214" width="468" height="70" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+    <rect x="54" y="214" width="4" height="70" rx="2" fill="#d97706" />
+  </g>
+  <text x="72" y="236" class="mono" font-size="12.5" font-weight="700" fill="#0f172a">records/</text>
+  <text x="150" y="236" class="sans" font-size="11.5" font-weight="600" fill="#d97706">真机验收纪实与运维待办</text>
+  <text x="72" y="256" class="sans" font-size="11.2" fill="#475569">沉淀发布记录、故障排查现场与运维窗口待办</text>
+  <text x="72" y="273" class="sans" font-size="10.4" fill="#64748b">严格零明文凭据原则（密码库或 0600 临时文件注入）</text>
+
+  <!-- 卡片 W3: 双目录 AI Skills -->
+  <g filter="url(#wsz-light-card-shadow)">
+    <rect x="54" y="296" width="468" height="92" rx="10" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.15" />
+    <rect x="54" y="296" width="4" height="92" rx="2" fill="#7c3aed" />
+  </g>
+  <text x="72" y="318" class="sans" font-size="12.5" font-weight="700" fill="#0f172a">9 个双目录对称 AI Skills</text>
+  <text x="508" y="318" text-anchor="end" class="mono" font-size="9.8" fill="#7c3aed">.claude/skills &amp; .agents/skills</text>
+  <text x="72" y="339" class="mono" font-size="9.6" fill="#334155">运维实体：forge-bootstrap · forge-deploy · iroh-relay-deploy · forge-admin</text>
+  <text x="72" y="357" class="mono" font-size="9.6" fill="#475569">研发软链：discipline · docs · git · test · web-design</text>
+  <text x="72" y="376" class="sans" font-size="10.6" fill="#64748b">由 node forge/scripts/check-agent-configs.ts --root . 守卫一致性</text>
+
+  <!-- 卡片 W4: examples/ -->
+  <g filter="url(#wsz-light-card-shadow)">
+    <rect x="54" y="400" width="468" height="72" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+    <rect x="54" y="400" width="4" height="72" rx="2" fill="#0891b2" />
+  </g>
+  <text x="72" y="422" class="mono" font-size="12.5" font-weight="700" fill="#0f172a">examples/</text>
+  <text x="158" y="422" class="sans" font-size="11.5" font-weight="600" fill="#0891b2">android-demo 与 ios-demo 示范工程</text>
+  <text x="72" y="442" class="sans" font-size="11.2" fill="#475569">内置可运行端到端验证模板（.forge/config.toml &amp; recipe.md）</text>
+  <text x="72" y="459" class="sans" font-size="10.4" fill="#64748b">接入正式业务仓库前先跑通全链路闭环验收</text>
+
+  <!-- 卡片 W5: forge/ git submodule -->
+  <g filter="url(#wsz-light-card-shadow)">
+    <rect x="54" y="486" width="468" height="128" rx="11" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.3" stroke-dasharray="5 3" />
+  </g>
+  <rect x="70" y="500" width="84" height="18" rx="5" fill="#ffffff" stroke="#bfdbfe" stroke-width="1" />
+  <text x="112" y="512.5" text-anchor="middle" class="sans" font-size="9.8" font-weight="700" fill="#2563eb">Git 子模块</text>
+  <text x="164" y="513" class="mono" font-size="12" font-weight="700" fill="#0f172a">forge/</text>
+  <text x="506" y="513" text-anchor="end" class="mono" font-size="10" fill="#2563eb">github.com/&lt;your-org&gt;/forge</text>
+  <text x="70" y="536" class="sans" font-size="11.8" font-weight="600" fill="#0f172a">上游通用 Forge 核心引擎源码（子模块）</text>
+  <text x="70" y="556" class="mono" font-size="10.2" fill="#334155">manager/ · crates/forge-runner · crates/forge-client</text>
+  <text x="70" y="574" class="mono" font-size="10.2" fill="#334155">android-studio-plugin/ · forge-agy-plugin/ · forge-cc-plugin/</text>
+  <text x="70" y="594" class="sans" font-size="10.8" fill="#64748b">干净跟进上游版本演进，与团队私密基础设施完全隔离</text>
+
+  <!-- ================= 右上：开发者与 AI Agent ================= -->
+  <g filter="url(#wsz-light-shadow)">
+    <rect x="618" y="80" width="542" height="96" rx="14" fill="#ffffff" stroke="#dbe4f0" stroke-width="1.2" />
+  </g>
+  <text x="636" y="104" class="sans" font-size="11.5" font-weight="700" fill="#475569" letter-spacing="0.04em">开发者与 AI CODING AGENT</text>
+  <text x="636" y="128" class="sans" font-size="13.5" font-weight="700" fill="#0f172a">研发本机与 AI 宿主环境</text>
+  <text x="636" y="148" class="mono" font-size="10.6" fill="#334155">forge CLI · Android Studio Plugin · Antigravity · Claude Code · Codex</text>
+  <text x="636" y="164" class="sans" font-size="11" fill="#64748b">业务仓写入 AGENTS.md + .forge/config.toml + .forge/recipe.md 即接入</text>
+
+  <!-- ================= 右下：团队生产集群 ================= -->
+  <g filter="url(#wsz-light-shadow)">
+    <rect x="618" y="234" width="542" height="398" rx="14" fill="#ffffff" stroke="#bfdbfe" stroke-width="1.3" />
+  </g>
+  <rect x="636" y="248" width="70" height="20" rx="5" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1" />
+  <text x="671" y="262" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#2563eb">生产集群</text>
+  <text x="716" y="262" class="sans" font-size="13" font-weight="700" fill="#0f172a">团队自托管构建集群</text>
+  <text x="1142" y="262" text-anchor="end" class="sans" font-size="10.4" fill="#64748b">依据 machines/machine.md 部署</text>
+
+  <!-- 集群行 1: forge-web 与 forge-manager -->
+  <g filter="url(#wsz-light-card-shadow)">
+    <rect x="636" y="284" width="218" height="78" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+  </g>
+  <text x="652" y="307" class="mono" font-size="12.5" font-weight="700" fill="#0f172a">forge-web</text>
+  <text x="652" y="326" class="sans" font-size="11" fill="#475569">静态管理控制台页面</text>
+  <text x="652" y="343" class="sans" font-size="11" fill="#475569">TLS 终结与反向代理</text>
+
+  <g filter="url(#wsz-light-card-shadow)">
+    <rect x="880" y="284" width="262" height="78" rx="10" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.15" />
+  </g>
+  <text x="896" y="307" class="mono" font-size="12.5" font-weight="700" fill="#0f172a">forge-manager</text>
+  <text x="896" y="326" class="sans" font-size="11" fill="#475569">调度中心 · SQLite · 资源遥测</text>
+  <text x="896" y="343" class="sans" font-size="10.4" fill="#2563eb">发布闸门 · Webhook · RelayMap</text>
+
+  <!-- forge-web -> forge-manager -->
+  <line x1="854" y1="323" x2="876" y2="323" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="4 2.5" marker-end="url(#wsz-light-arrow-ctrl)" />
+
+  <!-- 集群行 2: iroh-relay -->
+  <g filter="url(#wsz-light-card-shadow)">
+    <rect x="636" y="396" width="326" height="76" rx="10" fill="#ecfeff" stroke="#a5f3fc" stroke-width="1.2" />
+  </g>
+  <text x="652" y="419" class="mono" font-size="12.5" font-weight="700" fill="#0f172a">iroh-relay</text>
+  <rect x="738" y="407" width="52" height="17" rx="5" fill="#ffffff" stroke="#a5f3fc" stroke-width="1" />
+  <text x="764" y="419" text-anchor="middle" class="mono" font-size="10" font-weight="600" fill="#0891b2">v1.0.3</text>
+  <text x="652" y="438" class="sans" font-size="11" fill="#475569">自建点对点数据面中继与 NAT 穿透</text>
+  <text x="652" y="455" class="sans" font-size="10.4" fill="#0891b2">多网络平滑容错 · 零覆盖网绑定</text>
+
+  <!-- 集群行 3: Linux & macOS Runners -->
+  <g filter="url(#wsz-light-card-shadow)">
+    <rect x="636" y="514" width="246" height="98" rx="10" fill="#f8fafc" stroke="#bbf7d0" stroke-width="1.15" />
+    <rect x="636" y="514" width="4" height="98" rx="2" fill="#16a34a" />
+  </g>
+  <text x="652" y="537" class="mono" font-size="12" font-weight="700" fill="#0f172a">linux-docker-runner</text>
+  <text x="652" y="557" class="sans" font-size="11" fill="#475569">Android Gradle 容器构建</text>
+  <text x="652" y="574" class="sans" font-size="11" fill="#475569">可选 iOS-on-Linux 容器</text>
+  <text x="652" y="594" class="mono" font-size="10" fill="#16a34a">CAS · forge-shim · Docker</text>
+
+  <g filter="url(#wsz-light-card-shadow)">
+    <rect x="896" y="514" width="246" height="98" rx="10" fill="#f8fafc" stroke="#ddd6fe" stroke-width="1.15" />
+    <rect x="896" y="514" width="4" height="98" rx="2" fill="#7c3aed" />
+  </g>
+  <text x="912" y="537" class="mono" font-size="12" font-weight="700" fill="#0f172a">macos-native-runner</text>
+  <text x="912" y="557" class="sans" font-size="11" fill="#475569">iOS / macOS 原生 Xcode 构建</text>
+  <text x="912" y="574" class="sans" font-size="11" fill="#475569">launchd 托管与宿主机隔离</text>
+  <text x="912" y="594" class="mono" font-size="10" fill="#7c3aed">ForgeRunnerAdmin.app</text>
+
+  <!-- ================= 连接线（零交叉、零压字） ================= -->
+  <!-- 1. Developers -> Cluster (HTTPS Control) -->
+  <path d="M 744 176 L 744 230" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 3.5" marker-end="url(#wsz-light-arrow-ctrl)" />
+  <rect x="668" y="194" width="152" height="22" rx="6" fill="#fafbfc" stroke="#bfdbfe" stroke-width="1" />
+  <text x="744" y="208.5" text-anchor="middle" class="sans" font-size="10.4" font-weight="600" fill="#2563eb">HTTPS 控制面通道</text>
+
+  <!-- 2. Developers <-> iroh-relay (Iroh Data Plane) -->
+  <path d="M 1054 180 L 1054 205 L 1180 205 L 1180 456 L 966 456" fill="none" stroke="#0891b2" stroke-width="3.2" marker-start="url(#wsz-light-arrow-data)" marker-end="url(#wsz-light-arrow-data)" />
+  <rect x="962" y="194" width="182" height="22" rx="6" fill="#fafbfc" stroke="#a5f3fc" stroke-width="1" />
+  <text x="1053" y="208.5" text-anchor="middle" class="sans" font-size="10.4" font-weight="600" fill="#0891b2">Iroh QUIC / 中继数据面</text>
+
+  <!-- 3. iroh-relay <-> Runners -->
+  <line x1="756" y1="476" x2="756" y2="510" stroke="#0891b2" stroke-width="3.2" marker-start="url(#wsz-light-arrow-data)" marker-end="url(#wsz-light-arrow-data)" />
+  <line x1="928" y1="476" x2="928" y2="510" stroke="#0891b2" stroke-width="3.2" marker-start="url(#wsz-light-arrow-data)" marker-end="url(#wsz-light-arrow-data)" />
+
+  <!-- 4. Runners <-> forge-manager -->
+  <line x1="1062" y1="510" x2="1062" y2="366" stroke="#2563eb" stroke-width="1.9" stroke-dasharray="5 3.5" marker-start="url(#wsz-light-arrow-ctrl)" marker-end="url(#wsz-light-arrow-ctrl)" />
+  <rect x="984" y="396" width="154" height="36" rx="6" fill="#ffffff" stroke="#bfdbfe" stroke-width="1" />
+  <text x="1061" y="411" text-anchor="middle" class="sans" font-size="10.2" font-weight="600" fill="#2563eb">心跳与任务拉取</text>
+  <text x="1061" y="425" text-anchor="middle" class="sans" font-size="9.5" fill="#64748b">状态同步 · 资源遥测</text>
+
+  <!-- 5. examples/ -> Developers & AI Agents -->
+  <path d="M 540 436 L 578 436 L 578 128 L 614 128" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="3.5 3" marker-end="url(#wsz-light-arrow-guide)" />
+  <rect x="548" y="218" width="60" height="20" rx="5" fill="#fafbfc" stroke="#ddd6fe" stroke-width="1" />
+  <text x="578" y="231.5" text-anchor="middle" class="sans" font-size="9.8" font-weight="600" fill="#7c3aed">端到端</text>
+
+  <!-- 6. Skills -> Production Cluster -->
+  <line x1="540" y1="344" x2="614" y2="344" stroke="#7c3aed" stroke-width="2" stroke-dasharray="3.5 3" marker-end="url(#wsz-light-arrow-guide)" />
+  <rect x="546" y="314" width="64" height="20" rx="5" fill="#fafbfc" stroke="#ddd6fe" stroke-width="1" />
+  <text x="578" y="327.5" text-anchor="middle" class="sans" font-size="9.8" font-weight="600" fill="#7c3aed">部署运维</text>
+</svg>

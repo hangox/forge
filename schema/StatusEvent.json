@@ -1,0 +1,61 @@
+{
+  "$ref": "#/definitions/StatusEvent",
+  "definitions": {
+    "StatusEvent": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "leased",
+            "syncing",
+            "ready",
+            "queued",
+            "assigned",
+            "running",
+            "succeeded",
+            "failed",
+            "expired",
+            "canceled"
+          ]
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errorCode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "RUNNER_RESTARTED",
+                "EXECUTION_LOST",
+                "LEASE_EXPIRED",
+                "IMAGE_FAILED",
+                "NO_ARTIFACT",
+                "RELAY_TIMEOUT",
+                "RELAY_LISTEN_FAILED",
+                "NETWORK_SESSION_REQUIRED",
+                "WORKSPACE_NOT_WRITABLE"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "jobId",
+        "status",
+        "at"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

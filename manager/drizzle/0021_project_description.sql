@@ -1,0 +1,21 @@
+-- 0021 projects 加说明字段（用户追加需求，2026-09-04，docs/design/23 §五 A 追加）
+--
+-- 【背景】用户原话："我希望项目那里可以增加一下说明，不然的话我都不知道那个项目是干什么的。"
+-- 纯展示字段，不参与鉴权/调度/唯一性判定。长度上限在 zod 层控制（schema/api.ts::
+-- createProject/patchProject），这里不加 CHECK 约束（本仓库目前不用 CHECK 约束，
+-- src/db/schema.ts「M1 枚举收窄」那条注释里有过同类说明）。
+--
+-- 【additive、不回填】nullable 加列，不涉及既有数据。存量项目留 NULL、不回填——没有
+-- 诚实的数据源（不知道那些项目是干什么的，编了就是假的，用户明确要求自己填）。
+--
+-- 🔴 【为什么是新文件，不是改 0017】projects.description 列的 TS 定义（src/db/schema.ts）
+-- 和 zod 字段（schema/api.ts）已经随另一个提交（38916df）落地，但当时没有配套 DDL——
+-- 这条迁移就是补那个 DDL。**已提交的迁移不可变**：0017_project_archive_name_reuse.sql
+-- 早先短暂在本地改过、把这条 ALTER TABLE 加了进去又提交过一次，之后发现这违反了"已提交
+-- 迁移不可变"的铁律（如果任何环境已经跑过旧版 0017，`__drizzle_migrations` 里的
+-- hash/内容就跟新版对不上，一致性判断会进入没人预料的状态）——已撤回，0017 恢复成
+-- 只含索引变更的原始提交内容，这条 description 列改用独立的新迁移文件。
+--
+-- 【编号与 when，现查非规划】journal 里上一条是 0020_runner_state_audit
+-- （when=1788163200011），本条 when=1788163200012，严格大于它。
+ALTER TABLE `projects` ADD `description` text;

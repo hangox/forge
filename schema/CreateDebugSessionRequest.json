@@ -1,0 +1,40 @@
+{
+  "$ref": "#/definitions/CreateDebugSessionRequest",
+  "definitions": {
+    "CreateDebugSessionRequest": {
+      "type": "object",
+      "properties": {
+        "sid": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{6}$"
+        },
+        "ttlSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "joinVerifier": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "hostLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "clientVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "sid",
+        "ttlSeconds",
+        "joinVerifier",
+        "hostLabel",
+        "clientVersion"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,160 @@
+{
+  "$ref": "#/definitions/CreateBuildResponse",
+  "definitions": {
+    "CreateBuildResponse": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "leased",
+            "waiting"
+          ]
+        },
+        "runner": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^run_[A-Za-z0-9_-]+$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "httpUrl": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "httpUrl"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wsPath": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "jobSecret": {
+          "type": "string",
+          "minLength": 1
+        },
+        "leaseUntil": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workspaceQueuePosition": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "runnerQueuePosition": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "etaSeconds": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "allocationStats": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "sticky": {
+                  "type": "boolean"
+                },
+                "coldStart": {
+                  "type": "boolean"
+                },
+                "candidateCount": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "preferredRunnerId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "allocationReason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sticky-hit",
+                        "preferred-queued",
+                        "preferred-busy",
+                        "preferred-suspect",
+                        "preferred-unavailable",
+                        "no-history"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "sticky",
+                "coldStart",
+                "candidateCount"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "jobId",
+        "status",
+        "runner",
+        "wsPath",
+        "jobSecret",
+        "leaseUntil",
+        "workspaceQueuePosition",
+        "runnerQueuePosition",
+        "etaSeconds"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

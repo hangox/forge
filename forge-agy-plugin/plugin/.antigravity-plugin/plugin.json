@@ -1,0 +1,15 @@
+{
+  "name": "forge",
+  "displayName": "Forge 远程构建",
+  "version": "0.1.0",
+  "description": "Android Gradle 与 iOS Xcode 远程编译、实时构建进度监控与产物自动拉取。",
+  "author": {
+    "name": "hangox"
+  },
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "使用 forge 远程编译当前工程",
+    "打开 Forge Build 面板查看当前远程构建进度",
+    "检查当前工程的 forge 接入配置与版本状态"
+  ]
+}

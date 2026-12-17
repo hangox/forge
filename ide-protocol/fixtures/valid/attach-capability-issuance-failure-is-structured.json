@@ -1,0 +1,26 @@
+[
+  {
+    "event": "session_started",
+    "protocolVersion": 2,
+    "clientVersion": "0.8.0",
+    "cwd": "/workspace/app",
+    "command": ["forge", "attach", "job_example", "--output", "ndjson"]
+  },
+  {
+    "event": "status",
+    "jobId": "job_example",
+    "jobStatus": "running",
+    "runnerPhase": "running",
+    "timestamp": 1000,
+    "errorCode": null
+  },
+  {
+    "event": "error",
+    "jobId": "job_example",
+    "stage": "attach",
+    "code": "CAPABILITY_KEY_UNAVAILABLE",
+    "message": "无法签发恢复活跃构建所需的 capability",
+    "retryable": true,
+    "exitCode": 3
+  }
+]

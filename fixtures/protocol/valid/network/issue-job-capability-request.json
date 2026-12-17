@@ -1,0 +1,5 @@
+{
+  "clientEndpointId": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "operations": ["job.logs", "job.artifact"],
+  "dataPlaneVersion": 1
+}

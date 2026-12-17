@@ -1,0 +1,71 @@
+{
+  "items": [
+    {
+      "id": "run_host01",
+      "name": "runner-host-01",
+      "hostname": "runner-host-01",
+      "httpUrl": "http://192.168.3.4:7979",
+      "labels": [
+        "linux",
+        "docker"
+      ],
+      "tags": [],
+      "executorKind": "docker",
+      "maxConcurrent": 1,
+      "workspaceRoot": "/srv/forge",
+      "diskFreePct": 62.5,
+      "diskTotalBytes": 500000000000,
+      "state": "active",
+      "epoch": 7,
+      "online": true,
+      "lastHeartbeatAt": 1786958340000,
+      "createdAt": 1786000000000,
+      "protocol": {
+        "status": "compatible",
+        "reportedDigest": "sha256:e4d2704adfe0a482f46a4694a4c8f7f3b432f85511ccabb91d7b171f53bb79d4",
+        "reportedRevision": 1,
+        "reportedMinPeerRevision": 1,
+        "observedAt": 1786958340000,
+        "managerDigest": "sha256:e4d2704adfe0a482f46a4694a4c8f7f3b432f85511ccabb91d7b171f53bb79d4",
+        "managerRevision": 1,
+        "managerMinPeerRevision": 1,
+        "tunnelWireVersion": 1,
+        "managerTunnelWireVersion": 1,
+        "tunnelStatus": "compatible",
+        "tunnelConnected": true
+      },
+      "capabilities": [
+        "job.relay.client.v1"
+      ],
+      "capabilityDigests": {},
+      "capabilityStatus": {
+        "iroh-data-v1": "unknown"
+      },
+      "currentJob": {
+        "jobId": "job_8dk2m1pq0s9x",
+        "projectId": "prj_k3jf29xmz7q1",
+        "project": "acme-app",
+        "clientEndpointId": null,
+        "submittedByHostname": null,
+        "transport": null,
+        "runnerId": "run_host01",
+        "status": "running",
+        "command": [
+          "./gradlew",
+          ":main:assembleCommonDebug"
+        ],
+        "createdAt": 1786958000000,
+        "finishedAt": null,
+        "errorCode": null
+      },
+      "irohEndpointAddr": null,
+      "irohEndpointUpdatedAt": null,
+      "stateChangedAt": null,
+      "stateChangeReason": null,
+      "retiredAt": null,
+      "maintenanceUntil": null,
+      "maintenanceReason": null,
+      "gracefulShutdownUntil": null
+    }
+  ]
+}

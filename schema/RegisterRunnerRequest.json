@@ -1,0 +1,51 @@
+{
+  "$ref": "#/definitions/RegisterRunnerRequest",
+  "definitions": {
+    "RegisterRunnerRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hostname": {
+          "type": "string",
+          "minLength": 1
+        },
+        "httpUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "maxConcurrent": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "workspaceRoot": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "hostname",
+        "httpUrl",
+        "labels",
+        "maxConcurrent",
+        "workspaceRoot"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,11 @@
+{
+  "jobId": "job_9fl3n2qr1t0y",
+  "status": "waiting",
+  "runner": { "id": "run_host01", "name": "runner-host-01", "httpUrl": "http://192.168.3.4:7979" },
+  "wsPath": null,
+  "jobSecret": "js_1122334455667788",
+  "leaseUntil": null,
+  "workspaceQueuePosition": 2,
+  "runnerQueuePosition": null,
+  "etaSeconds": 900
+}

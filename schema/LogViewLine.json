@@ -1,0 +1,28 @@
+{
+  "$ref": "#/definitions/LogViewLine",
+  "definitions": {
+    "LogViewLine": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 524288
+        },
+        "omitted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "text",
+        "omitted"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 浏览器/PWA 标题栏的颜色 = 页面顶部黑条的颜色（`useTheme.ts` 的 TOPBAR_COLOR）。
+     两种主题下都是这个值：顶栏是固定黑、不跟主题走。切换主题时由 useTheme 重新写一遍
+     （幂等），所以这里写死不会和运行时状态打架。 -->
+<meta name="theme-color" content="#171717">
+<link rel="manifest" href="/manifest.json">
+<script>
+  /* 🔴 防首帧闪白：在**任何 CSS/JS 生效之前**把 `.dark` 挂上去。
+   * 不做这一步的话，显式选了深色的用户每次刷新都会先看到一帧白底——
+   * 而这一帧只在"用户的选择 ≠ 系统偏好"时出现，正好是最不该出现的那批用户。
+   *
+   * ⚠️ 这段是 `src/hooks/useTheme.ts` 的**最小副本**（内联脚本没法 import 模块）：
+   * 只做"读偏好 + 挂类 + 设 color-scheme"，**不**参与循环、写回、meta 同步。
+   * 键名 `forge.ui.theme` 与类名 `dark` **必须与那边一致**——改了那边要一起改这里，
+   * 否则「用户选的」和「首帧挂的」各说各话，现象就是"每次刷新闪一下"。
+   * 存储不可用（隐私模式）时 `getItem` 会**抛异常**，所以整段包在 try 里。 */
+  (function () {
+    try {
+      var saved = localStorage.getItem('forge.ui.theme')
+      var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+      if (dark) document.documentElement.classList.add('dark')
+      document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+    } catch (e) {
+      /* 存储/媒体查询不可用：按浅色渲染，交给 useTheme 挂载后再纠正 */
+    }
+  })()
+</script>
+<!-- 🔴 这行 title 是**服务端测试的判据**：crates/forge-client/src/ui/mod.rs 的
+     spa_fallback_serves_deep_links_but_not_api_paths 断言深链返回的页面里含「forge 构建观察台」。
+     改标题会让那条测试红——改的时候一起改断言，不要只改这里。 -->
+<title>forge 构建观察台</title>
+  <script type="module" crossorigin src="/assets/index-Bb2MnGgA.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-BApkP9_-.css">
+</head>
+<body>
+<div id="root"></div>
+</body>
+</html>

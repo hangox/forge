@@ -1,0 +1,26 @@
+#!/bin/sh
+set -eu
+
+# 这个脚本故意不代理真实 forge：任何命中都代表仍有调用点绕过统一 CLI 来源解析。
+log_file=${FORGE_PATH_TRAP_LOG:-"${TMPDIR:-/tmp}/forge-path-trap.log"}
+log_dir=$(dirname "$log_file")
+mkdir -p "$log_dir"
+
+timestamp=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+cwd=$(pwd -P)
+
+{
+    printf '%s\n' '--- FORGE_PATH_TRAP_TRIGGERED ---'
+    printf 'timestamp=%s\n' "$timestamp"
+    printf 'pid=%s\n' "$$"
+    printf 'cwd=%s\n' "$cwd"
+
+    index=0
+    for argument in "$0" "$@"; do
+        printf 'argv[%s]=%s\n' "$index" "$argument"
+        index=$((index + 1))
+    done
+} >> "$log_file"
+
+printf '%s\n' "FORGE_PATH_TRAP_TRIGGERED：禁止通过 PATH 调用 forge；调用事实已写入 $log_file" >&2
+exit 86

@@ -1,0 +1,8 @@
+{
+  "httpStatus": 409,
+  "body": {
+    "error": "machine-readable code: PROJECT_HAS_ACTIVE_JOBS",
+    "code": "PROJECT_HAS_ACTIVE_JOBS"
+  },
+  "retryable": false
+}

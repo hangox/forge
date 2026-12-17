@@ -1,0 +1,240 @@
+{
+  "$ref": "#/definitions/NativeHeartbeatRequest",
+  "definitions": {
+    "NativeHeartbeatRequest": {
+      "type": "object",
+      "properties": {
+        "epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "facts": {
+          "type": "object",
+          "properties": {
+            "factRevision": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "factsHash": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            },
+            "observedAt": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "osVersion": {
+              "type": "string",
+              "minLength": 1
+            },
+            "osBuild": {
+              "type": "string",
+              "minLength": 1
+            },
+            "arch": {
+              "type": "string",
+              "enum": [
+                "arm64",
+                "x86_64"
+              ]
+            },
+            "executorCapability": {
+              "type": "string",
+              "const": "native-v1"
+            },
+            "developerDirSlot": {
+              "type": "string",
+              "minLength": 1
+            },
+            "xcodeVersion": {
+              "type": "string",
+              "minLength": 1
+            },
+            "xcodeBuildVersion": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sdkCanonicalName": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sdkProductVersion": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sdkProductBuildVersion": {
+              "type": "string",
+              "minLength": 1
+            },
+            "simulatorRuntimeInstalled": {
+              "type": "boolean"
+            },
+            "metalToolchainInstalled": {
+              "type": "boolean"
+            },
+            "ruby": {
+              "type": "object",
+              "properties": {
+                "ready": {
+                  "type": "boolean"
+                },
+                "version": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "ready",
+                "version"
+              ]
+            },
+            "cocoaPods": {
+              "type": "object",
+              "properties": {
+                "ready": {
+                  "type": "boolean"
+                },
+                "version": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "ready",
+                "version"
+              ]
+            },
+            "signing": {
+              "type": "object",
+              "properties": {
+                "ready": {
+                  "type": "boolean"
+                },
+                "certificateFingerprint": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "profilesDigest": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^sha256:[a-f0-9]{64}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "ready",
+                "certificateFingerprint",
+                "profilesDigest"
+              ]
+            },
+            "preflightHealth": {
+              "type": "string",
+              "enum": [
+                "healthy",
+                "degraded"
+              ]
+            },
+            "nativeTargetCatalogRevision": {
+              "type": "string",
+              "minLength": 1
+            },
+            "wrapperDigests": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "enum": [
+                      "ios.preflight",
+                      "ios.simulator-build",
+                      "ios.unsigned-device-build",
+                      "ios.device-build",
+                      "ios.archive",
+                      "ios.export-development"
+                    ]
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^sha256:[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "target",
+                  "digest"
+                ]
+              }
+            },
+            "brokerBuildIdentity": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "factRevision",
+            "factsHash",
+            "observedAt",
+            "osVersion",
+            "osBuild",
+            "arch",
+            "executorCapability",
+            "developerDirSlot",
+            "xcodeVersion",
+            "xcodeBuildVersion",
+            "sdkCanonicalName",
+            "sdkProductVersion",
+            "sdkProductBuildVersion",
+            "simulatorRuntimeInstalled",
+            "metalToolchainInstalled",
+            "ruby",
+            "cocoaPods",
+            "signing",
+            "preflightHealth",
+            "nativeTargetCatalogRevision",
+            "wrapperDigests",
+            "brokerBuildIdentity"
+          ]
+        },
+        "fencedExecutionIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^exe_[A-Za-z0-9_-]+$"
+          },
+          "default": []
+        }
+      },
+      "required": [
+        "epoch",
+        "facts"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

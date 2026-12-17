@@ -1,0 +1,8 @@
+{
+  "httpStatus": 409,
+  "body": {
+    "error": "machine-readable code: ENDPOINT_ALREADY_BOUND",
+    "code": "ENDPOINT_ALREADY_BOUND"
+  },
+  "retryable": false
+}

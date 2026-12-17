@@ -1,0 +1,153 @@
+{
+  "$ref": "#/definitions/DataCapabilityPayload",
+  "definitions": {
+    "DataCapabilityPayload": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "capabilityId": {
+          "type": "string",
+          "pattern": "^cap_[A-Za-z0-9_-]{12}$"
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^cap-key-[a-f0-9]{16}$"
+        },
+        "issuer": {
+          "type": "string",
+          "const": "forge-manager"
+        },
+        "audience": {
+          "type": "string",
+          "const": "forge-data"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "workspace",
+            "job"
+          ]
+        },
+        "projectId": {
+          "type": "string",
+          "pattern": "^prj_[A-Za-z0-9_-]+$"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "workspaceTag": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clientEndpointId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "runnerId": {
+          "type": "string",
+          "pattern": "^run_[A-Za-z0-9_-]+$"
+        },
+        "runnerEndpointId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "jobId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^job_[A-Za-z0-9_-]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "sync.workspace-init",
+              "sync.manifest-version",
+              "sync.manifest",
+              "sync.changeset",
+              "sync.full",
+              "git.refs",
+              "git.bundle",
+              "git.base",
+              "workspace.reserve",
+              "job.logs",
+              "job.artifact",
+              "job.sync-files",
+              "proxy.tcp"
+            ]
+          },
+          "minItems": 1
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "maxConcurrentStreams": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 256
+            },
+            "maxBulkStreams": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 16
+            },
+            "maxRequestBytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "maxConcurrentStreams",
+            "maxBulkStreams",
+            "maxRequestBytes"
+          ]
+        },
+        "notBefore": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expiresAt": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "version",
+        "capabilityId",
+        "kid",
+        "issuer",
+        "audience",
+        "scope",
+        "projectId",
+        "project",
+        "workspaceTag",
+        "clientEndpointId",
+        "runnerId",
+        "runnerEndpointId",
+        "jobId",
+        "operations",
+        "limits",
+        "notBefore",
+        "expiresAt"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

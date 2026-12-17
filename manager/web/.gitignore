@@ -1,0 +1,43 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# public/install.sh 是**生成物**：内容由 forge-cc-plugin/skills/forge/install-core.sh +
+# manager/web/installer/install-sh.entry.sh 在构建期拼出来（npm run prebuild/predev）。
+# 入库会留下"改了核心、忘了重新生成、线上还是旧的一份"这种静默漂移的空间——
+# 生成物不入库，是让"两份实现"不可能存在的同一件事的另一半。
+public/install.sh
+
+# public/install.ps1 同理，生成器是 scripts/build-web-install-ps1.sh：它拿
+# forge-cc-plugin/skills/forge/install-forge.ps1，把里面那一行 dot-source
+# （`. (Join-Path $PSScriptRoot 'install-core.ps1')`）**原地**换成 install-core.ps1 的全部内容，
+# 于是插件版与 web 版是同一份实现的两个物理形态（web 场景下脚本身边没有第二个文件可 dot-source）。
+# 🔴 这里**没有**第三份"ps1 入口段"文件，是**有意的**：ps1 这一侧两个入口拿到 manager 地址的
+# 方式逐字相同（都要求显式给出或从工程配置读，没有内嵌默认地址），所以不存在"入口逻辑"的差异，
+# 多一个 entry 文件只会多一条漂移面。判据见 docs/design/24 §七 与 install-forge.ps1 的 param 注释。
+public/install.ps1
+
+# Playwright E2E（docs/design/19 §9.2）：test-results/ 与 playwright-report/ 是生成物
+test-results
+playwright-report
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

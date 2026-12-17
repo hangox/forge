@@ -1,0 +1,8 @@
+{
+  "httpStatus": 409,
+  "body": {
+    "error": "machine-readable code: NAME_TAKEN",
+    "code": "NAME_TAKEN"
+  },
+  "retryable": false
+}

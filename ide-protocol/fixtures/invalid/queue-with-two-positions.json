@@ -1,0 +1,7 @@
+{
+  "event": "queue",
+  "jobId": "job_example",
+  "workspaceQueuePosition": 0,
+  "runnerQueuePosition": 1,
+  "etaSeconds": 30
+}

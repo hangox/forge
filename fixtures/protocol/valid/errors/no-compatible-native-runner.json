@@ -1,0 +1,8 @@
+{
+  "httpStatus": 503,
+  "body": {
+    "error": "machine-readable code: NO_COMPATIBLE_NATIVE_RUNNER",
+    "code": "NO_COMPATIBLE_NATIVE_RUNNER"
+  },
+  "retryable": true
+}

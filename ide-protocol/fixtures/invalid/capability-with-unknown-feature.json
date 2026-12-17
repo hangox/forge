@@ -1,0 +1,5 @@
+{
+  "clientVersion": "0.8.0",
+  "ideProtocolVersion": 2,
+  "features": ["build.ndjson", "unknown.feature"]
+}

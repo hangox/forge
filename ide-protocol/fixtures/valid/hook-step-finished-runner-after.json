@@ -1,0 +1,12 @@
+{
+  "event": "hook_step_finished",
+  "jobId": "job_x7Qm2K",
+  "on": "runner",
+  "phase": "after",
+  "stepIndex": 1,
+  "attemptId": "att_1",
+  "exitCode": 0,
+  "signal": null,
+  "durationMs": 4200,
+  "resultDir": "/srv/forge/jobs/job_x7Qm2K/hook-results/runner-after"
+}

@@ -1,0 +1,4 @@
+{
+  "project": "acme_iOS",
+  "target": "ios.simulator-build"
+}

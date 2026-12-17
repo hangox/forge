@@ -1,0 +1,26 @@
+{
+  "jobId": "job_8dk2m1pq0s9x",
+  "project": "acme-app",
+  "command": ["./gradlew", ":main:assembleCommonDebug"],
+  "status": "pending",
+  "runner": null,
+  "workspaceQueuePosition": null,
+  "runnerQueuePosition": null,
+  "etaSeconds": null,
+  "timeline": {
+    "createdAt": 1786958000000,
+    "promotedAt": null,
+    "readyAt": null,
+    "assignedAt": null,
+    "startedAt": null,
+    "finishedAt": null
+  },
+  "artifacts": [],
+  "jobSecretExpiresAt": null,
+  "uncertainSince": null,
+  "error": null,
+  "errorCode": null,
+  "allocationStats": null,
+  "syncStats": null,
+  "executionStats": null
+}

@@ -1,0 +1,117 @@
+{
+  "type": "object",
+  "isI18n": false,
+  "isPrivate": false,
+  "properties": {
+    "headerType": {
+      "type": "number",
+      "isI18n": false,
+      "isPrivate": false,
+      "description": "标题语义样式（1=Primary蓝 2=Success绿 3=Warn橙 4=Danger红）"
+    },
+    "headerTitle": {
+      "type": "string",
+      "isI18n": false,
+      "isPrivate": false,
+      "description": "卡片顶部标题"
+    },
+    "summary": {
+      "type": "string",
+      "isI18n": false,
+      "isPrivate": false,
+      "description": "核心告警摘要"
+    },
+    "hasRunner": {
+      "type": "boolean",
+      "isI18n": false,
+      "isPrivate": false,
+      "description": "是否展示 Runner 摘要条"
+    },
+    "runnerTitle": {
+      "type": "string",
+      "isI18n": false,
+      "isPrivate": false,
+      "description": "Runner 名称"
+    },
+    "runnerSub": {
+      "type": "string",
+      "isI18n": false,
+      "isPrivate": false,
+      "description": "Runner 主机名、执行器与标签摘要"
+    },
+    "hasFields": {
+      "type": "boolean",
+      "isI18n": false,
+      "isPrivate": false,
+      "description": "是否展示指标列表"
+    },
+    "fields": {
+      "type": "array",
+      "isI18n": false,
+      "isPrivate": false,
+      "description": "结构化指标键值对列表",
+      "items": {
+        "type": "object",
+        "isI18n": false,
+        "isPrivate": false,
+        "description": "单条指标字段",
+        "properties": {
+          "label": {
+            "type": "string",
+            "isI18n": false,
+            "isPrivate": false,
+            "description": "字段名称"
+          },
+          "val": {
+            "type": "string",
+            "isI18n": false,
+            "isPrivate": false,
+            "description": "字段值"
+          }
+        }
+      }
+    },
+    "hasLink": {
+      "type": "boolean",
+      "isI18n": false,
+      "isPrivate": false,
+      "description": "是否展示底部详情链接"
+    },
+    "linkLabel": {
+      "type": "string",
+      "isI18n": false,
+      "isPrivate": false,
+      "description": "详情链接文字"
+    },
+    "linkUrl": {
+      "type": "string",
+      "isI18n": false,
+      "isPrivate": false,
+      "description": "详情链接 URL"
+    },
+    "hasManageLink": {
+      "type": "boolean",
+      "isI18n": false,
+      "isPrivate": false,
+      "description": "是否展示底部右侧管理订阅直达链接"
+    },
+    "manageLabel": {
+      "type": "string",
+      "isI18n": false,
+      "isPrivate": false,
+      "description": "管理订阅链接文字"
+    },
+    "manageUrl": {
+      "type": "string",
+      "isI18n": false,
+      "isPrivate": false,
+      "description": "个人自助订阅管理 URL"
+    },
+    "footerMeta": {
+      "type": "string",
+      "isI18n": false,
+      "isPrivate": false,
+      "description": "底部时间戳或事件类型元信息"
+    }
+  }
+}

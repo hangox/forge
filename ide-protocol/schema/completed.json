@@ -1,0 +1,50 @@
+{
+  "$ref": "#/definitions/completed",
+  "definitions": {
+    "completed": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "completed"
+        },
+        "jobId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^job_[A-Za-z0-9_-]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "jobStatus": {
+          "type": "string",
+          "enum": [
+            "succeeded",
+            "failed",
+            "expired",
+            "canceled"
+          ]
+        },
+        "exitCode": {
+          "type": "integer"
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "event",
+        "jobId",
+        "jobStatus",
+        "exitCode",
+        "durationMs"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

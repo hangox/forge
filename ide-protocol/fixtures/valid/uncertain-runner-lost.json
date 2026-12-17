@@ -1,0 +1,7 @@
+{
+  "event": "uncertain",
+  "jobId": "job_example",
+  "uncertainSince": 5000,
+  "lastKnownStatus": "running",
+  "runnerId": "run_example"
+}

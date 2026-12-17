@@ -1,0 +1,109 @@
+{
+  "$ref": "#/definitions/NativeJobSpecV1",
+  "definitions": {
+    "NativeJobSpecV1": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "executionId": {
+          "type": "string",
+          "pattern": "^exe_[A-Za-z0-9_-]+$"
+        },
+        "jobSecret": {
+          "type": "string",
+          "minLength": 1
+        },
+        "projectId": {
+          "type": "string",
+          "pattern": "^prj_[A-Za-z0-9_-]+$"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "workspaceTag": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target": {
+          "type": "string",
+          "enum": [
+            "ios.preflight",
+            "ios.simulator-build",
+            "ios.unsigned-device-build",
+            "ios.device-build",
+            "ios.archive",
+            "ios.export-development"
+          ]
+        },
+        "simulatorHostArch": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "arm64",
+                "x86_64"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "selectedRunnerEpoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "selectedFactsHash": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "nativeTargetCatalogRevision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "wrapperDigest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "sourceDigest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "jobId",
+        "executionId",
+        "jobSecret",
+        "projectId",
+        "project",
+        "workspaceTag",
+        "target",
+        "simulatorHostArch",
+        "selectedRunnerEpoch",
+        "selectedFactsHash",
+        "nativeTargetCatalogRevision",
+        "wrapperDigest",
+        "sourceDigest"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

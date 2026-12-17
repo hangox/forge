@@ -1,0 +1,31 @@
+<idea-plugin>
+  <idea-version since-build="253" until-build="262.*" />
+  <id>com.hangox.intellij.forge</id>
+  <name>Forge Remote Build</name>
+  <vendor>Hangox</vendor>
+
+  <depends>com.intellij.modules.platform</depends>
+  <!-- Phase 0 代码在运行时引用 com.android.tools.idea.*（Run Config / GradleAndroidModel / ddmlib），
+       必须显式声明对 AS 内置 Android 插件的依赖，否则运行时 ClassNotFoundException。 -->
+  <depends>org.jetbrains.android</depends>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <projectService serviceImplementation="com.hangox.intellij.forge.ForgeProjectService" />
+    <projectService serviceImplementation="com.hangox.intellij.forge.ForgePhase0Probe" />
+    <projectService serviceImplementation="com.hangox.intellij.forge.run.ForgeRunConfigSyncListener" />
+    <projectService serviceImplementation="com.hangox.intellij.forge.recovery.ForgeSessionRecoveryService" />
+    <postStartupActivity implementation="com.hangox.intellij.forge.ForgePhase0StartupActivity" />
+    <!-- 无审计早退：显式实例化懒加载的 SyncListener，确保第一轮 Gradle Sync 已建立订阅。 -->
+    <postStartupActivity implementation="com.hangox.intellij.forge.run.ForgeSyncStartupActivity" />
+    <postStartupActivity implementation="com.hangox.intellij.forge.recovery.ForgeRecoveryStartupActivity" />
+    <configurationType implementation="com.hangox.intellij.forge.run.ForgeRunConfigurationType" />
+    <!-- 原生 Android runner 本身也使用 first，必须显式标记相对顺序。 -->
+    <programRunner id="ForgeAndroidRunner" order="first, before DefaultStudioProgramRunner"
+                   implementation="com.hangox.intellij.forge.run.ForgeAndroidProgramRunner" />
+    <programRunner implementation="com.hangox.intellij.forge.run.ForgeDebugProgramRunner" />
+    <toolWindow id="Forge"
+                icon="/icons/forgeToolWindow.svg"
+                anchor="right"
+                factoryClass="com.hangox.intellij.forge.ForgeToolWindowFactory" />
+  </extensions>
+</idea-plugin>

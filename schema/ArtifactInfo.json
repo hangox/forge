@@ -1,0 +1,43 @@
+{
+  "$ref": "#/definitions/ArtifactInfo",
+  "definitions": {
+    "ArtifactInfo": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relativePath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "downloadUrl": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "index",
+        "name",
+        "relativePath",
+        "size",
+        "sha256",
+        "downloadUrl"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

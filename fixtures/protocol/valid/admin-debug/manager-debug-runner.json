@@ -1,0 +1,10 @@
+{
+  "runnerId": "run_host01",
+  "epoch": 7,
+  "online": true,
+  "lastHeartbeatAt": 1786958340000,
+  "diskFreePct": 41.3,
+  "jobsByStatus": { "queued": 1, "assigned": 0, "running": 1 },
+  "pendingCancels": ["job_5cd0d1e2f3a4"],
+  "activeReservations": [{ "reservationId": "rsv_7h3k9m2p", "expiresAt": 1786960500000 }]
+}

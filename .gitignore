@@ -1,0 +1,166 @@
+# 系统与 IDE
+.DS_Store
+.idea/
+.cargo/
+
+# Claude Code 的会话产物：整体不入库，**只放行 .claude/skills/**（项目级 skill 要跟仓库走）。
+# 🔴 `.claude/worktrees/` 里是各个并发会话自己的 git worktree（真实的仓库检出），
+#    误提交会把别人的工作状态整个塞进仓库。
+# ⚠️ Syncthing 同理：这些都是本机会话状态，不该跨机器同步。
+.claude/*
+!.claude/skills/
+
+# Codex / Antigravity 项目级本地产物：只放行 .agents/skills/（与 .claude/skills/ 1:1 映射）
+.agents/*
+!.agents/skills/
+
+# 手动新建的 git worktree 统一放这里（见 .claude/skills/forge-git/SKILL.md 第七节）。
+# 不要建到仓库外的兄弟目录（如 ../grbs-worktrees/），那样会脱离仓库生命周期，
+# 目录被删掉后 `git worktree list` 还留着幽灵注册也没人发现（2026-09-17 实测清出 40.6GB）。
+.worktrees/
+
+# 含真实 token 的实测配置，不入库
+# （Rust 服务端自身的产物/配置规则见 legacy-remote-build/.gitignore）
+#
+# 🔴 2026-09-03：这条规则原本写死成 `incremental-test-logs/config.lan.toml`（带路径前缀），
+# 把 incremental-test-logs/ 归档到 docs/archive/ 之后**当场失配**——那个含真实 Bearer token
+# 的文件从"被忽略"变成"未跟踪"，只差一次 `git add -A` 就会把 token 提交进仓库。
+# ⚠️ 而这个失配是**完全静默**的：文件还在原地、内容没变、git 也不报任何错，
+# 只是 `git status` 里从看不见变成了一行 `??`——不专门去看根本不会注意到。
+# ⇒ 改成不带路径前缀的写法：`config.lan.toml` 匹配任意目录下的同名文件，
+#   以后这个文件搬到哪儿都仍然被忽略。
+# ⇒ 一般规则：**凡是"防止敏感文件入库"的忽略规则，都不要绑定它当前所在的路径**——
+#   路径会因为整理/归档而变，而规则失配时的现象跟"本来就没有这个文件"长得一模一样。
+config.lan.toml
+
+# 目标工程 acme_android 的 worktree（分支 feature/0_remote_build，
+# 裸库在 acme-appProjects/acme_android/.bare）。它是独立 git 仓库，
+# 自己提交自己的；本仓库不追踪其内容。
+/acme_android
+
+# 同上，acme_iOS（2026-09-05 从 mac mini 的 .bare 克隆过来，同样是独立 git 仓库，
+# 分支 feature/0_remote_build，规则见 CLAUDE.md「改动目标工程（acme_iOS）的规则」）。
+/acme_iOS
+
+# Rust 构建产物
+/target/
+# 多个 agent 共享同一 worktree 时各用自己的 CARGO_TARGET_DIR（leader 2026-09-04 裁定），
+# 否则两个人同时 cargo build 会互相把对方中间态的编译错误读成自己的。这些目录是生成物，
+# 不进 git——不写这条的话它们会一直出现在 `git status` 里，而噪声正是真实改动被漏掉的原因。
+/target-*/
+
+# manager（TypeScript）依赖
+#
+# 🔴 **不带尾斜杠是刻意的**：`manager/node_modules/`（带斜杠）只匹配**目录**，而 worktree
+# 里很常见的做法是把依赖做成一条**软链**指向主工作树那份——软链不是目录 ⇒ 漏过这条规则
+# ⇒ 一直以 `??` 挂在每个人的 `git status` 里，直到有人用宽 pathspec 提交，把它变成一条
+# **指向本机绝对路径的受跟踪软链**。
+# 这不是假设：CLAUDE.md §112 记录的"本仓库唯一的受跟踪软链（mode 120000，内容是主工作树
+# 的绝对路径）"就是这个口子产出的，而它**差一次 `git commit -a`** 就会进库、弄坏所有人的
+# worktree。去掉尾斜杠后，目录与软链两种形态都被挡住。
+manager/node_modules
+
+# 仓库根目录不应该有 node_modules（本仓库没有根 package.json，这套依赖不该装在这里）；
+# 实测出现过一份只含 .vite 缓存目录的孤儿 node_modules（大概率是在根目录误跑过某个
+# vite/vitest 命令留下的），同样是"没人跑过 git add -A 才没进库"的未追踪产物，一并挡掉。
+# **不带尾斜杠**——理由见上面 `manager/node_modules` 那条。
+/node_modules
+# 同一病因的另一半：在根目录误跑 npm 还会留下一个 106 字节的空 lockfile
+# （`"packages": {}`，因为根本没有根 package.json 可解析）。上一次只挡了 node_modules，
+# 漏了它——于是它一直以 `??` 挂在 git status 里，被每个人看见、被每个人当成"别人的文件"
+# 而不敢动。⚠️ 同一个原因产生的多个产物要一起挡，只挡显眼的那个等于没挡干净。
+/package-lock.json
+
+# manager 本地开发用 SQLite 数据文件——历史默认落点，fallback 已移除（见 config.ts，
+# FORGE_DB_PATH 现在缺失即 throw，不再有代码会往这里写），保留 ignore 只是防手工残留。
+manager/data/
+
+# 集成测试 harness 的本地运行状态（tests/integration/harness/env.sh up 每次运行时写入，
+# 记的是"这台机器上最后一次跑的 testRunId"，对别人/CI 无意义，提交了只会造成无谓 diff
+# 和多人协作冲突）。
+tests/integration/.last-run-id
+
+# manager 前端构建产物（npm run build 的输出）。之所以要显式 ignore：它此前一直靠
+# "大家都只用显式路径 git add <file>、没人敲 git add -A" 才没被提交进来——那不是保障，
+# 是运气。真机部署期间工作区会很热闹，误 add 几十 MB 产物之后就得回头 rewrite 历史，
+# 现在加一行的代价比那时候低得多。
+manager/web-server/dist/
+
+# 仓库根 dist/、TypeScript 增量构建缓存——都是本地生成物，会随每次构建变化，
+# 2026-09-05 实测这两处此前一直是靠"没人手滑 add"才没进 git，同上一条同样的理由补齐。
+/dist/
+*.tsbuildinfo
+
+# CI 打 tag 时产出的 forge-pause 二进制（`.gitlab-ci.yml` 的 build-runner-pause job）。
+# 与 /dist/ 同一条理由：本地复跑那条 job 的命令会生成它，不该进版本库。
+/dist-pause/
+
+# forge-cc-plugin/bin/ —— 🔴 2026-09-05 起【已废弃】：插件不再自带二进制（docs/design/24 §8），
+# CI 不再生成它，安装脚本改为联网向 manager 要（/v1/client/download/<platform>）。
+# 这条 ignore 保留只是防止有人手工造出这个目录并误提交（每平台 8-10MB，进了 git 历史删不掉）。
+forge-cc-plugin/bin/
+
+# reference/ 存放第三方参考产物（如 Jugg 插件的 release 包 + PDF 手册），供 AS 插件设计
+# 对照参考，不是本仓库源码。旧版本 jugg-3.0.33（zip 解压）和使用手册 PDF 体积较大、
+# 且已被更新版本取代，不入库；jugg-3.2.3（当前主验收机实装版本）经用户明确要求收录
+# 作为设计参考，不在此排除范围内。
+/reference/*
+!/reference/jugg-3.2.3/
+
+# client 的本机运行时状态目录。design/20（产物拉取观测）落地后，client 会在**它运行所在的
+# 工程目录**下创建 `.forge/state/`，放 outbox（artifact-pull-observations.jsonl）和丢失计数。
+# ⚠️ 本仓库自己就有一个会被 client 跑到的工程：`tests/ci-smoke/project/`，每跑一次 ci-smoke
+# 就会在那里生成这些文件 ⇒ 必须挡掉。
+# 内容性质：未送达的观测记录（含 jobId / 产物名 / 路径），是运行时状态不是源码，且能重新产生。
+.forge/state/
+
+# forge-client 的本机构建观察台前端工程（crates/forge-client/ui-app/，React + Vite）。
+# 依赖不入库。**不带尾斜杠**——理由见上面 `manager/node_modules` 那条：
+# 带斜杠只匹配目录，会漏掉 worktree 里常见的"软链指向主树那份"的形态。
+crates/forge-client/ui-app/node_modules
+
+# CI 测试结果复用的独立 TypeScript 工程（scripts/ci/，2026-09-13）。依赖不入库；
+# **package-lock.json 必须入库**（CI 里 `npm ci` 要靠它复现同一套依赖）。
+# ⚠️ 这里必须写显式路径：本文件只挡了 `/node_modules/`（仓库根）和 manager/ 那一份，
+#    漏写这一条的话 `scripts/ci/node_modules/` 会一直以 `??` 挂在 git status 里，
+#    被每个人看见、被每个人当成"别人的文件"而不敢动（同一病因在根目录已经发生过一次）。
+# ⚠️ 同样**不带尾斜杠**（理由见上面 `manager/node_modules` 那条）。本文件里几条
+#    node_modules 规则的形态必须一致：只挡住显眼的那个、留下另外几个照样漏的形态，
+#    等于没挡干净——§67「同一个动作有 N 个调用点时先看它们一不一样」。
+scripts/ci/node_modules
+
+# Antigravity 原生插件工程（forge-agy-plugin/）依赖不入库，dist/ 入库并受新鲜度闸门守卫；
+# package-lock.json 必须入库（CI 里 npm ci 要靠它复现）。不带尾斜杠理由同上。
+forge-agy-plugin/node_modules
+
+# 🔴 `ui-app/dist/` 是**唯一一处被刻意放行的构建产物**（例外于本文件对它类产物的一贯立场，
+#    例如 `manager/web-server/dist/` 仍然忽略）。2026-09-11 team-lead 拍板，理由：
+#
+#   dist/ 由 rust-embed 在**编译期**嵌进 forge 二进制（见 mod.rs 的 assets 模块），而
+#   `build-client-linux` / `build-client-macos` 这两个**发布 job（打 tag 时跑）只跑 cargo、不跑 npm**
+#   ⇒ dist/ 不入库的话，一旦这条线走到"合并 → 打 tag 发布"，两个发布 job 会**编译期直接失败**
+#     （rust-embed 的 `folder does not exist`），而那是最不该出事的时刻。
+#   ⇒ 入库 + 一个**新鲜度闸门**（`test-client-ui` job 里 `npm run build` 之后跑
+#     `git status --porcelain --untracked-files=all -- crates/forge-client/ui-app/dist/`，
+#     非空就红）是比"先不入库、以后再补 CI"更稳的组合：
+#     既保证发布 job 能编，又保证 dist/ 不会被手改 / 忘记重建而漂移。
+#     ⚠️ 用 porcelain 而不是 `git diff --exit-code`：后者**能**看见常规漂移（哈希产物重建
+#     含"删旧"，实测退出 1），但对"只新增、无删除"的漂移是**盲的**（实测退出 0）。
+#     porcelain 是严格超集——理由别写成"git diff 会静默放行"，那是错的。
+#
+#   ⚠️ 因此：**改完前端必须 `npm run build` 并把 dist/ 一起提交**（漏了 CI 的新鲜度闸门会红），
+#      完整说明见 `crates/forge-client/ui-app/README.md`。
+#   ⚠️ 已知前提：**跨平台构建字节一致，已实测**。
+#      已提交的 `dist/` 是在 macOS 上构建的；在**与 CI 同款同架构**的容器里
+#      （`node:22` = Debian/glibc，`--platform linux/amd64`，容器内 `uname -m` = x86_64）
+#      重新 `npm ci && npm run build` 后，三个产物（index.html / index-*.js / index-*.css）
+#      的 sha256 与已提交的**逐字节相同** ⇒ 新鲜度闸门不会因平台/架构差异假红。
+#      复跑方式：`bash crates/forge-client/ui-app/scripts/verify-ci-job-locally.sh`
+# CCRoomSDK 的 arm64 模拟器构建产物（2026-09-14 出现在仓库根，4.1G）。它是内网仓库
+# `cc-ios-release/CCRoomSDK.git` 的一个克隆（自带 .git、有自己的 origin），属于 iOS 侧的
+# 构建输入，不是本仓库源码，用户 2026-09-14 明确要求挡掉。
+# ⚠️ **"未跟踪但未被 ignore" 是这东西最危险的状态**：git 遇到内含 .git 的目录会当成 gitlink，
+# 一次 `git add -A` 不会把 4.1G 内容吞进来，却会在 index 里留下一个**指向未知 commit 的
+# submodule 记录**——那比直接提交文件更难拆，且同样会出现在别人的 `git status` 里。
+# 规则写成不带路径通配的绝对形态，理由同上面 config.lan.toml 那条。
+/CCRoomSDK_arm64_simulator/

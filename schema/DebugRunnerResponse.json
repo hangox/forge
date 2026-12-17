@@ -1,0 +1,89 @@
+{
+  "$ref": "#/definitions/DebugRunnerResponse",
+  "definitions": {
+    "DebugRunnerResponse": {
+      "type": "object",
+      "properties": {
+        "runnerId": {
+          "type": "string",
+          "pattern": "^run_[A-Za-z0-9_-]+$"
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "online": {
+          "type": "boolean"
+        },
+        "lastHeartbeatAt": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "diskFreePct": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "jobsByStatus": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "pendingCancels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^job_[A-Za-z0-9_-]+$"
+          }
+        },
+        "activeReservations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "reservationId": {
+                "type": "string",
+                "pattern": "^rsv_[A-Za-z0-9_-]+$"
+              },
+              "expiresAt": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "reservationId",
+              "expiresAt"
+            ]
+          }
+        }
+      },
+      "required": [
+        "runnerId",
+        "epoch",
+        "online",
+        "lastHeartbeatAt",
+        "diskFreePct",
+        "jobsByStatus",
+        "pendingCancels",
+        "activeReservations"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

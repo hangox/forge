@@ -1,0 +1,52 @@
+{
+  "$ref": "#/definitions/context",
+  "definitions": {
+    "context": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "context"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "workspaceTag": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gitHead": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dirty": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "event",
+        "project",
+        "workspaceTag",
+        "gitHead",
+        "dirty"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,8 @@
+{
+  "httpStatus": 409,
+  "body": {
+    "error": "machine-readable code: CHECKOUT_CONFLICT",
+    "code": "CHECKOUT_CONFLICT"
+  },
+  "retryable": false
+}

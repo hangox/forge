@@ -1,0 +1,70 @@
+{
+  "$ref": "#/definitions/IssueWorkspaceCapabilityRequest",
+  "definitions": {
+    "IssueWorkspaceCapabilityRequest": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clientEndpointId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "machineEndpointId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "workspaceTag": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "jobId": {
+          "type": "string",
+          "pattern": "^job_[A-Za-z0-9_-]+$"
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "sync.workspace-init",
+              "sync.manifest-version",
+              "sync.manifest",
+              "sync.changeset",
+              "sync.full",
+              "git.refs",
+              "git.bundle",
+              "git.base",
+              "workspace.reserve",
+              "job.logs",
+              "job.artifact",
+              "job.sync-files",
+              "proxy.tcp"
+            ]
+          },
+          "minItems": 1
+        },
+        "dataPlaneVersion": {
+          "type": "number",
+          "const": 1
+        }
+      },
+      "required": [
+        "project",
+        "clientEndpointId",
+        "operations",
+        "dataPlaneVersion"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

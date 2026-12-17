@@ -1,0 +1,19 @@
+{
+  "name": "forge",
+  "version": "0.1.0",
+  "description": "forge 远程构建 - 让 Claude 读工程结构、动态决定 gradle 任务与产物，一条命令把构建卸载到远程 runner。",
+  "author": {
+    "name": "hangox"
+  },
+  "keywords": [
+    "forge",
+    "remote-build",
+    "gradle",
+    "android",
+    "构建"
+  ],
+  "skills": [
+    "./skills/forge"
+  ],
+  "types": "./types/index.d.ts"
+}

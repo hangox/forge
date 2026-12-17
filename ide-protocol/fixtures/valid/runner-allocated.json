@@ -1,0 +1,6 @@
+{
+  "event": "runner_allocated",
+  "jobId": "job_example",
+  "runnerId": "run_example",
+  "runnerName": "runner-linux-1"
+}

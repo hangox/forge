@@ -1,0 +1,40 @@
+# Forge Linux Docker Runner 标准编排（Docker-outside-of-Docker 模式）
+#
+# 双轨镜像选择：
+#   1. 生产推荐直接拉取 GitHub Container Registry 预构建镜像（ghcr.io/hangox/forge-runner）
+#   2. 若需本地源码构建或离线发布，取消下方 build 段注释并从仓库根构建
+
+services:
+  forge-runner:
+    image: ghcr.io/hangox/forge-runner:${FORGE_VERSION:-latest}
+    # 如需直接从本地源码构建，取消下方注释（注意 context 为 forge 仓库根目录）：
+    # build:
+    #   context: ../..
+    #   dockerfile: deploy/runner/Dockerfile
+    container_name: forge-runner
+    restart: unless-stopped
+    ports:
+      - "7979:7979"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # 必须挂载宿主 Docker socket 以拉起用完即弃的构建容器
+      - /var/run/docker.sock:/var/run/docker.sock
+      # 关键铁律：宿主机路径与容器内路径必须完全一致，否则 DooD 子容器挂载 workspace 会找不到文件
+      - /srv/forge:/srv/forge
+      # 只读挂载节点配置文件（建议权限 0600）
+      - ./runner.toml:/etc/forge/runner.toml:ro
+      # 持久化保存注册后得到的 runner-state.json，重启不丢身份
+      - forge-runner-state:/var/lib/forge-runner
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+      FORGE_STATE_DIR: /var/lib/forge-runner
+    command: ["--config", "/etc/forge/runner.toml"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+volumes:
+  forge-runner-state:

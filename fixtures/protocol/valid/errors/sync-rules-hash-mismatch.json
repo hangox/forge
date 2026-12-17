@@ -1,0 +1,8 @@
+{
+  "httpStatus": 400,
+  "body": {
+    "error": "machine-readable code: SYNC_RULES_HASH_MISMATCH",
+    "code": "SYNC_RULES_HASH_MISMATCH"
+  },
+  "retryable": false
+}

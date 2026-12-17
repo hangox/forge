@@ -1,0 +1,26 @@
+{
+  "$ref": "#/definitions/CreateTokenRequest",
+  "definitions": {
+    "CreateTokenRequest": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "admin",
+            "readonly"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "role",
+        "name"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

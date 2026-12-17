@@ -1,0 +1,38 @@
+{
+  "name": "forge",
+  "version": "0.1.0",
+  "description": "forge 远程构建 - 让 AI 读取工程配置与配方，将 Android Gradle 与 iOS Xcode 编译打包卸载到远程 runner 并自动拉取产物。",
+  "author": {
+    "name": "hangox"
+  },
+  "keywords": [
+    "forge",
+    "remote-build",
+    "gradle",
+    "android",
+    "xcodebuild",
+    "ios",
+    "构建"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Forge 远程构建",
+    "shortDescription": "Android Gradle / iOS Xcode 远程编译打包与产物自动拉取",
+    "longDescription": "将 Android Gradle 与 iOS Xcode 构建及产物收集卸载到远程 runner，支持 .forge/config.toml 自动接入、.forge/recipe.md 工程构建配方及本机进度页面链接查看。",
+    "developerName": "hangox",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/hangox/forge",
+    "privacyPolicyURL": "https://github.com/hangox/forge",
+    "termsOfServiceURL": "https://github.com/hangox/forge",
+    "defaultPrompt": [
+      "使用 forge 远程编译当前工程",
+      "检查当前工程的 forge 接入配置并打一个测试包",
+      "查看当前本机 forge 构建状态与进度页面"
+    ]
+  }
+}

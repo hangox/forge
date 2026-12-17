@@ -1,0 +1,36 @@
+{
+  "$ref": "#/definitions/PostJobResultResponse",
+  "definitions": {
+    "PostJobResultResponse": {
+      "type": "object",
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "finalStatus": {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "leased",
+            "syncing",
+            "ready",
+            "queued",
+            "assigned",
+            "running",
+            "succeeded",
+            "failed",
+            "expired",
+            "canceled"
+          ]
+        }
+      },
+      "required": [
+        "accepted"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

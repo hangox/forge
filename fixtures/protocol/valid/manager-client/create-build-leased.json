@@ -1,0 +1,11 @@
+{
+  "jobId": "job_8dk2m1pq0s9x",
+  "status": "leased",
+  "runner": { "id": "run_host01", "name": "runner-host-01", "httpUrl": "http://192.168.3.4:7979" },
+  "wsPath": "/srv/forge/ws/dev_k3jf9s02mfk1/acme-app/src",
+  "jobSecret": "js_9f8e7d1a2b3c4d5e",
+  "leaseUntil": 1786958400000,
+  "workspaceQueuePosition": 0,
+  "runnerQueuePosition": null,
+  "etaSeconds": null
+}

@@ -1,0 +1,8 @@
+{
+  "httpStatus": 423,
+  "body": {
+    "error": "machine-readable code: DEBUG_SESSION_LOCKED",
+    "code": "DEBUG_SESSION_LOCKED"
+  },
+  "retryable": false
+}

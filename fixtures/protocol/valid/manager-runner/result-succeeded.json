@@ -1,0 +1,16 @@
+{
+  "executionId": "exe_3k9m",
+  "status": "succeeded",
+  "artifacts": [
+    {
+      "index": 0,
+      "name": "acme_4.19.0_debug.apk",
+      "relativePath": "main/build/outputs/apk/common/debug/acme_4.19.0_debug.apk",
+      "size": 220831258,
+      "sha256": "9c7d00000000000000000000000000000000000000000000000000000000ab12"
+    }
+  ],
+  "error": null,
+  "errorCode": null,
+  "executionStats": { "imageBuilt": false, "durationMs": 338000, "logWatchHits": 0 }
+}

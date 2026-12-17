@@ -1,0 +1,28 @@
+{
+  "$ref": "#/definitions/LogViewRunnerError",
+  "definitions": {
+    "LogViewRunnerError": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "LOG_VIEW_UNSUPPORTED",
+            "LOGS_NOT_STARTED",
+            "LOGS_NEVER_PRODUCED",
+            "LOGS_GONE"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192
+        }
+      },
+      "required": [
+        "code"
+      ]
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

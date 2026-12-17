@@ -1,0 +1,379 @@
+# forge 集成测试 —— 本机 Docker 真实三端环回（loopback profile）。
+# 见 docs/testing/04-集成测试.md。
+#
+# manager / runner 现在跑真实进程（不再是 sleep infinity 空壳）：
+#   manager 是真实 HTTP 服务（`tsx src/index.ts`，端口 7878）；
+#   runner 是真实的注册 + 心跳 + 长轮询领活 + docker run 执行器（T10）。
+# client 还没写（只有骨架），继续用 `entrypoint: [sleep, infinity]` 保活——
+# 同步链路（manifest/changeset/git bundle）测不了，"提交构建"这一步由
+# tests/integration/scenarios/ 下的脚本直接发 HTTP 模拟 client 的那一半
+# （改造自 developer 的 manager/scripts/smoke-main-path.ts）。
+#
+# BOOTSTRAP_KEY 是测试环境固定值，manager/runner 必须一致（注册用，注册
+# 成功后 runner 换成自己的 runner-state.json 里的 token，见 runner/06）。
+#
+# 关键约束（不要动）：
+#   1. runner 必须挂宿主 /var/run/docker.sock（DooD，不用 DinD）。
+#   2. runner 的 workspace 挂载左右必须是同一绝对路径 ${FORGE_TEST_ROOT}——
+#      DooD 下 nested `docker run -v <path>` 的 <path> 由宿主 daemon 解析。
+#   3. control 和 data 两张网络分开，故障注入才能只断 control、
+#      模拟“心跳断了但日志链路还在”的分区场景（见 docs/testing/05）。
+#
+# 由 harness/env.sh 在调用前导出 FORGE_TEST_RUN_ID / COMPOSE_PROJECT_NAME / FORGE_TEST_ROOT。
+
+networks:
+  control:
+    name: ${COMPOSE_PROJECT_NAME}_control
+  data:
+    name: ${COMPOSE_PROJECT_NAME}_data
+  # D 档 T20（13-06 §4.1）：Iroh relay-only 拓扑——client 和 runner 的 Iroh Endpoint 只通过
+  # relay 互通（不共享普通 IP），relay 桥接两侧。legacy 场景继续用上面的 control/data 不动。
+  relay_a:
+    name: ${COMPOSE_PROJECT_NAME}_relay_a
+  client_data:
+    name: ${COMPOSE_PROJECT_NAME}_client_data
+  runner_data:
+    name: ${COMPOSE_PROJECT_NAME}_runner_data
+  # D 档 T23（13-06 §5.8）：proxy.tcp 场景——echo-target 只在 target_net，client 挂进来能
+  # 访问、runner 不挂（隔离：runner 及其构建容器无法直连 target，只能走 Iroh proxy.tcp →
+  # client → target）。这是「runner 网络明确不能访问 target、client 能访问」的真实测试拓扑。
+  target_net:
+    name: ${COMPOSE_PROJECT_NAME}_target_net
+
+volumes:
+  # manager 的 SQLite 库专用——显式按 testRunId 命名（跟上面两张网络同一个
+  # 套路），不依赖 Compose 的隐式默认命名。为什么不能是 bind mount，见下面
+  # manager 服务 volumes 那段注释和 docs/testing/04 十三节。
+  manager-db:
+    name: ${COMPOSE_PROJECT_NAME}_manager-db
+
+services:
+  # D 档 T20（13-06 §4.1）：Iroh relay（--dev 模式纯 HTTP）。client/runner 的 Iroh Endpoint
+  # 通过它互通（relay-only 拓扑，不共享普通 IP）。shared_token 用测试固定值
+  # `integration-relay-token`，manager 的 FORGE_IROH_RELAY_ACCESS_TOKEN 同一值（relay callout）。
+  iroh-relay-a:
+    build:
+      # relay 的 Dockerfile 是「build context 就是 images/iroh-relay/」（COPY healthcheck.sh
+      # 相对 context），不需要仓库根的 schema（relay 是独立 crate，跟 forge-proto build.rs 无关）。
+      context: ./images/iroh-relay
+      dockerfile: Dockerfile
+      labels:
+        forge.test: "true"
+        forge.testRunId: ${FORGE_TEST_RUN_ID}
+    command: ["--config-path=/etc/iroh-relay/config.toml", "--dev"]
+    container_name: ${COMPOSE_PROJECT_NAME}-iroh-relay-a
+    labels:
+      forge.test: "true"
+      forge.testRunId: ${FORGE_TEST_RUN_ID}
+      forge.role: relay
+    environment:
+      # 整体替换 config 里的 access.shared_token 占位列表（deploy/iroh-relay 的配置语义）。
+      IROH_RELAY_ACCESS_TOKEN: integration-relay-token
+      RUST_LOG: iroh_relay=info
+    volumes:
+      - ./images/iroh-relay/config.example.toml:/etc/iroh-relay/config.toml:ro
+    networks:
+      relay_a:
+        aliases: [iroh-relay-a]
+
+  manager:
+    build:
+      # 仓库根，不是 manager/——manager/scripts/generate-schema.ts 在构建期
+      # 要读/写仓库根 schema/*.json（同 forge-proto 的 build.rs 那条架构
+      # 决定，见 images/forge-runner/Dockerfile 同一处注释）。
+      context: ../..
+      dockerfile: tests/integration/images/forge-manager/Dockerfile
+      # 给镜像本身（不只是容器）打 label：`labels:`（服务级）只应用于
+      # 容器，compose build 出来的镜像默认不带任何 forge 标记，之前一直
+      # 靠猜命名前缀（`forge-<runId>-<service>`）核对"零残留"，猜漏过——
+      # 见 env.sh down 那条注释里的真实事故。`build.labels` 才是打在镜像
+      # 上的，`docker images --filter "label=forge.test=true"` 能精确核对。
+      labels:
+        forge.test: "true"
+        forge.testRunId: ${FORGE_TEST_RUN_ID}
+    # package.json 的 `start` 脚本就是 `tsx src/index.ts`，直接复用；
+    # npx 是因为 tsx 只在 node_modules 里、没有全局装（同 T6 探索时踩过的
+    # "裸 tsx 会被 node:22-slim 的官方 ENTRYPOINT 当成脚本路径"那条坑）。
+    command: ["npx", "tsx", "src/index.ts"]
+    container_name: ${COMPOSE_PROJECT_NAME}-manager
+    labels:
+      forge.test: "true"
+      forge.testRunId: ${FORGE_TEST_RUN_ID}
+      forge.role: manager
+    volumes:
+      # DB 用持久化卷而不是 :memory:——理由见 images/forge-manager/
+      # verify-db-persistence.ts 头部注释："manager 重启后从 DB 重建状态"
+      # 这类测试必须要有真实文件才能测，:memory: 在这一层就把这类场景堵死了。
+      #
+      # 2026-08-18 事故后改动：这里原来是 bind mount
+      # （`${FORGE_TEST_ROOT}/manager:${FORGE_TEST_ROOT}/manager`），
+      # 已改成 named volume——见 docs/testing/04-集成测试.md 十三节的完整事故
+      # 记录。核心原因：SQLite WAL 模式靠 `-shm` 文件的 mmap 做跨连接的
+      # "谁是最后一个连接"计数，这套计数在 bind mount（这台机器上是 OrbStack
+      # 的虚拟机文件共享层）上不可靠——manager 容器内部随便开一个独立连接
+      # （哪怕只读、开完就关），都可能被 SQLite 误判成"最后一个连接关闭"，
+      # 触发标准的 checkpoint+unlink，把 `-wal`/`-shm` 删掉，manager 自己的
+      # 长驻连接却仍攥着已经从目录消失的 inode 继续读写——从此对外全部正常
+      # 响应，但新写入再也不会被任何"按路径名重新打开"的人看到。
+      # 已用同一个镜像、同一个触发动作（容器内开关一次连接）做过对照实验：
+      # bind mount 上 3/3 复现，named volume 上 3/3 不复现，单一变量、结果
+      # 稳定反转。named volume 完全活在容器运行时所在的 Linux 文件系统里，
+      # 不跨那层文件共享，同样的动作不再触发。
+      #
+      # 卷名 `manager-db` 在上面顶层 `volumes:` 声明，显式命名为
+      # `${COMPOSE_PROJECT_NAME}_manager-db`，天然按 testRunId 隔离；
+      # env.sh 的 `docker compose down --volumes` 已经会清理项目下所有
+      # volume，不需要额外改 env.sh。
+      - manager-db:/var/lib/forge
+      # D 档 T20：capability 测试私钥（测试专用，文件头无生产语义，见 secrets/ 的 key 文件）。
+      - ./secrets/capability-test.pem:/run/secrets/capability-test.pem:ro
+    environment:
+      FORGE_TEST_RUN_ID: ${FORGE_TEST_RUN_ID}
+      # 变量名必须跟 manager/src/lib/config.ts 的 loadConfig() 认的一致：
+      # FORGE_DB_PATH（不是之前占位阶段随手起的 FORGE_MANAGER_DB_PATH）。
+      # 路径落在上面的 named volume 挂载点下，不再是 FORGE_TEST_ROOT 命名空间
+      # ——FORGE_TEST_ROOT 现在只用于 runner 的 DooD 同宿主路径，manager 的
+      # DB 已经不需要、也不应该再对宿主机可见。
+      FORGE_DB_PATH: /var/lib/forge/manager.db
+      FORGE_PORT: "7878"
+      FORGE_BOOTSTRAP_KEY: ${FORGE_BOOTSTRAP_KEY:-forge-test-bootstrap-key}
+      # D 档 T20（13-06 §4.1）：capability 签发 + Iroh relay 参数下发。
+      FORGE_CAPABILITY_PRIVATE_KEY_PATH: /run/secrets/capability-test.pem
+      FORGE_CAPABILITY_ACTIVE_KID: cap-key-0000000000000001
+      FORGE_IROH_RELAY_URLS: http://iroh-relay-a:3340
+      FORGE_IROH_RELAY_ACCESS_TOKEN: integration-relay-token
+      FORGE_ALLOW_HTTP_RELAY: 'true'
+    ports:
+      # 动态分配宿主端口（不写死 7878），供 tests/integration/scenarios/ 下
+      # 跑在宿主机上的端到端脚本直接访问——client 还没写，这一步是脚本代替
+      # client 发真实 HTTP 请求，不是靠 docker compose exec 进容器。用
+      # `docker compose port manager 7878` 查询实际映射到哪个宿主端口，
+      # 不固定端口号是为了多个 testRunId 能并行跑，不冲突。
+      - "7878"
+    networks:
+      control:
+        aliases: [manager-control]
+
+  runner:
+    build:
+      # 仓库根，不是 crates/forge-runner——forge-proto 的 build.rs 在构建期要读
+      # 仓库根 schema/*.json（见 crates/forge-proto/build.rs），build context
+      # 必须包含整个 Cargo workspace + schema/。
+      context: ../..
+      dockerfile: tests/integration/images/forge-runner/Dockerfile
+      labels:   # 给镜像本身打 label，理由见 manager 服务 build.labels 那条注释
+        forge.test: "true"
+        forge.testRunId: ${FORGE_TEST_RUN_ID}
+    # forge-runner 只吃 --config <path>，且配置里的 workspace_root/bootstrap_key
+    # 依赖这次 testRunId（运行时才知道），不能烘进镜像。用 sh -c 在容器启动时
+    # （不是构建时）现生成 runner.toml 再 exec 真实二进制——`$$VAR` 是关键，
+    # 单 `$` 会被 compose 在解析 YAML 时就地插值（宿主环境没这个变量会被替换
+    # 成空字符串），`$$` 才会让 compose 把它保留成字面的单个 `$`，留给容器内
+    # 的 sh 在运行时对 $VAR 做它自己的展开——已经用一个独立的最小 compose 文件
+    # 实测验证过这个转义规则，不是凭印象写的。
+    #
+    # `entrypoint: []` 不能省——forge-runner 的 Dockerfile 用的是 ENTRYPOINT
+    # 不是 CMD（`ENTRYPOINT ["/usr/local/bin/forge-runner"]`），如果不显式
+    # 清空，下面这个 `command:` 只会被当成 ENTRYPOINT 的参数追加上去，实际
+    # 执行变成 `forge-runner sh -c "..."`——forge-runner 的参数解析只认
+    # `--config <path>`，其余参数直接被忽略，最终还是用默认的相对路径
+    # `runner.toml`（当前目录不存在，直接报错退出）。这是真实撞过的坑：
+    # 第一版没写 `entrypoint: []`，runner 容器 `Exited (1)`，日志是
+    # "读取配置文件失败: runner.toml / No such file or directory"——manager
+    # 那边同样删了 `entrypoint: [sleep, infinity]` 却一次就对，因为
+    # forge-manager 的 Dockerfile 用的是 CMD（`CMD ["sleep", "infinity"]`），
+    # `command:` 天然能整体替换 CMD；两个镜像一个用 ENTRYPOINT 一个用 CMD，
+    # 同样的 compose 改法在两边的效果不一样，这正是"分开验证过的两半合起来
+    # 才暴露"的一个真实例子。
+    entrypoint: []
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        # T20 relay-only 场景：mode/force_relay 可经环境变量覆盖（默认 prefer + 不强制 relay）。
+        FORGE_FORCE_RELAY_BOOL=$([ "$$FORGE_FORCE_RELAY" = "true" ] && echo true || echo false)
+        cat > /tmp/runner.toml <<TOML
+        [manager]
+        url = "http://manager-control:7878"
+        bootstrap_key = "$$FORGE_BOOTSTRAP_KEY"
+
+        [runner]
+        name = "runner-$$FORGE_TEST_RUN_ID"
+        http_url = "http://runner-control:7979"
+        workspace_root = "$$FORGE_TEST_ROOT/runner"
+        # T23 proxy.tcp 场景：runner 是容器（不是生产里直跑宿主的形态），构建容器连 runner
+        # 本地代理不能用默认 host.docker.internal（host-gateway 路由到宿主网关、连不到 runner
+        # 容器）。覆盖成 runner 在 data 网络的 alias「runner-data」，构建容器加 --network 进
+        # data 网络后能解析到它（见 iroh-proxy-build.mjs 里 project 的 [run] network）。
+        proxy_advertise_addr = "runner-data"
+        # 集成测试的 direct-path 场景要读 runner GET /debug/network（paths 真值），显式打开
+        # debug 端点。生产 runner 默认 false（不写这一行），见 config.rs 该字段注释。
+        debug_endpoints = true
+
+        [resources]
+        max_concurrent = 1
+
+        [iroh]
+        # D 档 T20：relay-only 拓扑下 Endpoint 经 relay 互通（relay URL 从 manager
+        # network-parameters 下发，不写在这里）。mode/force_relay 经环境变量覆盖：
+        # 默认 prefer + 不强制 relay；relay-only 场景设 FORGE_IROH_MODE=required +
+        # FORGE_FORCE_RELAY=true。
+        mode = "$${FORGE_IROH_MODE:-prefer}"
+        force_relay = $$FORGE_FORCE_RELAY_BOOL
+        TOML
+        # 负载感知调度「让计划第一次非空」（2026-09-10）：默认**不**追加 [telemetry] 段——
+        # 跟生产现状一致（没有任何生产 runner 配过它，配置窗口是"T4 二进制部署"那一步，
+        # 还没发生）。只有显式传 FORGE_TELEMETRY_CPU_SCOPE / FORGE_TELEMETRY_MEMORY_SCOPE
+        # （任一非空）才追加这一段，用来跑"配置好 scope、验证真的产出 ok 样本"那半对照场景
+        # ——链路通有两种合法形态（未配置全是 unsupported/SCOPE_NOT_VERIFIED、配置好是真实
+        # 数值），都要能验，见 runner-telemetry.ts 里 CURRENT_PLAN_INSTANCES 旁的验收裁决。
+        # 空字符串等价于未配置（`verified_scope()` trim 后为空同样判 SCOPE_NOT_VERIFIED，
+        # 见 telemetry/mod.rs），所以只配一个信号、留另一个空是安全的。
+        if [ -n "$$FORGE_TELEMETRY_CPU_SCOPE" ] || [ -n "$$FORGE_TELEMETRY_MEMORY_SCOPE" ]; then
+          cat >> /tmp/runner.toml <<TOML
+        [telemetry]
+        cpu_scope = "$$FORGE_TELEMETRY_CPU_SCOPE"
+        memory_scope = "$$FORGE_TELEMETRY_MEMORY_SCOPE"
+        TOML
+        fi
+        # 仅隔离环回 retention 验收：显式值由 env.sh 先校验，默认空值不追加此段，
+        # 因而不会改变生产默认日志保留上限。写完后打印脱敏 config，证明实际生效的
+        # TOML，而不是只证明宿主环境里曾经设置过变量；bootstrap_key 不输出。
+        if [ -n "$$FORGE_TEST_MAX_LOG_BYTES" ]; then
+          cat >> /tmp/runner.toml <<TOML
+        [limits]
+        max_log_bytes = "$$FORGE_TEST_MAX_LOG_BYTES"
+        TOML
+        fi
+        printf '%s\n' '[entrypoint] effective runner.toml (bootstrap_key redacted):'
+        sed -E 's/^(bootstrap_key = ).*/\1"<redacted>"/' /tmp/runner.toml
+        # 真实撞过的坑：manager 容器 "Started" 不等于它的 HTTP 服务已经在
+        # listening（tsx 加载 + drizzle migrate 要几秒），`depends_on:` 只
+        # 保证启动顺序，不等健康检查。runner 几乎立刻发起注册请求，直接
+        # exec 会撞上 "Connection refused"——不是配置错，是纯时序竞争，
+        # 手动等 manager 真正 ready 后单独重跑 runner 验证过确实能连上。
+        # 重试直到成功或 15 次放弃（30s 窗口，远够 manager 冷启动），成功
+        # 后走 forge-runner 自己的长驻循环，不会再回到这个 while。
+        #
+        # 这里的 $$i 同样不能漏转义——第一版写的是裸 i 前面单个 $，
+        # `docker compose config` 直接报 "The i variable is not set"（宿主没这个变量，
+        # 被静默替换成空字符串，循环条件变成 `[ "" -lt 15 ]`，实测直接
+        # `sh: out of range`）。跟上面 FORGE_BOOTSTRAP_KEY 那几个是同一类
+        # 疏漏，只是这次是脚本自己声明的局部变量，不是有名字的环境变量，
+        # 更容易漏——`$((i + 1))` 这种算术展开语法本身安全（`$(` 不匹配
+        # compose 插值的 "$ 后跟字母" 模式，不用转义），已经单独实测确认过。
+        i=0
+        while [ "$$i" -lt 15 ]; do
+          if /usr/local/bin/forge-runner --config /tmp/runner.toml; then
+            exit 0
+          fi
+          i=$((i + 1))
+          echo "[entrypoint] forge-runner 退出（第 $$i 次，manager 可能还没 ready），2s 后重试..." >&2
+          sleep 2
+        done
+        echo "[entrypoint] 重试 15 次仍未成功，放弃" >&2
+        exit 1
+    container_name: ${COMPOSE_PROJECT_NAME}-runner
+    labels:
+      forge.test: "true"
+      forge.testRunId: ${FORGE_TEST_RUN_ID}
+      forge.role: runner
+    volumes:
+      # DooD：挂宿主 socket，让 runner（未来）/占位容器都能对宿主 daemon 发号施令
+      - /var/run/docker.sock:/var/run/docker.sock
+      # 同宿主路径铁律：左右必须一致，见 docs/testing/04 §四
+      - ${FORGE_TEST_ROOT}:${FORGE_TEST_ROOT}
+    environment:
+      FORGE_RUNNER_ROOT: ${FORGE_TEST_ROOT}/runner
+      FORGE_TEST_ROOT: ${FORGE_TEST_ROOT}
+      FORGE_TEST_RUN_ID: ${FORGE_TEST_RUN_ID}
+      FORGE_BOOTSTRAP_KEY: ${FORGE_BOOTSTRAP_KEY:-forge-test-bootstrap-key}
+      # T20 relay-only 场景：mode/force_relay 经环境变量覆盖（默认 prefer + 不强制 relay）。
+      FORGE_IROH_MODE: ${FORGE_IROH_MODE:-prefer}
+      FORGE_FORCE_RELAY: ${FORGE_FORCE_RELAY:-false}
+      # 负载感知调度「让计划第一次非空」验收专用：默认留空 = runner.toml 不带 [telemetry]
+      # 段（跟生产现状一致）。要跑"配置好 scope"那半对照场景时，起环境前导出其中一个
+      # 或两个，例如 `FORGE_TELEMETRY_CPU_SCOPE=execution-host harness/env.sh up`。
+      FORGE_TELEMETRY_CPU_SCOPE: ${FORGE_TELEMETRY_CPU_SCOPE:-}
+      FORGE_TELEMETRY_MEMORY_SCOPE: ${FORGE_TELEMETRY_MEMORY_SCOPE:-}
+      # 仅隔离环回 retention 验收：空值时 entrypoint 不追加 [limits]，保持生产默认。
+      FORGE_TEST_MAX_LOG_BYTES: ${FORGE_TEST_MAX_LOG_BYTES:-}
+      # tracing_subscriber 用这个变量决定日志级别，默认太安静看不到领活/心跳过程。
+      #
+      # 🔴 **必须可由宿主覆盖**：`scenarios/log-view-e2e.mjs` 的 ReadStats 断言读的是 runner
+      # 容器 `docker logs` 里的 `DEBUG forge_runner::log_view: log_view_read_stats` 行，而
+      # `forge_runner=info` 下这些行**根本不会被打印**（实测：容器日志里 DEBUG 行数 = 0，
+      # 场景报「ReadStats 窗口数量不符 … expected=1 actual=0」）。
+      # 写死成常量时，场景的通过与否取决于"某次运行的人恰好手工改过这一行"——那种手工步骤
+      # 不会留在任何提交里，下一个人照同样的命令重跑必然得到相反的结果。
+      # ⇒ 用法：`RUST_LOG=forge_runner=debug ./harness/env.sh up`（不设时仍是 info，与生产默认一致）。
+      RUST_LOG: ${RUST_LOG:-forge_runner=info}
+    networks:
+      control:
+        aliases: [runner-control]
+      data:
+        aliases: [runner-data]
+      # D 档 T20：Iroh relay-only 拓扑——runner 进 relay_a（relay 桥接）+ runner_data。
+      relay_a:
+      runner_data:
+        aliases: [runner-data]
+    depends_on:
+      - manager
+
+  # D 档 T23（13-06 §5.8）：proxy.tcp 场景的 target——一个只在 target_net 的 HTTP echo，
+  # 返回可识别的「hello from proxy target」正文，供构建容器经 proxy.tcp 访问后断言。
+  # runner 不挂 target_net，所以 runner 及其构建容器无法直连这里，只能走 proxy.tcp → client。
+  echo-target:
+    build:
+      context: ./images/proxy-target
+      dockerfile: Dockerfile
+      labels:
+        forge.test: "true"
+        forge.testRunId: ${FORGE_TEST_RUN_ID}
+    container_name: ${COMPOSE_PROJECT_NAME}-echo-target
+    labels:
+      forge.test: "true"
+      forge.testRunId: ${FORGE_TEST_RUN_ID}
+      forge.role: echo-target
+    networks:
+      target_net:
+        aliases: [echo-target]
+
+  client:
+    build:
+      context: ../..
+      dockerfile: tests/integration/images/forge-client/Dockerfile
+      labels:   # 给镜像本身打 label，理由见 manager 服务 build.labels 那条注释
+        forge.test: "true"
+        forge.testRunId: ${FORGE_TEST_RUN_ID}
+      args:
+        # QA 测试镜像传 FORGE_CLIENT_FEATURES=test-hooks；默认空=正式发行无激活面
+        FORGE_CLIENT_FEATURES: ${FORGE_CLIENT_FEATURES:-}
+    entrypoint: ["sleep", "infinity"]   # 见上方文件头注释：二进制还是会退出的骨架
+    container_name: ${COMPOSE_PROJECT_NAME}-client
+    labels:
+      forge.test: "true"
+      forge.testRunId: ${FORGE_TEST_RUN_ID}
+      forge.role: client
+    environment:
+      FORGE_TEST_RUN_ID: ${FORGE_TEST_RUN_ID}
+      # 故意不默认注入 FORGE_TEST_RENDEZVOUS_DIR：test-hooks 编入 ≠ 每条命令开启。
+      # 仅 R04b/R05 专用进程显式设置该 env（卷仍保留以便 ready/release 落盘可见）。
+    volumes:
+      - ${FORGE_TEST_ROOT}:${FORGE_TEST_ROOT}
+    networks:
+      control:
+        aliases: [client-control]
+      data:
+        aliases: [client-data]
+      # D 档 T20：Iroh relay-only 拓扑——client 进 relay_a（relay 桥接）+ client_data。
+      relay_a:
+      client_data:
+        aliases: [client-data]
+      # D 档 T23：client 进 target_net（能访问 echo-target）；runner 不挂，保持隔离。
+      target_net:
+    depends_on:
+      - manager
+      - runner
+      - echo-target
