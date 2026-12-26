@@ -1632,6 +1632,7 @@ mod timeout_mock_tests {
             ExecutionTimeouts {
                 max_run: Duration::from_millis(550),
                 idle: Duration::from_secs(5),
+                ..ExecutionTimeouts::default()
             },
             Arc::clone(&termination),
         )
@@ -1669,6 +1670,7 @@ mod timeout_mock_tests {
             ExecutionTimeouts {
                 max_run: Duration::from_secs(5),
                 idle: Duration::from_millis(450),
+                ..ExecutionTimeouts::default()
             },
             Arc::clone(&termination),
         )
@@ -1707,6 +1709,7 @@ mod timeout_mock_tests {
             ExecutionTimeouts {
                 max_run: Duration::from_secs(5),
                 idle: Duration::from_millis(320),
+                ..ExecutionTimeouts::default()
             },
             Arc::clone(&termination),
         )
@@ -1741,6 +1744,7 @@ mod timeout_mock_tests {
             ExecutionTimeouts {
                 max_run: Duration::from_secs(5),
                 idle: Duration::from_millis(350),
+                ..ExecutionTimeouts::default()
             },
             Arc::clone(&termination),
         )

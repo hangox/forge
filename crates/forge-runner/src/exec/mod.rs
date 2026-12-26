@@ -1,6 +1,8 @@
 //! 执行引擎：一次 JobSpec 从领到到上报结果的完整流程（docs/runner/03-任务执行.md「领活循环」
 //! 状态图的 Preparing → Running → Collecting → Reporting 四段，这里是它们的直接落地）。
 
+pub mod artifact_base_store;
+pub mod artifact_codec;
 pub mod artifact_manifest;
 pub mod artifacts;
 pub mod container;
@@ -142,6 +144,8 @@ pub struct ExecEnv<'a> {
     /// 当前 runner 选择的执行器。Docker v1 在生产主路径保持不变；native 只有 v2 adapter
     /// 完整接入后才会被构造，不能借此接受既有 JobSpec。
     pub executor: Arc<dyn Executor>,
+    /// 产物差量基线池（`zstd-patch` 用）：构建成功后 best-effort 同分区 hardlink 归档未压缩 `.tar`。
+    pub artifact_base_store: Arc<artifact_base_store::ArtifactBaseStore>,
 }
 
 /// 本地正向代理 runtime（T23，13-04 §14.3）：Iroh `proxy.tcp`，封装 shutdown。
@@ -212,11 +216,17 @@ pub async fn run_job(env: ExecEnv<'_>, spec: JobSpec, active: ActiveJobs) {
     let manifest_opt = if is_succeeded {
         Some(artifact_manifest::ArtifactManifest {
             job_secret: (*spec.job_secret).clone(),
+            project_id: (*spec.project_id).clone(),
             workspace: (*spec.workspace).clone(),
             artifacts: outcome
                 .artifacts
                 .iter()
-                .map(|a| artifact_manifest::ArtifactManifestItem { name: (*a.name).clone(), relative_path: (*a.relative_path).clone(), size: a.size })
+                .map(|a| artifact_manifest::ArtifactManifestItem {
+                    name: (*a.name).clone(),
+                    relative_path: (*a.relative_path).clone(),
+                    size: a.size,
+                    sha256: Some((*a.sha256).clone()),
+                })
                 .collect(),
         })
     } else {
@@ -226,14 +236,19 @@ pub async fn run_job(env: ExecEnv<'_>, spec: JobSpec, active: ActiveJobs) {
     let (mgr, runner_token) = (env.mgr, env.runner_token);
     let req = outcome.into_request();
 
-    // 四个独立落盘/失效任务互不重叠：并行 tokio::join! 执行，减少终态上报前的串行磁盘等待。
-    let ((), manifest_res, (), pending_res) = tokio::join!(
+    // 五个独立落盘/失效任务互不重叠：并行 tokio::join! 执行，减少终态上报前的串行磁盘等待。
+    let ((), manifest_res, (), (), pending_res) = tokio::join!(
         invalidate_manifest_content_hashes(&env, &spec),
         async {
             if let Some(ref manifest) = manifest_opt {
                 artifact_manifest::persist(env.log_dir, &job_id, manifest).await
             } else {
                 Ok(())
+            }
+        },
+        async {
+            if let Some(ref manifest) = manifest_opt {
+                record_artifact_bases(Arc::clone(&env.artifact_base_store), manifest, &job_id).await;
             }
         },
         async {
@@ -284,6 +299,70 @@ pub async fn run_job(env: ExecEnv<'_>, spec: JobSpec, active: ActiveJobs) {
     }
     // response 为 None：manager 永久拒绝，report_result_until_accepted 内部已经打过 ERROR 日志，
     // 这里不用重复处理——pending 文件已经清掉，不会在下次启动时重放同一个永久拒绝。
+}
+
+/// 构建成功后 best-effort 将符合条件的 `.tar` 产物归档到同分区基线池，供后续 `zstd-patch` 差量拉取。
+/// 任何失败只记录 warn 日志，绝不阻断构建结果上报。
+async fn record_artifact_bases(
+    store: Arc<artifact_base_store::ArtifactBaseStore>,
+    manifest: &artifact_manifest::ArtifactManifest,
+    job_id: &str,
+) {
+    if manifest.project_id.is_empty() || manifest.artifacts.is_empty() {
+        return;
+    }
+    let project_id = manifest.project_id.clone();
+    let workspace = std::path::PathBuf::from(&manifest.workspace);
+    let items: Vec<(String, std::path::PathBuf, String, u64)> = manifest
+        .artifacts
+        .iter()
+        .filter_map(|item| {
+            let sha = item.sha256.as_ref()?;
+            Some((
+                item.name.clone(),
+                workspace.join(&item.relative_path),
+                sha.clone(),
+                item.size,
+            ))
+        })
+        .collect();
+    if items.is_empty() {
+        return;
+    }
+    let job_id_owned = job_id.to_string();
+    let join_res = tokio::task::spawn_blocking(move || {
+        for (name, path, sha256, size) in items {
+            match store.record_artifact(&project_id, &name, &sha256, &path, size) {
+                Ok(artifact_base_store::BaseRecordOutcome::Stored { hard_linked }) => {
+                    tracing::debug!(
+                        job_id = %job_id_owned,
+                        project_id = %project_id,
+                        artifact = %name,
+                        sha256 = %sha256,
+                        hard_linked,
+                        "产物已写入差量基线池"
+                    );
+                }
+                Ok(
+                    artifact_base_store::BaseRecordOutcome::Skipped
+                    | artifact_base_store::BaseRecordOutcome::AlreadyPresent,
+                ) => {}
+                Err(err) => {
+                    tracing::warn!(
+                        job_id = %job_id_owned,
+                        project_id = %project_id,
+                        artifact = %name,
+                        error = %err,
+                        "写入产物差量基线池失败（不影响构建结果与下载）"
+                    );
+                }
+            }
+        }
+    })
+    .await;
+    if let Err(err) = join_res {
+        tracing::warn!(job_id, error = %err, "写入产物差量基线池任务异常退出（不影响构建结果）");
+    }
 }
 
 /// 构建结束后使 manifest 内容 hash 失效（design/43 §4.2 S12）。读改写回 manifest.json；
@@ -517,7 +596,7 @@ async fn finalize_log_truncated(log: &mut JobLog<'_>) -> bool {
 async fn run_one(env: &ExecEnv<'_>, spec: &JobSpec, handle: &ActiveJobHandle) -> Option<JobResultOutcome> {
     // `max_artifact_bytes` 现在只有收尾用它（`finish_successful_build` 直接读 `env.max_artifact_bytes`），
     // 这里显式丢弃而不是用 `..` —— 把字段逐个列出来，将来给 `ExecEnv` 加字段时这一行会强制被看到。
-    let ExecEnv { mgr, runner_token, runner_id, workspace_root, log_dir, facts, max_artifact_bytes: _, max_log_bytes, timeouts, workspace_store, log_broadcast, sessions, proxy_advertise_addr, owner, ref executor } = *env;
+    let ExecEnv { mgr, runner_token, runner_id, workspace_root, log_dir, facts, max_artifact_bytes: _, max_log_bytes, timeouts, workspace_store, log_broadcast, sessions, proxy_advertise_addr, owner, ref executor, artifact_base_store: _ } = *env;
     let job_id = (*spec.job_id).clone();
     let execution_id = (*spec.execution_id).clone();
     let started_at = Instant::now();
@@ -1379,6 +1458,7 @@ pub(crate) mod tests {
             owner: crate::ownership::WorkspaceOwner::default(),
             log_broadcast: &log_broadcast,
             executor: std::sync::Arc::new(docker::DockerExecutor),
+            artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&workspace)),
         };
 
         // image tag 刻意起一个本机不可能存在的名字——ensure_image_present 会很快失败
@@ -1493,6 +1573,7 @@ pub(crate) mod tests {
             owner: crate::ownership::WorkspaceOwner::default(),
             log_broadcast: &log_broadcast,
             executor: std::sync::Arc::new(docker::DockerExecutor),
+            artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&workspace)),
         };
 
         // 同样是一个本机必然不存在的 image tag——`ensure_image_present` 会很快失败，
@@ -1639,6 +1720,7 @@ pub(crate) mod tests {
             log_broadcast: &log_broadcast,
             owner: crate::ownership::WorkspaceOwner::default(),
             executor: std::sync::Arc::new(docker::DockerExecutor),
+            artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&tmp.join("ws"))),
         };
 
         // dockerArgs.user = 当前测试进程身份：探针走"直接试写"主路径（euid == 容器 uid），
@@ -1778,6 +1860,7 @@ pub(crate) mod tests {
             owner: crate::ownership::WorkspaceOwner::default(),
             log_broadcast: &log_broadcast,
             executor: std::sync::Arc::new(docker::DockerExecutor),
+            artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&workspace)),
         };
 
         // `alpine:3.19` 是这台机器上真实缓存过的小镜像，`true` 是真实存在的可执行文件——
@@ -1913,6 +1996,7 @@ pub(crate) mod tests {
             owner: crate::ownership::WorkspaceOwner::default(),
             log_broadcast: &log_broadcast,
             executor: std::sync::Arc::new(docker::DockerExecutor),
+            artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&workspace_root)),
         };
 
         const REAL_TAG: &str = "wst_realtag00001";
@@ -2049,6 +2133,7 @@ pub(crate) mod tests {
             owner: crate::ownership::WorkspaceOwner::default(),
             log_broadcast: &log_broadcast,
             executor: std::sync::Arc::new(docker::DockerExecutor),
+            artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&workspace)),
         };
 
         let spec: JobSpec = serde_json::from_value(json!({
@@ -2178,6 +2263,7 @@ pub(crate) mod tests {
             owner,
             log_broadcast: &log_broadcast,
             executor: std::sync::Arc::new(docker::DockerExecutor),
+            artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&workspace)),
         };
 
         let spec: JobSpec = serde_json::from_value(json!({
@@ -2302,6 +2388,7 @@ pub(crate) mod tests {
             owner: crate::ownership::WorkspaceOwner::default(),
             log_broadcast: &log_broadcast,
             executor: std::sync::Arc::new(docker::DockerExecutor),
+            artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&workspace)),
         };
 
         const PROJECT_ID: &str = "prj_buildlockwiring1";
@@ -2552,6 +2639,7 @@ pub(crate) mod tests {
             owner: crate::ownership::WorkspaceOwner::default(),
             log_broadcast: &log_broadcast,
             executor,
+            artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&workspace)),
         };
 
         let mut raw_spec = json!({
@@ -3361,6 +3449,7 @@ pub(crate) mod tests {
             owner: crate::ownership::WorkspaceOwner::default(),
             log_broadcast: &log_broadcast,
             executor,
+            artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&workspace)),
         };
 
         let spec: JobSpec = serde_json::from_value(json!({

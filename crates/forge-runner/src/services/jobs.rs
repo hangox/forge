@@ -120,8 +120,11 @@ fn native_store_path(log_dir: &Path, job_id: &str, execution_id: &str) -> PathBu
 /// 产物下载的 service 返回：已打开的文件流 + adapter 组装响应需要的元数据。
 pub struct Artifact {
     pub file: tokio::fs::File,
+    pub path: PathBuf,
     pub name: String,
     pub size: u64,
+    pub project_id: String,
+    pub sha256: Option<String>,
 }
 
 pub struct JobDataService {
@@ -218,7 +221,36 @@ impl JobDataService {
             Err(err) => return Err(ServiceError::io(anyhow::Error::new(err).context("打开产物文件失败"))),
         };
 
-        Ok(Artifact { file, name: item.name.clone(), size: item.size })
+        Ok(Artifact {
+            file,
+            path,
+            name: item.name.clone(),
+            size: item.size,
+            project_id: manifest.project_id.clone(),
+            sha256: item.sha256.clone(),
+        })
+    }
+
+    /// 统一产物编码协商入口（HTTP 与 Iroh 共用）：把已鉴权打开的 `Artifact` 交给
+    /// `ArtifactCodec::prepare_artifact` 执行 `zstd-patch` / `zstd` / `identity` 决策。
+    pub async fn prepare_encoded_artifact(
+        &self,
+        artifact: Artifact,
+        req: &crate::exec::artifact_codec::ArtifactEncodingRequest,
+    ) -> Result<crate::exec::artifact_codec::EncodedArtifact, ServiceError> {
+        let source = crate::exec::artifact_codec::ArtifactSource {
+            file: artifact.file,
+            path: artifact.path,
+            name: artifact.name,
+            size: artifact.size,
+            project_id: artifact.project_id,
+            sha256: artifact.sha256,
+        };
+        self.ctx
+            .artifact_codec
+            .prepare_artifact(source, req)
+            .await
+            .map_err(ServiceError::io)
     }
 
     /// 同步文件快照：load → 鉴权 → 返回落盘形态（wire 转换在 `api/jobs.rs`）。
@@ -487,7 +519,7 @@ mod tests {
         JobDataService {
             ctx: Arc::new(ServiceContext {
                 runner_id: "run_test_jobs".into(),
-                workspace_store: Arc::new(crate::sync::WorkspaceStore::new(ws_root)),
+                workspace_store: Arc::new(crate::sync::WorkspaceStore::new(ws_root.clone())),
                 git_repos: Arc::new(crate::gitbase::GitRepoStore::new(repos_root)),
                 mgr: Arc::new(crate::mgr::ManagerClient::new("http://127.0.0.1:0")),
                 runner_token: Arc::new("tok_test".into()),
@@ -499,6 +531,7 @@ mod tests {
                     max_expanded_bytes: 10 * 1024 * 1024,
                 },
                 owner: WorkspaceOwner::default(),
+                artifact_codec: Arc::new(crate::exec::artifact_codec::ArtifactCodec::with_defaults(&ws_root)),
             }),
         }
     }
@@ -517,11 +550,13 @@ mod tests {
         let job_id = format!("job_cache_{}", std::process::id());
         let manifest_v1 = ArtifactManifest {
             job_secret: "js_1".into(),
+            project_id: "prj_cache".into(),
             workspace: ws_dir.to_string_lossy().into_owned(),
             artifacts: vec![ArtifactManifestItem {
                 name: "a.apk".into(),
                 relative_path: "a.apk".into(),
                 size: 12,
+                sha256: None,
             }],
         };
         persist(&log_dir, &job_id, &manifest_v1).await.unwrap();
@@ -542,11 +577,13 @@ mod tests {
         // 即使覆盖写出同一长度、同一秒 mtime 的新清单（tmp+rename 会替换 inode），指纹也必须立刻感知失效。
         let manifest_v2 = ArtifactManifest {
             job_secret: "js_1".into(),
+            project_id: "prj_cache".into(),
             workspace: ws_dir.to_string_lossy().into_owned(),
             artifacts: vec![ArtifactManifestItem {
                 name: "b.apk".into(),
                 relative_path: "b.apk".into(),
                 size: 19,
+                sha256: None,
             }],
         };
         persist(&log_dir, &job_id, &manifest_v2).await.unwrap();

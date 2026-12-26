@@ -17,6 +17,7 @@ pub mod sync;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::exec::artifact_codec::ArtifactCodec;
 use crate::exec::logs::LogBroadcastRegistry;
 use crate::gitbase::GitRepoStore;
 use crate::mgr::ManagerClient;
@@ -38,6 +39,8 @@ pub struct ServiceContext {
     /// workspace 属主（2026-08-28 生产缺陷修复）：所有落盘点 chown 的目标。
     /// `None/None`（runner.toml 未配 workspace_uid/gid）= no-op，行为与修复前完全一致。
     pub owner: crate::ownership::WorkspaceOwner,
+    /// 产物编码协商与差量 Spool 引擎（HTTP 与 Iroh 共用同一实例与信号量）。
+    pub artifact_codec: Arc<ArtifactCodec>,
 }
 
 /// 同步/构建的尺寸上限（docs/runner/04「尺寸限制的确切语义」）——从 `AppState` 的

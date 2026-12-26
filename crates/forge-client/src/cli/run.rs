@@ -2109,6 +2109,7 @@ async fn execute_plan(
                 let syncing_status_emitted = syncing_status_emitted.clone();
                 let sync_task_name = selected.task_name.clone();
                 let sync_variant_name = selected.variant_name.clone();
+                let sync_target_tags = selected.config.tags.clone();
                 let sync_variant_plugins = selected.variant_plugins.clone();
                 // `Emitter` 是 `Copy`（见 cli/output.rs 文档），move 进这个可能被重开循环多次
                 // 调用的 FnMut 闭包不会失效——每次调用各自拷贝一份，不是转移所有权。
@@ -2133,6 +2134,7 @@ async fn execute_plan(
                     let job_secret = job_secret.clone();
                     let sync_task_name = sync_task_name.clone();
                     let sync_variant_name = sync_variant_name.clone();
+                    let sync_target_tags = sync_target_tags.clone();
                     let sync_variant_plugins = sync_variant_plugins.clone();
                     report::meta::update(|m| {
                         m.workspace_transport_kind = Some(format!("{:?}", transport.kind()));
@@ -2151,6 +2153,7 @@ async fn execute_plan(
                         SyncPluginContext {
                             task_name: sync_task_name.as_deref(),
                             variant_name: sync_variant_name.as_deref(),
+                            target_tags: &sync_target_tags,
                             variant_plugins: Some(&sync_variant_plugins),
                         },
                     )
@@ -3071,6 +3074,24 @@ pub(crate) async fn sync_and_reserve_with_context(
     drop(progress_reporter);
     let stats = match sync_result {
         Ok(stats) => stats,
+        Err(SyncFailureWithReport { failure: SyncFailure::PlanFailed(message), materialization }) => {
+            tracing::warn!(stage = "sync", job_id = %job_id, reason = %message, "同步前插件 sync.plan 规划失败");
+            eprintln!("✕ 同步规划失败（sync.plan）: {message}");
+            record_sync_failure(sync_started.elapsed(), "SYNC_PLAN_FAILED");
+            let error_event = local_error_event(
+                Some(job_id),
+                "sync",
+                "SYNC_PLAN_FAILED",
+                &message,
+                ExitCode::LocalActionFailed,
+            );
+            return Ok(SyncAndReserveOutcome::Rejected {
+                sync_event: None,
+                materialization: Some(materialization),
+                error: Some(error_event),
+                code: ExitCode::LocalActionFailed,
+            });
+        }
         Err(SyncFailureWithReport { failure: SyncFailure::AuditDenied(message), materialization }) => {
             tracing::warn!(stage = "sync", job_id = %job_id, reason = %message, "同步安全审计被插件拒绝");
             eprintln!("✕ {message}");
@@ -3327,6 +3348,12 @@ fn create_build_request(
         .iter()
         .map(|cache| serde_json::json!({"volume": cache.volume, "path": cache.mount}))
         .collect();
+    // 双端产物编码能力握手（老 Client 100% 兼容，Manager 零改动）：若工程配置未显式声明
+    // `FORGE_CLIENT_ARTIFACT_ENCODINGS`，自动注入本客户端支持的编码列表（64 位 `zstd-patch,zstd`，
+    // 32 位 `zstd`）；若用户显式设置了该变量（例如空串用于灰度关闭），则尊重配置不覆盖。
+    let mut env = project.run.env.clone();
+    env.entry(forge_proto::artifact_encoding::FORGE_CLIENT_ARTIFACT_ENCODINGS_ENV.to_string())
+        .or_insert_with(|| forge_proto::artifact_encoding::default_supported_artifact_encodings().to_string());
     serde_json::from_value(serde_json::json!({
         "project": project.name,
         "command": command,
@@ -3360,7 +3387,7 @@ fn create_build_request(
         "config": {
             "mounts": mounts,
             "dockerArgs": docker_args,
-            "env": project.run.env,
+            "env": env,
             "sync": {"exclude": project.sync.exclude},
             "image": image,
             // 构建流量中继（#36）——`role` 不在这里声明，manager 侧 schema 对它有
@@ -5375,6 +5402,64 @@ mod tests {
         assert_eq!(value["submittedByHostname"], "mac-dev1");
         assert_eq!(value["transport"], "iroh");
         assert_eq!(value["clientEndpointId"], "ep_abc123");
+    }
+
+    #[test]
+    fn create_build_request_injects_client_artifact_encodings_unless_explicitly_set() {
+        let proj = project();
+        let image = serde_json::json!({"source": "registry", "image": "img:1"});
+
+        let req = create_build_request(
+            &proj,
+            &["true".to_string()],
+            vec![],
+            image.clone(),
+            Some("img:1".to_string()),
+            "wst_test",
+            None,
+            false,
+            None,
+            "iroh",
+            None,
+            &[],
+            &client_env(),
+        )
+        .unwrap();
+        let value = serde_json::to_value(&req).unwrap();
+        assert_eq!(
+            value["config"]["env"][forge_proto::artifact_encoding::FORGE_CLIENT_ARTIFACT_ENCODINGS_ENV],
+            forge_proto::artifact_encoding::default_supported_artifact_encodings(),
+            "未显式配置时必须自动注入客户端产物编码能力环境变量"
+        );
+
+        // 反证：用户显式设置了该环境变量（如空串或 identity 用于灰度关闭）时绝不覆盖。
+        let mut explicit_proj = project();
+        explicit_proj.run.env.insert(
+            forge_proto::artifact_encoding::FORGE_CLIENT_ARTIFACT_ENCODINGS_ENV.to_string(),
+            "identity".to_string(),
+        );
+        let req_explicit = create_build_request(
+            &explicit_proj,
+            &["true".to_string()],
+            vec![],
+            image,
+            Some("img:1".to_string()),
+            "wst_test",
+            None,
+            false,
+            None,
+            "iroh",
+            None,
+            &[],
+            &client_env(),
+        )
+        .unwrap();
+        let value_explicit = serde_json::to_value(&req_explicit).unwrap();
+        assert_eq!(
+            value_explicit["config"]["env"][forge_proto::artifact_encoding::FORGE_CLIENT_ARTIFACT_ENCODINGS_ENV],
+            "identity",
+            "显式配置的 FORGE_CLIENT_ARTIFACT_ENCODINGS 必须原样保留，不得被默认值覆盖"
+        );
     }
 
     /// 任务 4（2026-09-16）：六个**客户端环境诊断**字段必须真的进请求体，不是接了 schema

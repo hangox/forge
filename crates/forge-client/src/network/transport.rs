@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, anyhow};
 use async_trait::async_trait;
+use forge_proto::artifact_encoding::ArtifactEncoding;
 use forge_proto::cas_sync::{ChangesetMetaWire, ChangesetResponseWire};
 use forge_proto::data_plane::{DataOperation, LogStreamFrame};
 use forge_proto::generated::changeset_meta::ChangesetMeta;
@@ -215,6 +216,21 @@ pub trait RunnerTransport: Send + Sync {
         expected_sha256: &str,
     ) -> anyhow::Result<Result<DownloadOutcome, Rejected>>;
 
+    /// 支持编码协商（`zstd-patch` / `zstd` / `identity`）的整文件产物下载。
+    /// 默认委托 `download_artifact`，保持老实现与测试桩零改动兼容。
+    async fn download_artifact_with_options(
+        &self,
+        job_id: &str,
+        index: u64,
+        received: Option<&std::sync::atomic::AtomicU64>,
+        dest: &Path,
+        expected_sha256: &str,
+        _options: &ArtifactDownloadOptions<'_>,
+    ) -> anyhow::Result<Result<DownloadOutcome, Rejected>> {
+        self.download_artifact(job_id, index, received, dest, expected_sha256)
+            .await
+    }
+
     /// #57 APK 差量拉取——按字节区间（闭区间 `[start, end]`）取产物的一段。
     ///
     /// **返回值语义跟 HTTP Range 一致，也带着同一条"不可信就别用"的纪律**（见
@@ -249,12 +265,28 @@ pub enum RangeFetch {
     Unsupported,
 }
 
-/// 产物全量下载的观测结果——**实际接收的 payload 字节数**（design/20 §5.2：不能拿
-/// `artifact.size` 冒充，尤其是失败时只有部分字节）。`bytes_transferred` 是这次流式下载真正
-/// 写入 tmp 的字节数，成功时 = 完整产物字节，sha256 校验通过保证它跟权威大小一致。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// 产物下载编码协商参数（由 `pull::zstd_delta` 构造并经 HTTP / Iroh 传输层下发）。
+#[derive(Debug, Clone, Default)]
+pub struct ArtifactDownloadOptions<'a> {
+    /// 客户端接受的编码列表（例如 `"zstd-patch,zstd"` 或 `"zstd"`）；`None` 表示不协商。
+    pub accept_encoding: Option<&'a str>,
+    /// 本地基线文件 SHA-256（仅 `zstd-patch` 请求携带）。
+    pub base_sha256: Option<&'a str>,
+    /// 本地基线文件路径（当服务端返回 `zstd-patch` 时用于只读 mmap 还原）。
+    pub base_path: Option<&'a Path>,
+    /// 客户端支持的 zstd 最大窗口对数（默认 31 = 2 GiB）。
+    pub max_window_log: Option<u8>,
+}
+
+/// 产物全量/编码协商下载的观测结果——**实际接收的 wire 字节数**（design/20 §5.2：不能拿
+/// `artifact.size` 冒充，尤其是压缩传输或失败时只有部分字节）。
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DownloadOutcome {
     pub bytes_transferred: u64,
+    /// 服务端实际返回的编码（老 Runner 未返回编码头/字段时为 `ArtifactEncoding::Identity`）。
+    pub encoding: ArtifactEncoding,
+    /// 服务端附带的细粒度降级原因（仅用于本地诊断日志，绝不直接上报 Manager 6 值枚举）。
+    pub server_fallback_reason: Option<String>,
 }
 
 /// 产物下载 infra 失败的机器可判阶段（design/20 §3.2 的 item 级失败面）。transport 层只负责
@@ -266,19 +298,16 @@ pub enum DownloadFailureKind {
     Network,
     /// 本机 tmp 创建 / write / flush 失败。
     LocalDisk,
-    /// sha256 校验不过（字节收全了，但内容对不上）。
+    /// sha256 校验不过或压缩流解码/帧完整性失败。
     Integrity,
 }
 
-/// 产物下载 infra 失败——携带失败前已接收的部分字节与失败种类（design/20 §5.2「失败结果也带
-/// 已接收的部分字节」，§3.2「全量请求…网络/流中断 → item failed + partial bytes」）。
-/// `download_artifact` 在流中断/写盘失败/sha 不匹配时把它包进 `anyhow::Error`，调用方用
-/// `err.downcast_ref::<ArtifactDownloadError>()` 取出部分字节——不改变既有两层 `Result` 的
-/// 形状，只给错误链加一层可下转的事实。
+/// 产物下载 infra 失败——携带失败前已接收的部分字节、失败种类与当前传输编码。
 #[derive(Debug)]
 pub struct ArtifactDownloadError {
     pub bytes_received: u64,
     pub kind: DownloadFailureKind,
+    pub encoding: ArtifactEncoding,
     pub source: anyhow::Error,
 }
 
@@ -291,57 +320,6 @@ impl std::fmt::Display for ArtifactDownloadError {
 impl std::error::Error for ArtifactDownloadError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         Some(self.source.as_ref())
-    }
-}
-
-/// 统计写入字节数的 `AsyncWrite` 包装——Iroh 产物下载用它统计实际接收字节（design/20 §5.2）。
-/// 包在 `BufWriter` 外面：`request_fixed_into` 往里写多少，`written` 就累计多少，成功或流中断
-/// 之后都能读出来，不依赖"完整读完才算数"。
-///
-/// `progress` 是可选的**共享**计数器（`None` = 调用方不要进度）：与 `written` 在同一处累加，
-/// 供 `pull::progress` 的采样任务按秒读出。它只加不减，也不需要与 `written` 一致——`written`
-/// 是"这次写入的字节数"（失败结果要用它报部分字节），进度是"到目前为止累计收下的字节"。
-struct CountingWriter<'a, W> {
-    inner: W,
-    written: u64,
-    progress: Option<&'a std::sync::atomic::AtomicU64>,
-    hasher: sha2::Sha256,
-}
-
-impl<'a, W: tokio::io::AsyncWrite + Unpin> tokio::io::AsyncWrite for CountingWriter<'a, W> {
-    fn poll_write(
-        mut self: std::pin::Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
-        buf: &[u8],
-    ) -> std::task::Poll<std::io::Result<usize>> {
-        let this = &mut *self;
-        match std::pin::Pin::new(&mut this.inner).poll_write(cx, buf) {
-            std::task::Poll::Ready(Ok(n)) => {
-                this.written += n as u64;
-                if n > 0 {
-                    sha2::Digest::update(&mut this.hasher, &buf[..n]);
-                }
-                if let Some(progress) = this.progress {
-                    progress.fetch_add(n as u64, std::sync::atomic::Ordering::Relaxed);
-                }
-                std::task::Poll::Ready(Ok(n))
-            }
-            other => other,
-        }
-    }
-
-    fn poll_flush(
-        mut self: std::pin::Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
-    ) -> std::task::Poll<std::io::Result<()>> {
-        std::pin::Pin::new(&mut self.inner).poll_flush(cx)
-    }
-
-    fn poll_shutdown(
-        mut self: std::pin::Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
-    ) -> std::task::Poll<std::io::Result<()>> {
-        std::pin::Pin::new(&mut self.inner).poll_shutdown(cx)
     }
 }
 
@@ -369,6 +347,7 @@ where
             anyhow::Error::new(ArtifactDownloadError {
                 bytes_received: 0,
                 kind: DownloadFailureKind::LocalDisk,
+                encoding: ArtifactEncoding::Identity,
                 source: anyhow::Error::new(err).context(format!("创建产物目录失败: {}", parent.display())),
             })
         })?;
@@ -385,6 +364,7 @@ where
                 return Err(anyhow::Error::new(ArtifactDownloadError {
                     bytes_received: bytes,
                     kind: DownloadFailureKind::LocalDisk,
+                    encoding: ArtifactEncoding::Identity,
                     source: anyhow::Error::new(err).context(format!(
                         "产物落盘失败（{} → {}）",
                         tmp.display(),
@@ -482,6 +462,7 @@ struct JobLogsMeta {
 }
 
 /// `job.artifact` 的 metadata（13-01 §八：jobId + index + offset + length，length null 到 EOF）。
+/// 编码协商可选字段全部带 `skip_serializing_if`，不协商或 Range 拉取时与旧版线格式逐字节一致。
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct JobArtifactMeta {
@@ -489,6 +470,12 @@ struct JobArtifactMeta {
     index: usize,
     offset: u64,
     length: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    accept_encoding: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    base_sha256: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_window_log: Option<u8>,
 }
 
 /// #57 `fetch_artifact_range` 单次分片请求的防御上限——EOCD 尾窗（65557 字节）、中央目录、
@@ -732,61 +719,123 @@ impl RunnerTransport for IrohRunnerTransport {
         dest: &Path,
         expected_sha256: &str,
     ) -> anyhow::Result<Result<DownloadOutcome, Rejected>> {
-        use sha2::{Digest, Sha256};
-        use tokio::io::AsyncWriteExt;
+        self.download_artifact_with_options(
+            job_id,
+            index,
+            received,
+            dest,
+            expected_sha256,
+            &ArtifactDownloadOptions::default(),
+        )
+        .await
+    }
 
-        // 先写 tmp、校验通过后由 stage_via_tmp 原子 rename 到 dest——dest 上的旧产物
-        // 在这次下载彻底成功之前不会被打开（2026-08-28 0 字节产物事故的修复，见
-        // stage_via_tmp 文档）。
+    async fn download_artifact_with_options(
+        &self,
+        job_id: &str,
+        index: u64,
+        received: Option<&std::sync::atomic::AtomicU64>,
+        dest: &Path,
+        expected_sha256: &str,
+        options: &ArtifactDownloadOptions<'_>,
+    ) -> anyhow::Result<Result<DownloadOutcome, Rejected>> {
+        let meta = JobArtifactMeta {
+            job_id: job_id.to_string(),
+            index: index as usize,
+            offset: 0,
+            length: None,
+            accept_encoding: options.accept_encoding.map(str::to_string),
+            base_sha256: options.base_sha256.map(str::to_string),
+            max_window_log: options.max_window_log,
+        };
+
+        // 产物可能几百 MB~2 GiB，防御上限 8 GiB；先收 header + metadata 再按 encoding 决定解码器。
+        let (mut recv, body_len, resp_meta) = match self
+            .session
+            .request_fixed_stream(
+                DataOperation::JobArtifact,
+                &meta,
+                BodySource::Bytes(vec![]),
+                8 * 1024 * 1024 * 1024,
+            )
+            .await
+        {
+            Ok(Ok(stream)) => stream,
+            Ok(Err(rejected)) => return Ok(Err(rejected)),
+            Err(err) => {
+                return Err(anyhow::Error::new(ArtifactDownloadError {
+                    bytes_received: 0,
+                    kind: DownloadFailureKind::Network,
+                    encoding: ArtifactEncoding::Identity,
+                    source: err,
+                }));
+            }
+        };
+
+        let encoding = crate::pull::zstd_delta::parse_response_encoding(
+            resp_meta.get("encoding").and_then(|v| v.as_str()),
+        )
+        .map_err(|source| {
+            anyhow::Error::new(ArtifactDownloadError {
+                bytes_received: 0,
+                kind: DownloadFailureKind::Integrity,
+                encoding: ArtifactEncoding::Identity,
+                source,
+            })
+        })?;
+        let server_fallback_reason = resp_meta
+            .get("fallbackReason")
+            .and_then(|v| v.as_str())
+            .map(str::to_string);
+
+        // 先写 tmp、流式还原+校验全部通过后由 stage_via_tmp 原子 rename 到 dest——dest 上的旧产物
+        // 在这次下载彻底成功之前不会被打开。
         stage_via_tmp(dest, |tmp| async move {
-            let file = tokio::fs::File::create(&tmp).await.with_context(|| format!("创建产物文件失败: {}", tmp.display()))?;
-            // CountingWriter 包在 256 KiB BufWriter 外面：统计实际写入 tmp 的 payload 字节数
-            // （design/20 §5.2）并同步流式更新 Sha256，消除落盘后的二次全文件读盘与内存峰值。
-            let mut writer = CountingWriter {
-                inner: tokio::io::BufWriter::with_capacity(256 * 1024, file),
-                written: 0,
-                progress: received,
-                hasher: Sha256::new(),
-            };
-            let meta = JobArtifactMeta { job_id: job_id.to_string(), index: index as usize, offset: 0, length: None };
-            // 产物可能几百 MB（211MB APK），防御上限放宽到 8GiB。
-            // 失败（infra 或业务拒绝）时 tmp 的清理由 stage_via_tmp 统一做，这里不再各自补。
-            match self
-                .session
-                .request_fixed_into(
-                    DataOperation::JobArtifact,
-                    &meta,
-                    BodySource::Bytes(vec![]),
-                    8 * 1024 * 1024 * 1024,
-                    &mut writer,
-                )
-                .await
-            {
-                Ok(Ok(())) => {}
-                Ok(Err(rejected)) => return Ok(Err(rejected)),
-                Err(err) => {
-                    // 流中断——带上已接收的部分字节（design/20 §5.2「失败结果也带部分字节」）。
-                    return Err(anyhow::Error::new(ArtifactDownloadError {
-                        bytes_received: writer.written,
-                        kind: DownloadFailureKind::Network,
-                        source: err,
-                    }));
+            let mut sink = crate::pull::zstd_delta::StreamingArtifactSink::create(
+                &tmp,
+                dest,
+                encoding,
+                options.base_path,
+                expected_sha256,
+                received,
+            )
+            .await?;
+
+            let mut remaining = body_len;
+            let mut buf = vec![0u8; 64 * 1024];
+            while remaining > 0 {
+                let to_read = remaining.min(buf.len() as u64) as usize;
+                match recv.read(&mut buf[..to_read]).await {
+                    Ok(None) => {
+                        return Err(
+                            sink.abort_with_network_error(anyhow!(
+                                "Iroh 产物响应流提前结束（剩余 {remaining} 字节）"
+                            ))
+                            .await,
+                        );
+                    }
+                    Ok(Some(0)) => continue,
+                    Ok(Some(n)) => {
+                        remaining -= n as u64;
+                        sink.write_chunk(&buf[..n]).await?;
+                    }
+                    Err(err) => {
+                        return Err(
+                            sink.abort_with_network_error(
+                                anyhow::Error::new(err).context("读取 Iroh 产物响应流失败"),
+                            )
+                            .await,
+                        );
+                    }
                 }
             }
-            if let Err(err) = writer.flush().await {
-                return Err(anyhow::Error::new(err).context(format!("flush 产物文件失败: {}", tmp.display())));
-            }
-            let CountingWriter { inner, written, hasher, .. } = writer;
-            drop(inner);
 
-            let actual: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
-            if actual != expected_sha256 {
-                return Err(anyhow!(
-                    "产物 sha256 校验失败（本次下载已丢弃，未影响 {} 上的已有文件）：期望 {expected_sha256}，实际 {actual}",
-                    dest.display()
-                ));
-            }
-            Ok(Ok(DownloadOutcome { bytes_transferred: written }))
+            let bytes_transferred = sink.finish().await?;
+            Ok(Ok(DownloadOutcome {
+                bytes_transferred,
+                encoding,
+                server_fallback_reason,
+            }))
         })
         .await
     }
@@ -803,7 +852,15 @@ impl RunnerTransport for IrohRunnerTransport {
             // `end < start`——调用方传了一个空/倒转的区间，不是一个我们能满足的请求。
             return Ok(Ok(RangeFetch::Unsupported));
         };
-        let meta = JobArtifactMeta { job_id: job_id.to_string(), index: index as usize, offset: start, length: Some(length) };
+        let meta = JobArtifactMeta {
+            job_id: job_id.to_string(),
+            index: index as usize,
+            offset: start,
+            length: Some(length),
+            accept_encoding: None,
+            base_sha256: None,
+            max_window_log: None,
+        };
         let (bytes, metadata) = match self
             .session
             .request_fixed_raw(DataOperation::JobArtifact, &meta, BodySource::Bytes(vec![]), ARTIFACT_RANGE_MAX_BYTES)
@@ -1719,5 +1776,246 @@ mod tests {
 
         let _ = client_done_tx.send(());
         runner.await.unwrap();
+    }
+
+    /// Iroh 数据面 `download_artifact_with_options` 端到端测试：
+    /// 覆盖 `zstd-patch`（+17 KiB 错位）、`zstd` 全量、老 Runner 无 `encoding` 字段兼容，
+    /// 以及损坏 `zstd-patch` 返回 `Integrity + ZstdPatch` 且不破坏已有 `dest`。
+    #[tokio::test]
+    async fn iroh_download_artifact_with_options_supports_zstd_patch_full_legacy_and_corrupt_patch() {
+        use std::io::Write as _;
+        use forge_proto::artifact_encoding::{
+            compute_patch_window_log, select_patch_compression_level, supports_zstd_patch,
+        };
+        use zstd::zstd_safe::CParameter;
+
+        let dir = std::env::temp_dir().join(format!(
+            "forge-iroh-zstd-dl-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // 构造 2 MiB 伪随机基线 + 头部插入 17 KiB 错位的新产物
+        let mut base_bytes = vec![0u8; 2 * 1024 * 1024];
+        let mut s: u64 = 0x9988_7766_5544_3322;
+        for chunk in base_bytes.chunks_exact_mut(8) {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            chunk.copy_from_slice(&s.to_le_bytes());
+        }
+        let mut new_bytes = Vec::with_capacity(base_bytes.len() + 17 * 1024);
+        new_bytes.extend(std::iter::repeat_n(b'Q', 17 * 1024));
+        new_bytes.extend_from_slice(&base_bytes);
+
+        let base_path = dir.join("base.tar");
+        std::fs::write(&base_path, &base_bytes).unwrap();
+        let base_sha = sha256_hex(&base_bytes);
+        let new_sha = sha256_hex(&new_bytes);
+
+        let patch_wire = {
+            let wlog = compute_patch_window_log(base_bytes.len() as u64, new_bytes.len() as u64);
+            let level = select_patch_compression_level(base_bytes.len() as u64);
+            let mut out = Vec::new();
+            let mut enc = zstd::stream::write::Encoder::with_ref_prefix(&mut out, level, &base_bytes).unwrap();
+            enc.set_parameter(CParameter::EnableLongDistanceMatching(true)).unwrap();
+            enc.set_parameter(CParameter::WindowLog(wlog as u32)).unwrap();
+            enc.set_parameter(CParameter::ChecksumFlag(true)).unwrap();
+            enc.write_all(&new_bytes).unwrap();
+            enc.finish().unwrap();
+            out
+        };
+        let full_wire = zstd::stream::encode_all(&new_bytes[..], 3).unwrap();
+        let corrupt_patch_wire = vec![0x28, 0xb5, 0x2f, 0xfd, 0xff, 0x00, 0xde, 0xad];
+
+        let (client_conn, runner_conn, client_ep, runner_ep) = connect_pair().await;
+        let (done_tx, done_rx) = tokio::sync::oneshot::channel::<()>();
+
+        let patch_wire_srv = patch_wire.clone();
+        let full_wire_srv = full_wire.clone();
+        let new_bytes_srv = new_bytes.clone();
+        let corrupt_srv = corrupt_patch_wire.clone();
+        let base_sha_srv = base_sha.clone();
+
+        let runner = tokio::spawn(async move {
+            // 连续处理 4 条流：index 0 = zstd-patch，1 = zstd，2 = legacy(无 encoding)，3 = 损坏 zstd-patch
+            for expected_idx in 0usize..4 {
+                let (mut os, mut or) = runner_conn.accept_bi().await.unwrap();
+                let h: DataRequestHeader = read_json_frame(&mut or).await.unwrap();
+                assert_eq!(h.operation, DataOperation::JobArtifact);
+                assert_eq!(h.metadata["index"].as_u64(), Some(expected_idx as u64));
+
+                let (meta, payload): (serde_json::Value, &[u8]) = match expected_idx {
+                    0 => {
+                        assert_eq!(h.metadata["acceptEncoding"].as_str(), Some("zstd-patch,zstd"));
+                        assert_eq!(h.metadata["baseSha256"].as_str(), Some(base_sha_srv.as_str()));
+                        assert_eq!(h.metadata["maxWindowLog"].as_u64(), Some(31));
+                        (
+                            serde_json::json!({
+                                "totalSize": new_bytes_srv.len(),
+                                "offset": 0,
+                                "encoding": "zstd-patch",
+                            }),
+                            &patch_wire_srv,
+                        )
+                    }
+                    1 => {
+                        assert_eq!(h.metadata["acceptEncoding"].as_str(), Some("zstd"));
+                        (
+                            serde_json::json!({
+                                "totalSize": new_bytes_srv.len(),
+                                "offset": 0,
+                                "encoding": "zstd",
+                            }),
+                            &full_wire_srv,
+                        )
+                    }
+                    2 => {
+                        // 模拟老 Runner：忽略 acceptEncoding，响应 metadata 不含 encoding 字段
+                        (
+                            serde_json::json!({
+                                "totalSize": new_bytes_srv.len(),
+                                "offset": 0,
+                            }),
+                            &new_bytes_srv,
+                        )
+                    }
+                    3 => (
+                        serde_json::json!({
+                            "totalSize": new_bytes_srv.len(),
+                            "offset": 0,
+                            "encoding": "zstd-patch",
+                        }),
+                        &corrupt_srv,
+                    ),
+                    _ => unreachable!(),
+                };
+                write_json_frame(
+                    &mut os,
+                    &DataResponseHeader {
+                        request_id: h.request_id,
+                        status: ResponseStatus::Ok,
+                        mode: ResponseMode::Fixed,
+                        body_length: Some(payload.len() as u64),
+                        code: None,
+                        message: None,
+                        metadata: meta,
+                    },
+                )
+                .await
+                .unwrap();
+                os.write_all(payload).await.unwrap();
+                os.finish().unwrap();
+            }
+            let _ = done_rx.await;
+        });
+
+        let session = IrohSession::new_for_test(client_conn, HashSet::from([DataOperation::JobArtifact]));
+        let transport = IrohRunnerTransport::new("run_test", session);
+
+        // Case 0: zstd-patch
+        let dest0 = dir.join("out0.tar");
+        if supports_zstd_patch() {
+            let outcome = transport
+                .download_artifact_with_options(
+                    "job_zstd",
+                    0,
+                    None,
+                    &dest0,
+                    &new_sha,
+                    &ArtifactDownloadOptions {
+                        accept_encoding: Some("zstd-patch,zstd"),
+                        base_sha256: Some(&base_sha),
+                        base_path: Some(&base_path),
+                        max_window_log: Some(31),
+                    },
+                )
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(outcome.encoding, ArtifactEncoding::ZstdPatch);
+            assert_eq!(outcome.bytes_transferred, patch_wire.len() as u64);
+            assert_eq!(std::fs::read(&dest0).unwrap(), new_bytes);
+        }
+
+        // Case 1: zstd full
+        let dest1 = dir.join("out1.tar");
+        let outcome1 = transport
+            .download_artifact_with_options(
+                "job_zstd",
+                1,
+                None,
+                &dest1,
+                &new_sha,
+                &ArtifactDownloadOptions {
+                    accept_encoding: Some("zstd"),
+                    base_sha256: None,
+                    base_path: None,
+                    max_window_log: Some(31),
+                },
+            )
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(outcome1.encoding, ArtifactEncoding::Zstd);
+        assert_eq!(outcome1.bytes_transferred, full_wire.len() as u64);
+        assert_eq!(std::fs::read(&dest1).unwrap(), new_bytes);
+
+        // Case 2: 老 Runner（无 encoding 字段）
+        let dest2 = dir.join("out2.tar");
+        let outcome2 = transport
+            .download_artifact_with_options(
+                "job_zstd",
+                2,
+                None,
+                &dest2,
+                &new_sha,
+                &ArtifactDownloadOptions {
+                    accept_encoding: Some("zstd"),
+                    base_sha256: None,
+                    base_path: None,
+                    max_window_log: Some(31),
+                },
+            )
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(outcome2.encoding, ArtifactEncoding::Identity);
+        assert_eq!(outcome2.bytes_transferred, new_bytes.len() as u64);
+        assert_eq!(std::fs::read(&dest2).unwrap(), new_bytes);
+
+        // Case 3: 损坏 zstd-patch -> 返回 Integrity + ZstdPatch，且不破坏已有 dest3
+        let dest3 = dir.join("out3.tar");
+        std::fs::write(&dest3, b"existing-good-dest").unwrap();
+        let err = transport
+            .download_artifact_with_options(
+                "job_zstd",
+                3,
+                None,
+                &dest3,
+                &new_sha,
+                &ArtifactDownloadOptions {
+                    accept_encoding: Some("zstd-patch,zstd"),
+                    base_sha256: Some(&base_sha),
+                    base_path: Some(&base_path),
+                    max_window_log: Some(31),
+                },
+            )
+            .await
+            .unwrap_err();
+        let dl_err = err.downcast_ref::<ArtifactDownloadError>().unwrap();
+        assert_eq!(dl_err.kind, DownloadFailureKind::Integrity);
+        assert_eq!(dl_err.encoding, ArtifactEncoding::ZstdPatch);
+        assert_eq!(std::fs::read(&dest3).unwrap(), b"existing-good-dest");
+
+        let _ = done_tx.send(());
+        runner.await.unwrap();
+        client_ep.close().await;
+        runner_ep.close().await;
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -6,12 +6,14 @@ use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
 use anyhow::{Context, Result, anyhow, bail};
+use forge_proto::cas_sync::CasWireEncoding;
 use forge_proto::plugin_runtime::CommandShimSnapshot;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio_util::sync::CancellationToken;
 
 use crate::cli::output::Emitter;
+use crate::config::SyncEngineMode;
 use crate::hooks::context::ArtifactRef;
 use crate::ide::events::{IdeEvent, LogEvent, LogStream};
 
@@ -74,7 +76,11 @@ fn default_proto_v1() -> u32 {
     1
 }
 
-// ── FPP v2 五大 Capability 强类型契约 ──────────────────────────────────────────
+// ── FPP v2 六大 Capability 强类型契约 ──────────────────────────────────────────
+
+fn is_slice_empty<T>(slice: &[T]) -> bool {
+    slice.is_empty()
+}
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -105,6 +111,77 @@ pub struct RouteGuardResponse {
     pub reason: Option<String>,
     #[serde(default)]
     pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncPlanRequest<'a> {
+    pub protocol_version: u32,
+    pub plugin_name: &'a str,
+    pub project_root: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub task_name: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub variant_name: Option<&'a str>,
+    #[serde(skip_serializing_if = "is_slice_empty")]
+    pub target_tags: &'a [String],
+    pub options: &'a BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PluginCasEncoding {
+    Zstd,
+    Identity,
+}
+
+impl PluginCasEncoding {
+    pub fn into_wire(self) -> CasWireEncoding {
+        match self {
+            Self::Zstd => CasWireEncoding::Zstd,
+            Self::Identity => CasWireEncoding::Identity,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Zstd => "zstd",
+            Self::Identity => "identity",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DirectoryCachePolicy {
+    Auto,
+    Disabled,
+}
+
+impl DirectoryCachePolicy {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Disabled => "disabled",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncPlanResponse {
+    #[serde(default)]
+    pub extra_excludes: Vec<String>,
+    #[serde(default)]
+    pub sync_engine: Option<SyncEngineMode>,
+    #[serde(default)]
+    pub cas_encoding: Option<PluginCasEncoding>,
+    #[serde(default)]
+    pub zstd_level: Option<i32>,
+    #[serde(default)]
+    pub directory_cache: Option<DirectoryCachePolicy>,
+    #[serde(default)]
+    pub notes: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -259,6 +336,17 @@ pub async fn execute_plugin_collect(
     project_root: &Path,
     options: &BTreeMap<String, serde_json::Value>,
 ) -> Result<Vec<CommandShimSnapshot>> {
+    execute_plugin_collect_with_args(bin_path, &[], plugin_name, project_root, options).await
+}
+
+/// 同 [`execute_plugin_collect`]，支持附带 `ResolvedPluginExec.base_args`（保持与 `manifest` 探测调用形态对称）。
+pub async fn execute_plugin_collect_with_args(
+    program: &Path,
+    base_args: &[String],
+    plugin_name: &str,
+    project_root: &Path,
+    options: &BTreeMap<String, serde_json::Value>,
+) -> Result<Vec<CommandShimSnapshot>> {
     let req_bytes = serde_json::to_vec(&PluginV1CollectRequest {
         protocol_version: 1,
         plugin_name,
@@ -267,8 +355,9 @@ pub async fn execute_plugin_collect(
     })
     .context("序列化插件 stdin 请求失败")?;
 
-    let mut cmd = tokio::process::Command::new(bin_path);
-    cmd.arg("collect")
+    let mut cmd = tokio::process::Command::new(program);
+    cmd.args(base_args)
+        .arg("collect")
         .current_dir(project_root)
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
@@ -280,7 +369,7 @@ pub async fn execute_plugin_collect(
 
     let mut child = cmd
         .spawn()
-        .with_context(|| format!("启动插件进程失败: {}", bin_path.display()))?;
+        .with_context(|| format!("启动插件进程失败: {}", program.display()))?;
     let pid = child.id();
 
     let mut stdin = child.stdin.take().context("无法获取插件 stdin 管道")?;

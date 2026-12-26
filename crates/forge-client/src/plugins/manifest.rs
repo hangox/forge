@@ -30,11 +30,13 @@ pub const MANIFEST_MAX_TIMEOUT: Duration = Duration::from_secs(10);
 pub const MANIFEST_MAX_STDOUT_BYTES: usize = 64 * 1024;
 pub const MANIFEST_MAX_STDERR_BYTES: usize = 16 * 1024;
 
-/// FPP v2 五大正交 Capability（docs/design/48 §4.1）。
+/// FPP v2 六大正交 Capability（docs/design/48 §4.1）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum PluginCapability {
     #[serde(rename = "route.guard")]
     RouteGuard,
+    #[serde(rename = "sync.plan")]
+    SyncPlan,
     #[serde(rename = "sync.audit")]
     SyncAudit,
     #[serde(rename = "shim.collect")]
@@ -49,6 +51,7 @@ impl PluginCapability {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::RouteGuard => "route.guard",
+            Self::SyncPlan => "sync.plan",
             Self::SyncAudit => "sync.audit",
             Self::ShimCollect => "shim.collect",
             Self::ArtifactProcess => "artifact.process",
@@ -61,6 +64,13 @@ impl PluginCapability {
     pub fn limits(self) -> CapabilityBudget {
         match self {
             Self::RouteGuard => CapabilityBudget {
+                default_timeout_secs: 10,
+                max_timeout_secs: 30,
+                max_stdout_bytes: 256 * 1024,
+                max_stderr_tail_bytes: 64 * 1024,
+                max_stderr_line_bytes: 4 * 1024,
+            },
+            Self::SyncPlan => CapabilityBudget {
                 default_timeout_secs: 10,
                 max_timeout_secs: 30,
                 max_stdout_bytes: 256 * 1024,
@@ -595,6 +605,13 @@ mod tests {
             Duration::from_secs(15),
             "未在 manifest 声明时采用默认 15s"
         );
+        assert_eq!(PluginCapability::SyncPlan.as_str(), "sync.plan");
+        let sp_budget = PluginCapability::SyncPlan.limits();
+        assert_eq!(sp_budget.default_timeout_secs, 10);
+        assert_eq!(sp_budget.max_timeout_secs, 30);
+        assert_eq!(sp_budget.max_stdout_bytes, 256 * 1024);
+        assert_eq!(sp_budget.max_stderr_tail_bytes, 64 * 1024);
+        assert_eq!(sp_budget.max_stderr_line_bytes, 4 * 1024);
     }
 
     #[test]

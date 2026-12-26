@@ -47,12 +47,13 @@ filetime = "0.2"
 # reqwest 生态的传递依赖（Cargo.lock 里已有 0.10.x），这里显式声明成直接依赖。
 rand = "0.10"
 # full 端点的 `Content-Encoding: zstd` 支持（docs/runner/04「全量 tar」，client/03 默认对
-# 全量 tar 开低档 zstd 压缩）。用同步阻塞版 API（`zstd::stream::decode_all`）而不是
-# `async-compression` 的异步流式解码器：full 请求体已经先被完整读进内存（跟 changeset 的
-# tar part 同一个模式，受 `max_sync_bytes` 上限约束），既然已经整体在内存里、且解压这一步
-# 本来就要放进 `spawn_blocking`（tar 展开是阻塞 IO），再引入一整套异步解压管线只会增加
-# 复杂度而没有实际收益。
-zstd = "0.13"
+# 全量 tar 开低档 zstd 压缩），以及通用产物 `zstd` 全量压缩与 `zstd-patch` 差量编码
+# （`exec/artifact_codec.rs`）。启用 `zstdmt` feature 以支持大产物 `zstd` 全量多线程压缩
+# （无需依赖外部 `zstd` 二进制，由静态链接的 libzstd 直接提供 `CCtx::ref_prefix` / LDM / `WindowLog(31)`）。
+zstd = { version = "0.13", features = ["zstdmt"] }
+# 产物 `zstd-patch` 差量编码只读映射大体积基线文件（最高 1.8 GiB，如 iOS `.app.tar`/`.xcarchive.tar`）
+# 作为 `CCtx::ref_prefix` 的零拷贝字节视图，避免把 GiB 级基线整读进进程堆内存导致 OOM。
+memmap2 = "0.9"
 # 产物下载端点（`GET /v1/jobs/:id/artifacts/:index`，docs/runner/02）流式返回文件——
 # `ReaderStream` 把 `tokio::fs::File` 包成 `Stream<Item=io::Result<Bytes>>` 喂给
 # `axum::body::Body::from_stream`，211MB 的 APK 不整读进内存（文档原话就是点名这个 crate）。

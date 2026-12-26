@@ -193,7 +193,10 @@ pub fn image_tag(image: &JobSpecImage) -> &str {
 ///
 /// 仍然用 `.output()` 把 docker 自己的 stderr 原样带回来拼进错误信息——**不猜测/不分类
 /// 具体原因**，调用方把这段文本原样落进 job 日志（见 `exec/mod.rs::run_one`）。
-pub async fn ensure_image_present(image: &JobSpecImage) -> Result<()> {
+pub async fn ensure_image_present(
+    image: &JobSpecImage,
+    pull_timeout: std::time::Duration,
+) -> Result<()> {
     // 🔴 2026-09-07 加（docs/design/26 backlog①）：`JobSpecImage::None` 表示这个 job
     // 根本没有声明镜像——host executor 的 job 会长这样（`exec/host.rs` 从不读 `spec.image`），
     // 但如果这类 job 被错误地调度到了一台 docker runner 上（tags 配置错误，见准则3：
@@ -236,7 +239,9 @@ pub async fn ensure_image_present(image: &JobSpecImage) -> Result<()> {
             "{inspect_failure}——镜像本机不存在，且这个 source 的自动准备（build/load）T10 未实现，\
              需要预先 docker build/load 好（见 docs/runner/03「镜像准备」）"
         )),
-        ImageAbsenceAction::TryPull { registry_ref } => pull_and_tag(registry_ref, tag).await,
+        ImageAbsenceAction::TryPull { registry_ref } => {
+            pull_and_tag(registry_ref, tag, pull_timeout).await
+        }
     }
 }
 
@@ -283,33 +288,34 @@ fn decide_image_absence_action(
     }
 }
 
-/// pull 超时上限——一个卡死的 pull 比一次快速失败更糟：它会一直占着这个执行槽位，
-/// 挡住这台 runner 上其它本可以正常跑的构建。10 分钟是"给大镜像留够时间，但绝不无限挂着"
-/// 之间的一个保守取值，没有配置项——真出现"镜像大到 10 分钟拉不完"的场景再按需调整。
-const IMAGE_PULL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(600);
-
-/// 执行 `docker pull {registry_ref}`，成功后如果本地期望的 `tag` 跟 `registry_ref` 不是
-/// 同一个字符串，再 `docker tag registry_ref tag`，让随后同一个 job 里的 `docker image
-/// inspect {tag}` / `docker run {tag}` 都能找到刚拉下来的镜像。当前 client 对 registry
-/// source 总是让 `image`/`tag` 取同一个字符串（`forge-client` cli/run.rs 的
+/// 执行 `docker pull {registry_ref}`（超时上限由 `runner.toml [limits].image_pull_timeout_secs` 配置，
+/// 默认 1200s），成功后如果本地期望的 `tag` 跟 `registry_ref` 不是同一个字符串，再 `docker tag registry_ref tag`，
+/// 让随后同一个 job 里的 `docker image inspect {tag}` / `docker run {tag}` 都能找到刚拉下来的镜像。
+/// 当前 client 对 registry source 总是让 `image`/`tag` 取同一个字符串（`forge-client` cli/run.rs 的
 /// `image_request`），这一步在今天是 no-op；不假设它们永远相等是为了不在协议未来演进
 /// （tag 变成内容 hash）时静默失效。
-async fn pull_and_tag(registry_ref: &str, tag: &str) -> Result<()> {
+async fn pull_and_tag(
+    registry_ref: &str,
+    tag: &str,
+    pull_timeout: std::time::Duration,
+) -> Result<()> {
     tracing::info!(
         registry_ref,
         tag,
+        timeout_secs = pull_timeout.as_secs(),
         "镜像本机不存在，来源是 registry，尝试 docker pull"
     );
 
     let pull = tokio::time::timeout(
-        IMAGE_PULL_TIMEOUT,
+        pull_timeout,
         Command::new("docker").args(["pull", registry_ref]).output(),
     )
     .await
     .map_err(|_| {
         anyhow!(
-            "docker pull {registry_ref} 超过 {}s 未完成，已放弃——镜像可能过大或 registry 不可达",
-            IMAGE_PULL_TIMEOUT.as_secs()
+            "docker pull {registry_ref} 超过 {}s 未完成，已放弃——镜像可能过大或 registry 不可达；\
+             可通过 runner.toml [limits].image_pull_timeout_secs 调整上限（大镜像建议上线前预热）",
+            pull_timeout.as_secs()
         )
     })?
     .context(
@@ -995,6 +1001,10 @@ pub fn build_run_spec_with_sandbox(
         ("FORGE_MEMORY_MB", facts.memory_mb.clone()),
         ("FORGE_JOB_ID", job_id.to_string()),
         ("FORGE_PROJECT", (*spec.project).clone()),
+        (
+            forge_proto::artifact_encoding::FORGE_RUNNER_ARTIFACT_ENCODINGS_ENV,
+            forge_proto::artifact_encoding::default_supported_artifact_encodings().to_string(),
+        ),
     ] {
         out.env.push((k.to_string(), v));
     }
@@ -2085,18 +2095,25 @@ mod tests {
         // 迭代序，抽取前就不确定；逐元素比对会得到一个间歇性失败的测试，而那种测试会被
         // 当成"环境不稳定"放过去（本仓库最忌讳的那类）。
         env.sort();
+        let mut expected_env = vec![
+            "A=1".to_string(),
+            "B=2/4096".to_string(),
+            "FORGE_CPUS=2".to_string(),
+            "FORGE_CPUSET=0-1".to_string(),
+            "FORGE_JOB_ID=job_16".to_string(),
+            "FORGE_MEMORY_MB=4096".to_string(),
+            "FORGE_PROJECT=prj/x".to_string(),
+            format!(
+                "{}={}",
+                forge_proto::artifact_encoding::FORGE_RUNNER_ARTIFACT_ENCODINGS_ENV,
+                forge_proto::artifact_encoding::default_supported_artifact_encodings()
+            ),
+        ];
+        expected_env.sort();
         assert_eq!(
             env,
-            vec![
-                "A=1",
-                "B=2/4096",
-                "FORGE_CPUS=2",
-                "FORGE_CPUSET=0-1",
-                "FORGE_JOB_ID=job_16",
-                "FORGE_MEMORY_MB=4096",
-                "FORGE_PROJECT=prj/x",
-            ],
-            "env 集合必须与抽取前一致（含 FORGE_ 变量的展开结果）"
+            expected_env,
+            "env 集合必须与抽取前一致（含 FORGE_ 变量展开结果与产物编码能力声明）"
         );
     }
 
@@ -2164,7 +2181,12 @@ mod tests {
         )
         .to_docker_run_args();
 
-        // 整条逐元素。binds 块（两条 -v）必须在 env 块（5 条 FORGE_*）**之前**——
+        let expected_runner_encodings_arg = format!(
+            "{}={}",
+            forge_proto::artifact_encoding::FORGE_RUNNER_ARTIFACT_ENCODINGS_ENV,
+            forge_proto::artifact_encoding::default_supported_artifact_encodings()
+        );
+        // 整条逐元素。binds 块（两条 -v）必须在 env 块（6 条 FORGE_*）**之前**——
         // 这一条就是上面两条断言看不见的那条性质。
         assert_eq!(
             args,
@@ -2193,6 +2215,8 @@ mod tests {
                 "FORGE_JOB_ID=job_16",
                 "-e",
                 "FORGE_PROJECT=prj/x",
+                "-e",
+                expected_runner_encodings_arg.as_str(),
                 // #15（2026-09-12）有意新增，追加在末尾——见上一条测试里的说明。
                 "--label",
                 "forge.runner=run_labeltest000001",
@@ -2327,7 +2351,11 @@ mod tests {
         let tag: JobSpecImageTag = local_tag_str.parse().unwrap();
         let spec = JobSpecImage::Registry { image, tag };
 
-        let result = ensure_image_present(&spec).await;
+        let result = ensure_image_present(
+            &spec,
+            std::time::Duration::from_secs(crate::exec::timeout::DEFAULT_IMAGE_PULL_TIMEOUT_SECS),
+        )
+        .await;
         assert!(result.is_ok(), "pull+tag 应该成功，实际: {result:?}");
 
         let inspect_after = Command::new("docker")
@@ -2364,8 +2392,11 @@ mod tests {
         let tag: JobSpecImageTag = bogus_ref.parse().unwrap(); // image==tag，走不到 docker tag 那一步
         let spec = JobSpecImage::Registry { image, tag };
 
-        let err = ensure_image_present(&spec)
-            .await
+        let err = ensure_image_present(
+            &spec,
+            std::time::Duration::from_secs(crate::exec::timeout::DEFAULT_IMAGE_PULL_TIMEOUT_SECS),
+        )
+        .await
             .expect_err("拉一个不存在的 registry 主机应该失败");
         let msg = err.to_string();
         assert!(

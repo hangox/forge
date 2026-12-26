@@ -91,7 +91,8 @@ struct JobLogsMeta {
 }
 
 /// `job.artifact` 的 metadata：`{jobId, index, offset, length}`（13-01 §8.2，offset 默认 0、
-/// length null 表示到 EOF）。
+/// length null 表示到 EOF）。可选编码协商字段（`acceptEncoding`/`baseSha256`/`maxWindowLog`）
+/// 带 `#[serde(default)]`，老 Client 不发时保持原样零影响。
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct JobArtifactMeta {
@@ -100,6 +101,12 @@ struct JobArtifactMeta {
     #[serde(default)]
     offset: u64,
     length: Option<u64>,
+    #[serde(default)]
+    accept_encoding: Option<String>,
+    #[serde(default)]
+    base_sha256: Option<String>,
+    #[serde(default)]
+    max_window_log: Option<u8>,
 }
 
 /// 校验 metadata 自报的 project 与 capability 一致（13-01 §八权威来源优先级：不一致立即拒绝）。
@@ -400,6 +407,58 @@ async fn respond_artifact<W: AsyncWrite + Unpin, R: AsyncRead + AsyncSeek + Unpi
         send.write_all(&buf[..n])
             .await
             .map_err(|e| SessionError::new(DataErrorCode::Internal, format!("写产物 body 失败: {e}")))?;
+        remaining -= n as u64;
+    }
+    Ok(())
+}
+
+/// 编码协商后的 Fixed raw 响应（整文件传输，精确 `body_length = encoded.wire_size`）。
+async fn respond_encoded_artifact<W: AsyncWrite + Unpin>(
+    send: &mut W,
+    request_id: &str,
+    mut encoded: crate::exec::artifact_codec::EncodedArtifact,
+) -> Result<(), SessionError> {
+    let mut metadata = serde_json::json!({
+        "totalSize": encoded.raw_size,
+        "offset": 0,
+        "encoding": encoded.encoding.as_str(),
+    });
+    if let Some(reason) = encoded.fallback_reason {
+        metadata["fallbackReason"] = serde_json::Value::String(reason.to_string());
+    }
+    let header = DataResponseHeader {
+        request_id: request_id.to_string(),
+        status: ResponseStatus::Ok,
+        mode: ResponseMode::Fixed,
+        body_length: Some(encoded.wire_size),
+        code: None,
+        message: None,
+        metadata,
+    };
+    write_json_frame(send, &header)
+        .await
+        .map_err(|e| SessionError::new(DataErrorCode::Internal, format!("写编码产物 Fixed 响应 header 失败: {e}")))?;
+
+    encoded
+        .file
+        .seek(std::io::SeekFrom::Start(0))
+        .await
+        .map_err(|e| SessionError::new(DataErrorCode::Internal, format!("seek 编码产物文件失败: {e}")))?;
+    let mut remaining = encoded.wire_size;
+    let mut buf = vec![0u8; 64 * 1024];
+    while remaining > 0 {
+        let to_read = remaining.min(buf.len() as u64) as usize;
+        let n = encoded
+            .file
+            .read(&mut buf[..to_read])
+            .await
+            .map_err(|e| SessionError::new(DataErrorCode::Internal, format!("读编码产物文件失败: {e}")))?;
+        if n == 0 {
+            return Err(SessionError::new(DataErrorCode::InvalidFrame, "编码产物文件提前结束"));
+        }
+        send.write_all(&buf[..n])
+            .await
+            .map_err(|e| SessionError::new(DataErrorCode::Internal, format!("写编码产物 body 失败: {e}")))?;
         remaining -= n as u64;
     }
     Ok(())
@@ -725,15 +784,31 @@ async fn dispatch_operation<W: AsyncWrite + Unpin, R: AsyncRead + Unpin>(
                 .open_artifact_authorized(&meta.job_id, meta.index)
                 .await
                 .map_err(|e| SessionError(from_service_error(&e)))?;
-            respond_artifact(
-                send,
-                &header.request_id,
-                artifact.file,
-                meta.offset,
-                meta.length,
-                artifact.size,
-            )
-            .await
+            // 仅在整文件拉取（offset == 0 且未指定 length）且客户端显式携带 acceptEncoding 时启用编码协商；
+            // Range 拉取（如 .apk 条目级差量）与老客户端保持原有切片传输逐字节不变。
+            if meta.offset == 0 && meta.length.is_none() && meta.accept_encoding.is_some() {
+                let req = crate::exec::artifact_codec::ArtifactEncodingRequest {
+                    accept_encoding: meta.accept_encoding,
+                    base_sha256: meta.base_sha256,
+                    max_window_log: meta.max_window_log,
+                };
+                let encoded = services
+                    .jobs
+                    .prepare_encoded_artifact(artifact, &req)
+                    .await
+                    .map_err(|e| SessionError(from_service_error(&e)))?;
+                respond_encoded_artifact(send, &header.request_id, encoded).await
+            } else {
+                respond_artifact(
+                    send,
+                    &header.request_id,
+                    artifact.file,
+                    meta.offset,
+                    meta.length,
+                    artifact.size,
+                )
+                .await
+            }
         }
         // sync-files（T22）、proxy.tcp（T23，R→C 方向）。
         _ => Err(SessionError::new(
@@ -842,7 +917,14 @@ pub(crate) mod tests {
 
     /// 自定义 `max_sync_bytes` 的测试 Services（BodyTooLarge 反证用）。
     fn test_services_with_max_sync(max_sync_bytes: u64) -> Services {
+        static CODEC_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let root = std::env::temp_dir().join("forge-runner-test-dispatch");
+        // 每个测试使用独立 codec 目录，避免并发测试中 Spool::sweep_on_startup 互相清理。
+        let codec_root = root.join(format!(
+            "codec-{}-{}",
+            std::process::id(),
+            CODEC_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
         let ctx = Arc::new(crate::services::ServiceContext {
             runner_id: "run_test000001".into(),
             workspace_store: Arc::new(crate::sync::WorkspaceStore::new(root.clone())),
@@ -857,6 +939,7 @@ pub(crate) mod tests {
                 max_entries: 200_000,
                 max_expanded_bytes: 8 * 1024 * 1024 * 1024,
             },
+            artifact_codec: Arc::new(crate::exec::artifact_codec::ArtifactCodec::with_defaults(&codec_root)),
         });
         Services::new(ctx)
     }
@@ -2034,5 +2117,228 @@ pub(crate) mod tests {
 
         client_ep.close().await;
         runner_ep.close().await;
+    }
+
+    /// Iroh 数据面 `job.artifact` 编码协商测试：
+    /// 1. 老客户端不带 `acceptEncoding` -> 原样 identity，metadata 不含 `encoding`；
+    /// 2. 带 `offset`/`length`（Range 拉取）-> 跳过编码协商返回原字节切片；
+    /// 3. 同项目命中基线（+17 KiB 错位）-> 返回 `zstd-patch`，Fixed `body_length` 精确，解码逐字节一致；
+    /// 4. 跨项目提交同 `baseSha256` -> 绝不越权命中，降级 `fallbackReason: "base_miss"`；
+    /// 5. 可压缩文件请求 `zstd` -> 返回 `encoding: "zstd"` 并正确解码。
+    #[tokio::test]
+    async fn dispatch_job_artifact_supports_zstd_patch_full_range_and_project_isolation() {
+        use sha2::{Digest, Sha256};
+
+        let uniq = format!(
+            "forge-runner-iroh-zstd-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        );
+        let root = std::env::temp_dir().join(&uniq);
+        let log_dir = root.join("logs");
+        let ws_dir = root.join("ws");
+        std::fs::create_dir_all(&log_dir).unwrap();
+        std::fs::create_dir_all(&ws_dir).unwrap();
+
+        let ctx = Arc::new(crate::services::ServiceContext {
+            runner_id: "run_iroh_zstd".into(),
+            workspace_store: Arc::new(crate::sync::WorkspaceStore::new(ws_dir.clone())),
+            git_repos: Arc::new(crate::gitbase::GitRepoStore::new(ws_dir.clone())),
+            mgr: Arc::new(crate::mgr::ManagerClient::new("http://127.0.0.1:1")),
+            runner_token: Arc::new("test-token".into()),
+            log_dir: log_dir.clone(),
+            log_broadcast: Arc::new(crate::exec::logs::LogBroadcastRegistry::new()),
+            owner: crate::ownership::WorkspaceOwner::default(),
+            limits: crate::services::ServiceLimits {
+                max_sync_bytes: 2 * 1024 * 1024 * 1024,
+                max_entries: 200_000,
+                max_expanded_bytes: 8 * 1024 * 1024 * 1024,
+            },
+            artifact_codec: Arc::new(crate::exec::artifact_codec::ArtifactCodec::with_defaults(&ws_dir)),
+        });
+        let services = Services::new(ctx.clone());
+
+        // 构造 2 MiB 伪随机基线 + 头部插入 17 KiB 错位的新 .tar
+        let base_size = 2 * 1024 * 1024usize;
+        let mut base_bytes = vec![0u8; base_size];
+        let mut rng: u64 = 0x7777_8888_9999_aaaa;
+        for chunk in base_bytes.chunks_exact_mut(8) {
+            rng ^= rng << 13;
+            rng ^= rng >> 7;
+            rng ^= rng << 17;
+            chunk.copy_from_slice(&rng.to_le_bytes());
+        }
+        let mut new_bytes = Vec::with_capacity(base_size + 17 * 1024);
+        new_bytes.extend(std::iter::repeat_n(b'I', 17 * 1024));
+        new_bytes.extend_from_slice(&base_bytes);
+
+        let base_path = ws_dir.join("base.tar");
+        let new_path = ws_dir.join("sim.app.tar");
+        let comp_path = ws_dir.join("comp.tar");
+        let comp_bytes = vec![b'Z'; 256 * 1024];
+        std::fs::write(&base_path, &base_bytes).unwrap();
+        std::fs::write(&new_path, &new_bytes).unwrap();
+        std::fs::write(&comp_path, &comp_bytes).unwrap();
+
+        let hex_sha = |data: &[u8]| -> String {
+            Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect()
+        };
+        let base_sha = hex_sha(&base_bytes);
+        let new_sha = hex_sha(&new_bytes);
+        let comp_sha = hex_sha(&comp_bytes);
+
+        ctx.artifact_codec
+            .base_store()
+            .record_artifact("prj_iroh_a", "sim.app.tar", &base_sha, &base_path, base_bytes.len() as u64)
+            .unwrap();
+
+        for (job_id, project_id) in [("job_iroh_a", "prj_iroh_a"), ("job_iroh_b", "prj_iroh_b")] {
+            crate::exec::artifact_manifest::persist(
+                &log_dir,
+                job_id,
+                &crate::exec::artifact_manifest::ArtifactManifest {
+                    job_secret: "js_iroh".into(),
+                    project_id: project_id.into(),
+                    workspace: ws_dir.to_string_lossy().into_owned(),
+                    artifacts: vec![
+                        crate::exec::artifact_manifest::ArtifactManifestItem {
+                            name: "sim.app.tar".into(),
+                            relative_path: "sim.app.tar".into(),
+                            size: new_bytes.len() as u64,
+                            sha256: Some(new_sha.clone()),
+                        },
+                        crate::exec::artifact_manifest::ArtifactManifestItem {
+                            name: "comp.tar".into(),
+                            relative_path: "comp.tar".into(),
+                            size: comp_bytes.len() as u64,
+                            sha256: Some(comp_sha.clone()),
+                        },
+                    ],
+                },
+            )
+            .await
+            .unwrap();
+        }
+
+        async fn call_artifact(
+            services: &Services,
+            job_id: &str,
+            metadata: serde_json::Value,
+        ) -> (DataResponseHeader, Vec<u8>) {
+            let cap = capability("proj-iroh", Some(job_id), vec![DataOperation::JobArtifact]);
+            let req_header = DataRequestHeader {
+                wire_version: DATA_PLANE_WIRE_VERSION,
+                request_id: "req_art_1".into(),
+                operation: DataOperation::JobArtifact,
+                body_length: 0,
+                metadata,
+            };
+            let mut out = Vec::new();
+            let mut empty_in: &[u8] = &[];
+            dispatch_operation(&cap, services, &req_header, &mut out, &mut empty_in)
+                .await
+                .unwrap();
+            let mut cursor = std::io::Cursor::new(out);
+            let resp_header: DataResponseHeader = read_json_frame(&mut cursor).await.unwrap();
+            let body_len = resp_header.body_length.unwrap() as usize;
+            let mut body = vec![0u8; body_len];
+            tokio::io::AsyncReadExt::read_exact(&mut cursor, &mut body)
+                .await
+                .unwrap();
+            (resp_header, body)
+        }
+
+        // 1. 老客户端（不带 acceptEncoding）
+        let (hdr, body) = call_artifact(
+            &services,
+            "job_iroh_a",
+            serde_json::json!({"jobId": "job_iroh_a", "index": 0}),
+        )
+        .await;
+        assert_eq!(hdr.mode, ResponseMode::Fixed);
+        assert!(hdr.metadata.get("encoding").is_none());
+        assert_eq!(body, new_bytes);
+
+        // 2. Range 请求跳过协商
+        let (hdr, body) = call_artifact(
+            &services,
+            "job_iroh_a",
+            serde_json::json!({
+                "jobId": "job_iroh_a",
+                "index": 0,
+                "offset": 10,
+                "length": 32,
+                "acceptEncoding": "zstd-patch,zstd",
+                "baseSha256": base_sha,
+            }),
+        )
+        .await;
+        assert!(hdr.metadata.get("encoding").is_none());
+        assert_eq!(body, &new_bytes[10..42]);
+
+        // 3. 同项目 zstd-patch（+17 KiB 错位）
+        let (hdr, body) = call_artifact(
+            &services,
+            "job_iroh_a",
+            serde_json::json!({
+                "jobId": "job_iroh_a",
+                "index": 0,
+                "acceptEncoding": "zstd-patch,zstd",
+                "baseSha256": base_sha,
+                "maxWindowLog": 31,
+            }),
+        )
+        .await;
+        assert_eq!(hdr.mode, ResponseMode::Fixed);
+        assert_eq!(hdr.metadata["totalSize"].as_u64(), Some(new_bytes.len() as u64));
+        if forge_proto::artifact_encoding::supports_zstd_patch() {
+            assert_eq!(hdr.metadata["encoding"].as_str(), Some("zstd-patch"));
+            assert!(body.len() < 128 * 1024, "Iroh zstd-patch 体积应远小于原文件，实际 {}", body.len());
+            let mut raw = zstd::stream::raw::Decoder::with_ref_prefix(&base_bytes).unwrap();
+            raw.set_parameter(zstd::zstd_safe::DParameter::WindowLogMax(31)).unwrap();
+            let mut decoded = Vec::new();
+            {
+                let mut writer = zstd::stream::zio::Writer::new(&mut decoded, raw);
+                std::io::Write::write_all(&mut writer, &body).unwrap();
+                writer.finish().unwrap();
+            }
+            assert_eq!(decoded, new_bytes);
+        }
+
+        // 4. 跨项目不越权命中
+        let (hdr, _body) = call_artifact(
+            &services,
+            "job_iroh_b",
+            serde_json::json!({
+                "jobId": "job_iroh_b",
+                "index": 0,
+                "acceptEncoding": "zstd-patch,zstd",
+                "baseSha256": base_sha,
+                "maxWindowLog": 31,
+            }),
+        )
+        .await;
+        assert_ne!(hdr.metadata["encoding"].as_str(), Some("zstd-patch"));
+        assert_eq!(hdr.metadata["fallbackReason"].as_str(), Some("base_miss"));
+
+        // 5. 全量 zstd
+        let (hdr, body) = call_artifact(
+            &services,
+            "job_iroh_a",
+            serde_json::json!({
+                "jobId": "job_iroh_a",
+                "index": 1,
+                "acceptEncoding": "zstd",
+            }),
+        )
+        .await;
+        assert_eq!(hdr.metadata["encoding"].as_str(), Some("zstd"));
+        assert!(body.len() < 4096);
+        assert_eq!(zstd::stream::decode_all(&body[..]).unwrap(), comp_bytes);
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

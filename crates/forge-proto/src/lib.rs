@@ -3,6 +3,7 @@
 //! schema/*.json 现场生成，因此 Rust 侧永远与 JSON Schema 保持一致（漂移检测收窄到
 //! "zod → schema/*.json" 这一步，见仓库根 README 或 manager/package.json 的 schema:check）。
 
+pub mod artifact_encoding;
 pub mod capability;
 pub mod cas_sync;
 pub mod cow;

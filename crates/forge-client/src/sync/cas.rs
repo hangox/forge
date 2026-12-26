@@ -41,12 +41,28 @@ pub struct CasReconcilePacket {
 
 pub struct CasUploadBatchBuild {
     pub meta_wire: ChangesetMetaWire,
-    /// HTTP multipart `"files"` 段使用的压缩后 zstd-tar 临时文件。
+    /// HTTP multipart `"files"` 段使用的压缩后 zstd-tar 或未压缩 tar 临时文件。
     pub payload_spool: SyncSpool,
     pub payload_len: u64,
-    /// Iroh `SyncChangeset` 使用的 `[u32 BE meta_len][meta JSON][zstd-tar]` 复合临时文件。
+    /// Iroh `SyncChangeset` 使用的 `[u32 BE meta_len][meta JSON][tar/zstd-tar]` 复合临时文件。
     pub iroh_body_spool: SyncSpool,
     pub iroh_body_len: u64,
+}
+
+/// CAS `UploadBlobs` 批次流编码策略（默认 `Zstd` level 1；可由 FPP v2 `sync.plan` 覆盖为 `1..=3` 或 `Identity` 纯 tar 流）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CasUploadEncoding {
+    pub wire: CasWireEncoding,
+    pub zstd_level: i32,
+}
+
+impl Default for CasUploadEncoding {
+    fn default() -> Self {
+        Self {
+            wire: CasWireEncoding::Zstd,
+            zstd_level: 1,
+        }
+    }
 }
 
 /// 组装 `CasChangesetOp::Reconcile` 请求包。
@@ -193,91 +209,133 @@ impl<R: Read> Read for HashingReader<R> {
     }
 }
 
-/// 在 `SyncSpool` 上流式打包并 `zstd` 压缩一批缺失 CAS 对象（同步阻塞 IO，由 `spawn_blocking` 调用）。
+fn write_cas_batch_tar<W: Write>(
+    writer: W,
+    project_root: &Path,
+    local: &LocalManifest,
+    batch: &[PlannedCasBlob],
+) -> Result<(W, Vec<CasBlobItem>)> {
+    let mut wire_blobs = Vec::with_capacity(batch.len());
+    let mut tar_builder = tar::Builder::new(writer);
+    for item in batch {
+        let full_path = local
+            .source_paths
+            .get(item.logical_path.as_str())
+            .cloned()
+            .unwrap_or_else(|| project_root.join(&item.logical_path));
+        let file = File::open(&full_path).map_err(|err| {
+            source_changed(format!(
+                "打开待上传 CAS 源文件失败（可能已被并发删除）: logical={} source={} err={err}",
+                item.logical_path,
+                full_path.display()
+            ))
+        })?;
+        let before = file
+            .metadata()
+            .with_context(|| format!("读取源文件元数据失败: {}", full_path.display()))?;
+        ensure_source_stable(
+            local,
+            &item.logical_path,
+            &full_path,
+            &before,
+            "CAS上传读取前",
+        )?;
+
+        let mut reader = HashingReader::new(file);
+        let mut header = tar::Header::new_gnu();
+        header.set_size(item.size);
+        header.set_mode(0o444);
+        header.set_cksum();
+
+        let append_res = tar_builder.append_data(&mut header, &item.sha256, &mut reader);
+        let (file, actual_sha, actual_read) = reader.finish();
+        let after = file
+            .metadata()
+            .with_context(|| format!("读取源文件读后元数据失败: {}", full_path.display()))?;
+        ensure_source_stable(
+            local,
+            &item.logical_path,
+            &full_path,
+            &after,
+            "CAS上传读取后",
+        )?;
+        if let Err(err) = append_res {
+            return Err(err).with_context(|| {
+                format!("写入 CAS tar 条目失败: logical={}", item.logical_path)
+            });
+        }
+        if actual_read != item.size || actual_sha != item.sha256 {
+            return Err(source_changed(format!(
+                "源文件在 CAS 打包期间内容发生变化: logical={} expected=({}, {}B) actual=({}, {}B)",
+                item.logical_path, item.sha256, item.size, actual_sha, actual_read
+            )));
+        }
+
+        wire_blobs.push(CasBlobItem {
+            sha256: item.sha256.clone(),
+            size: item.size,
+        });
+    }
+    tar_builder.finish().context("收尾 CAS UploadBlobs tar 流失败")?;
+    let writer = tar_builder
+        .into_inner()
+        .context("取出 CAS UploadBlobs 底层写入流失败")?;
+    Ok((writer, wire_blobs))
+}
+
+/// 在 `SyncSpool` 上按默认编码（`Zstd` level 1）流式打包一批缺失 CAS 对象（同步阻塞 IO，由 `spawn_blocking` 调用）。
 pub fn build_upload_batch_spool(
     project_root: &Path,
     local: &LocalManifest,
     base_version: u64,
     batch: &[PlannedCasBlob],
 ) -> Result<CasUploadBatchBuild> {
+    build_upload_batch_spool_with_encoding(
+        project_root,
+        local,
+        base_version,
+        batch,
+        CasUploadEncoding::default(),
+    )
+}
+
+/// 在 `SyncSpool` 上按指定编码策略（`Zstd(1..=3)` 或 `Identity` 纯 tar 流）流式打包一批缺失 CAS 对象。
+pub fn build_upload_batch_spool_with_encoding(
+    project_root: &Path,
+    local: &LocalManifest,
+    base_version: u64,
+    batch: &[PlannedCasBlob],
+    encoding: CasUploadEncoding,
+) -> Result<CasUploadBatchBuild> {
     ensure_external_links_stable(local, project_root, "CAS上传读取前")?;
 
-    let (payload_spool, payload_file) = SyncSpool::create("cas-upload-zst")?;
-    let mut zstd_enc = zstd::stream::write::Encoder::new(payload_file, 1)
-        .context("初始化 CAS UploadBlobs zstd 压缩流失败")?;
-
-    let mut wire_blobs = Vec::with_capacity(batch.len());
-    {
-        let mut tar_builder = tar::Builder::new(&mut zstd_enc);
-        for item in batch {
-            let full_path = local
-                .source_paths
-                .get(item.logical_path.as_str())
-                .cloned()
-                .unwrap_or_else(|| project_root.join(&item.logical_path));
-            let file = File::open(&full_path).map_err(|err| {
-                source_changed(format!(
-                    "打开待上传 CAS 源文件失败（可能已被并发删除）: logical={} source={} err={err}",
-                    item.logical_path,
-                    full_path.display()
-                ))
-            })?;
-            let before = file
-                .metadata()
-                .with_context(|| format!("读取源文件元数据失败: {}", full_path.display()))?;
-            ensure_source_stable(
-                local,
-                &item.logical_path,
-                &full_path,
-                &before,
-                "CAS上传读取前",
-            )?;
-
-            let mut reader = HashingReader::new(file);
-            let mut header = tar::Header::new_gnu();
-            header.set_size(item.size);
-            header.set_mode(0o444);
-            header.set_cksum();
-
-            let append_res = tar_builder.append_data(&mut header, &item.sha256, &mut reader);
-            let (file, actual_sha, actual_read) = reader.finish();
-            let after = file
-                .metadata()
-                .with_context(|| format!("读取源文件读后元数据失败: {}", full_path.display()))?;
-            ensure_source_stable(
-                local,
-                &item.logical_path,
-                &full_path,
-                &after,
-                "CAS上传读取后",
-            )?;
-            if let Err(err) = append_res {
-                return Err(err).with_context(|| {
-                    format!("写入 CAS tar 条目失败: logical={}", item.logical_path)
-                });
-            }
-            if actual_read != item.size || actual_sha != item.sha256 {
-                return Err(source_changed(format!(
-                    "源文件在 CAS 打包期间内容发生变化: logical={} expected=({}, {}B) actual=({}, {}B)",
-                    item.logical_path, item.sha256, item.size, actual_sha, actual_read
-                )));
-            }
-
-            wire_blobs.push(CasBlobItem {
-                sha256: item.sha256.clone(),
-                size: item.size,
-            });
+    let (payload_spool, wire_blobs) = match encoding.wire {
+        CasWireEncoding::Zstd => {
+            let level = encoding.zstd_level.clamp(1, 3);
+            let (spool, payload_file) = SyncSpool::create("cas-upload-zst")?;
+            let zstd_enc = zstd::stream::write::Encoder::new(payload_file, level)
+                .context("初始化 CAS UploadBlobs zstd 压缩流失败")?;
+            let (zstd_enc, blobs) = write_cas_batch_tar(zstd_enc, project_root, local, batch)?;
+            let payload_file = zstd_enc
+                .finish()
+                .context("收尾 CAS UploadBlobs zstd 流失败")?;
+            payload_file
+                .sync_all()
+                .context("持久化 CAS UploadBlobs 临时文件失败")?;
+            drop(payload_file);
+            (spool, blobs)
         }
-        tar_builder.finish().context("收尾 CAS UploadBlobs tar 流失败")?;
-    }
-
-    let payload_file = zstd_enc
-        .finish()
-        .context("收尾 CAS UploadBlobs zstd 流失败")?;
-    payload_file
-        .sync_all()
-        .context("持久化 CAS UploadBlobs 临时文件失败")?;
-    drop(payload_file);
+        CasWireEncoding::Identity => {
+            let (spool, payload_file) = SyncSpool::create("cas-upload-tar")?;
+            let (payload_file, blobs) =
+                write_cas_batch_tar(payload_file, project_root, local, batch)?;
+            payload_file
+                .sync_all()
+                .context("持久化 CAS UploadBlobs 未压缩 tar 临时文件失败")?;
+            drop(payload_file);
+            (spool, blobs)
+        }
+    };
     ensure_external_links_stable(local, project_root, "CAS上传读取后")?;
 
     let payload_len = payload_spool.len()?;
@@ -289,7 +347,7 @@ pub fn build_upload_batch_spool(
         },
         cas_op: Some(CasChangesetOp::UploadBlobs {
             blobs: wire_blobs,
-            encoding: CasWireEncoding::Zstd,
+            encoding: encoding.wire,
         }),
     };
     let meta_json = serde_json::to_vec(&meta_wire).context("序列化 CAS UploadBlobs meta 失败")?;
@@ -303,8 +361,12 @@ pub fn build_upload_batch_spool(
     iroh_out
         .write_all(&meta_json)
         .context("写入 Iroh CAS body meta 失败")?;
-    let mut payload_in = File::open(payload_spool.path())
-        .with_context(|| format!("重开 CAS zstd 临时文件失败: {}", payload_spool.path().display()))?;
+    let mut payload_in = File::open(payload_spool.path()).with_context(|| {
+        format!(
+            "重开 CAS UploadBlobs payload 临时文件失败: {}",
+            payload_spool.path().display()
+        )
+    })?;
     std::io::copy(&mut payload_in, &mut iroh_out).context("拼接 Iroh CAS body payload 失败")?;
     iroh_out
         .sync_all()

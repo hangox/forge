@@ -62,16 +62,19 @@ pub(crate) enum SyncFailure {
     /// （cli/exit_codes.rs）——WORKSPACE_RESERVED/LOCKED、ALREADY_RESERVED、NEED_OBJECTS
     /// 这些暂时性码必须落 NotReady(4)，把 code 提前拍平成字符串就丢了这层信息。
     Rejected(Rejected),
+    /// FPP v2 `sync.plan` 同步前规划或护栏校验失败：0 字节进网络，映射 `LocalActionFailed(6)`。
+    PlanFailed(String),
     /// FPP v2 `sync.audit` 插件拦截（docs/design/48 §4.1）：源码 0 字节进网络，映射 `LocalActionFailed(6)`。
     AuditDenied(String),
     Infra(anyhow::Error),
 }
 
-/// 同步阶段传给 FPP v2 插件（`shim.collect` / `sync.audit`）的可选任务与变体上下文。
+/// 同步阶段传给 FPP v2 插件（`sync.plan` / `shim.collect` / `sync.audit`）的可选任务、变体与目标标签上下文。
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct SyncPluginContext<'a> {
     pub(crate) task_name: Option<&'a str>,
     pub(crate) variant_name: Option<&'a str>,
+    pub(crate) target_tags: &'a [String],
     pub(crate) variant_plugins:
         Option<&'a BTreeMap<String, BTreeMap<String, serde_json::Value>>>,
 }
@@ -287,6 +290,7 @@ async fn sync_via_cas(
     stat_cache_path: &Option<std::path::PathBuf>,
     meter: Option<Arc<ByteMeter>>,
     mut breakdown: SyncStageBreakdown,
+    cas_encoding: crate::sync::cas::CasUploadEncoding,
     plugin_ctx: SyncPluginContext<'_>,
 ) -> std::result::Result<SyncStats, SyncFailureWithReport> {
     let mut active_local = initial_local;
@@ -427,11 +431,12 @@ async fn sync_via_cas(
                 let local_snapshot = active_local.clone();
                 let base_ver = current_base_version;
                 let batch_res = tokio::task::spawn_blocking(move || {
-                    crate::sync::cas::build_upload_batch_spool(
+                    crate::sync::cas::build_upload_batch_spool_with_encoding(
                         &root_owned,
                         &local_snapshot,
                         base_ver,
                         &batch,
+                        cas_encoding,
                     )
                 })
                 .await
@@ -534,14 +539,46 @@ async fn sync_inline(
     plugin_ctx: SyncPluginContext<'_>,
 ) -> std::result::Result<SyncStats, SyncFailureWithReport> {
     let mut breakdown = SyncStageBreakdown::default();
-    let rules_hash = compute_rules_hash(&project.sync.exclude);
-    let pods_discovery = crate::sync::pods_cache::discover(root).map_err(SyncFailure::Infra)?;
-    // Pods 缓存协商的异常/降级必须打到**终端**，不能只走 tracing（详见 clientlog.rs）。
-    for notice in &pods_discovery.notices {
-        eprintln!("{}", notice.render_for_terminal());
-        tracing::warn!(notice = ?notice, "Pods 缓存协商状态变化");
+    let sync_plan = if project.plugins.values().any(|p| p.enabled) {
+        Box::pin(crate::plugins::run_sync_plans_for_context(
+            root,
+            project,
+            plugin_ctx.task_name,
+            plugin_ctx.variant_name,
+            plugin_ctx.target_tags,
+            plugin_ctx.variant_plugins,
+        ))
+        .await
+        .map_err(|err| SyncFailure::PlanFailed(format!("{err:#}")))?
+    } else {
+        crate::plugins::EffectiveSyncPlan::default()
+    };
+    // 用 `Option<Box<ProjectConfig>>` 避免在跨 `.await` 的大 Future 状态机内平铺整个 `ProjectConfig`（防 debug 2MiB 线程栈溢出）。
+    let effective_project: Option<Box<ProjectConfig>> = if sync_plan.has_project_overrides() {
+        Some(Box::new(sync_plan.apply_to_project(project)))
+    } else {
+        None
+    };
+    let project: &ProjectConfig = effective_project.as_deref().unwrap_or(project);
+    let cas_encoding = sync_plan.cas_upload_encoding();
+    for (plugin_name, note) in &sync_plan.notes {
+        eprintln!("· [plugin:{plugin_name}] {note}");
     }
-    let pods_input = pods_discovery.input;
+
+    let rules_hash = compute_rules_hash(&project.sync.exclude);
+    let pods_input =
+        if sync_plan.directory_cache == Some(crate::plugins::DirectoryCachePolicy::Disabled) {
+            None
+        } else {
+            let pods_discovery =
+                crate::sync::pods_cache::discover(root).map_err(SyncFailure::Infra)?;
+            // Pods 缓存协商的异常/降级必须打到**终端**，不能只走 tracing（详见 clientlog.rs）。
+            for notice in &pods_discovery.notices {
+                eprintln!("{}", notice.render_for_terminal());
+                tracing::warn!(notice = ?notice, "Pods 缓存协商状态变化");
+            }
+            pods_discovery.input
+        };
     let stat_cache_path = default_client_stat_cache_path(root);
     let init: WorkspaceInitRequest = serde_json::from_value(serde_json::json!({
         "syncRules": {"exclude": project.sync.exclude},
@@ -683,8 +720,8 @@ async fn sync_inline(
         };
         breakdown.local_scan_ms = local_ms;
         // CAS Reconcile / UploadBlobs 发出任何字节前强审完整目标树（docs/design/48 §4.1）
-        audit_sync_manifest(root, project, &local, false, plugin_ctx).await?;
-        return sync_via_cas(
+        Box::pin(audit_sync_manifest(root, project, &local, false, plugin_ctx)).await?;
+        return Box::pin(sync_via_cas(
             runner,
             root,
             project,
@@ -696,8 +733,9 @@ async fn sync_inline(
             &stat_cache_path,
             meter,
             breakdown,
+            cas_encoding,
             plugin_ctx,
-        )
+        ))
         .await;
     }
 
@@ -958,18 +996,18 @@ pub(crate) async fn sync_to_runner(
     full_sync_threshold: f64,
     meter: Option<Arc<ByteMeter>>,
 ) -> std::result::Result<SyncStats, SyncFailureWithReport> {
-    sync_inline(
+    Box::pin(sync_inline(
         runner,
         root,
         project,
         full_sync_threshold,
         meter,
         SyncPluginContext::default(),
-    )
+    ))
     .await
 }
 
-/// 带任务/变体上下文的同步入口（供 `cli/run.rs` 透传给 FPP v2 `shim.collect` / `sync.audit`）。
+/// 带任务/变体上下文的同步入口（供 `cli/run.rs` 透传给 FPP v2 `sync.plan` / `shim.collect` / `sync.audit`）。
 pub(crate) async fn sync_to_runner_with_context(
     runner: &dyn RunnerTransport,
     root: &Path,
@@ -978,7 +1016,15 @@ pub(crate) async fn sync_to_runner_with_context(
     meter: Option<Arc<ByteMeter>>,
     plugin_ctx: SyncPluginContext<'_>,
 ) -> std::result::Result<SyncStats, SyncFailureWithReport> {
-    sync_inline(runner, root, project, full_sync_threshold, meter, plugin_ctx).await
+    Box::pin(sync_inline(
+        runner,
+        root,
+        project,
+        full_sync_threshold,
+        meter,
+        plugin_ctx,
+    ))
+    .await
 }
 
 /// 两条同步分支最终都只是“按既有 diff 推 changeset”；固定上下文收进这个结构，避免调用
@@ -2438,5 +2484,1007 @@ process.exit(2);
         );
         assert_eq!(upload_calls.load(Ordering::SeqCst), 0, "已 commit 敏感文件被拦截时所有上传/bundle 请求计数必须严格为 0");
         let _ = std::fs::remove_dir_all(&root_git_committed);
+    }
+
+    /// 辅助：在测试工程 `.forge/plugins/<name>/plugin.cjs` 写入一个声明指定 capabilities 与响应体的 FPP v2 插件。
+    fn install_test_sync_plan_plugin(
+        root: &Path,
+        name: &str,
+        plan_resp_json: &str,
+        capture_req_file: Option<&Path>,
+    ) -> crate::config::project::PluginConfigEntry {
+        let plugin_dir = root.join(format!(".forge/plugins/{name}"));
+        std::fs::create_dir_all(&plugin_dir).unwrap();
+        let plugin_cjs = plugin_dir.join("plugin.cjs");
+        let capture_snippet = match capture_req_file {
+            Some(p) => format!(
+                "fs.writeFileSync({}, JSON.stringify(req));",
+                serde_json::to_string(&p.display().to_string()).unwrap()
+            ),
+            None => String::new(),
+        };
+        let script = format!(
+            r#"#!/usr/bin/env node
+const fs = require("fs");
+const cmd = process.argv[2];
+if (cmd === "manifest") {{
+  console.log(JSON.stringify({{
+    protocolVersion: 2,
+    name: {name_json},
+    version: "0.1.0",
+    capabilities: ["sync.plan"],
+    actions: [],
+    tools: []
+  }}));
+  process.exit(0);
+}}
+if (cmd === "invoke" && process.argv[3] === "sync.plan") {{
+  const req = JSON.parse(fs.readFileSync(0, "utf8"));
+  {capture_snippet}
+  console.log(JSON.stringify({plan_resp_json}));
+  process.exit(0);
+}}
+process.exit(2);
+"#,
+            name_json = serde_json::to_string(name).unwrap(),
+            capture_snippet = capture_snippet,
+            plan_resp_json = plan_resp_json,
+        );
+        std::fs::write(&plugin_cjs, script).unwrap();
+        crate::config::project::PluginConfigEntry {
+            enabled: true,
+            version: None,
+            source: crate::config::project::PluginSource::Workspace,
+            command: Some(vec![
+                "node".to_string(),
+                format!(".forge/plugins/{name}/plugin.cjs"),
+            ]),
+            options: Default::default(),
+        }
+    }
+
+    // ── 第 1 层 6 组 sync.plan 正反单测 ──────────────────────────────────────
+
+    /// 1.1 只增不减与非法 glob 报错（含 0 字节进网络验证）。
+    #[tokio::test]
+    async fn sync_plan_1_1_append_only_excludes_and_rejects_invalid_glob() {
+        use forge_proto::cas_sync::ChangesetMetaWire;
+        use forge_proto::pods_cache::WorkspaceInitRequestWire;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let init_calls = Arc::new(AtomicUsize::new(0));
+        let changeset_calls = Arc::new(AtomicUsize::new(0));
+        let captured_init: Arc<std::sync::Mutex<Option<WorkspaceInitRequestWire>>> =
+            Arc::new(std::sync::Mutex::new(None));
+        let captured_meta: Arc<std::sync::Mutex<Option<ChangesetMetaWire>>> =
+            Arc::new(std::sync::Mutex::new(None));
+
+        let init_ctr = init_calls.clone();
+        let init_cap = captured_init.clone();
+        let cs_ctr = changeset_calls.clone();
+        let cs_cap = captured_meta.clone();
+
+        let router = Router::new()
+            .route(
+                "/v1/sync/{project}/workspace-init",
+                put(move |Json(wire): Json<WorkspaceInitRequestWire>| {
+                    let ctr = init_ctr.clone();
+                    let cap = init_cap.clone();
+                    async move {
+                        ctr.fetch_add(1, Ordering::SeqCst);
+                        let hash = wire.base.sync_rules_hash.to_string();
+                        *cap.lock().unwrap() = Some(wire);
+                        Json(serde_json::json!({
+                            "syncRulesHash": hash,
+                            "manifestVersion": 1,
+                            "rebuilt": false,
+                            "casSyncSupported": true,
+                            "pluginShimsSupported": true
+                        }))
+                    }
+                }),
+            )
+            .route(
+                "/v1/sync/{project}/changeset",
+                post(move |mut multipart: axum::extract::Multipart| {
+                    let ctr = cs_ctr.clone();
+                    let cap = cs_cap.clone();
+                    async move {
+                        ctr.fetch_add(1, Ordering::SeqCst);
+                        while let Some(field) = multipart.next_field().await.unwrap() {
+                            if field.name() == Some("meta") {
+                                let raw = field.bytes().await.unwrap();
+                                *cap.lock().unwrap() =
+                                    Some(serde_json::from_slice(&raw).unwrap());
+                            } else {
+                                let _ = field.bytes().await.unwrap();
+                            }
+                        }
+                        Json(serde_json::json!({
+                            "manifestVersion": 2,
+                            "missingBlobs": [],
+                            "appliedFiles": 1
+                        }))
+                    }
+                }),
+            );
+        let runner_url = spawn(router).await;
+        let transport = HttpRunnerTransport::new(runner_url, "run_plan_1_1", "project-token", None);
+
+        // 正例：保留原 exclude（只增不减），且幂等保序去重追加 extraExcludes
+        let root_ok = temp_dir("sync-plan-1-1-ok");
+        std::fs::create_dir_all(root_ok.join("orig-keep")).unwrap();
+        std::fs::create_dir_all(root_ok.join("vendor/heavy")).unwrap();
+        std::fs::create_dir_all(root_ok.join("src")).unwrap();
+        std::fs::write(root_ok.join("orig-keep/old.bin"), b"orig").unwrap();
+        std::fs::write(root_ok.join("vendor/heavy/huge.a"), b"huge").unwrap();
+        std::fs::write(root_ok.join("scratch.tmp"), b"tmp").unwrap();
+        std::fs::write(root_ok.join("src/lib.rs"), b"pub fn ok() {}\n").unwrap();
+
+        let mut cfg_ok = project();
+        cfg_ok.sync_engine = Some(SyncEngineMode::Cas);
+        cfg_ok.sync.exclude = vec!["orig-keep/**".to_string()];
+        cfg_ok.sync.append_mandatory_excludes();
+        let orig_excludes_snapshot = cfg_ok.sync.exclude.clone();
+
+        let entry_ok = install_test_sync_plan_plugin(
+            &root_ok,
+            "plan-filter",
+            r#"{"extraExcludes":["vendor/heavy/**","orig-keep/**","vendor/heavy/**","*.tmp"],"notes":["已追加二进制缓存排除规则"]}"#,
+            None,
+        );
+        cfg_ok.plugins.insert("plan-filter".to_string(), entry_ok);
+
+        sync_to_runner(&transport, &root_ok, &cfg_ok, 0.4, None)
+            .await
+            .expect("合法 extraExcludes 应同步成功");
+
+        let wire = captured_init.lock().unwrap().clone().expect("应发出 workspace-init");
+        let sent_excludes: Vec<String> = wire.base.sync_rules.exclude.clone();
+        // 原 exclude 每一项都按原位保留（只增不减）
+        assert_eq!(
+            &sent_excludes[..orig_excludes_snapshot.len()],
+            &orig_excludes_snapshot[..],
+            "原 sync.exclude 不得被删改或重排"
+        );
+        assert_eq!(
+            &sent_excludes[orig_excludes_snapshot.len()..],
+            &["vendor/heavy/**".to_string(), "*.tmp".to_string()],
+            "新增规则必须保序去重追加在末尾"
+        );
+
+        let meta = captured_meta.lock().unwrap().clone().expect("应发出 CAS Reconcile");
+        assert_eq!(meta.base.upserts.len(), 1, "排除规则应对本地扫描真实生效");
+        match &meta.base.upserts[0] {
+            forge_proto::generated::changeset_meta::ChangesetMetaUpsertsItem::File { path, .. } => {
+                assert_eq!(path.as_str(), "src/lib.rs");
+            }
+            other => panic!("预期仅保留 src/lib.rs，实际: {other:?}"),
+        }
+        let _ = std::fs::remove_dir_all(&root_ok);
+
+        // 反例：非法 glob 报错点名插件名与非法规则，且 0 字节进网络（连 workspace-init 都不发）
+        init_calls.store(0, Ordering::SeqCst);
+        changeset_calls.store(0, Ordering::SeqCst);
+        let root_bad = temp_dir("sync-plan-1-1-bad-glob");
+        std::fs::write(root_bad.join("a.txt"), b"x").unwrap();
+        let mut cfg_bad = project();
+        let entry_bad = install_test_sync_plan_plugin(
+            &root_bad,
+            "broken-glob-plugin",
+            r#"{"extraExcludes":["valid/**","[unclosed-bracket"]}"#,
+            None,
+        );
+        cfg_bad.plugins.insert("broken-glob-plugin".to_string(), entry_bad);
+
+        let err = sync_to_runner(&transport, &root_bad, &cfg_bad, 0.4, None)
+            .await
+            .expect_err("非法 glob 必须被宿主拦截");
+        match &err.failure {
+            SyncFailure::PlanFailed(msg) => {
+                assert!(msg.contains("broken-glob-plugin"), "必须点名插件名: {msg}");
+                assert!(msg.contains("[unclosed-bracket"), "必须点名非法规则: {msg}");
+            }
+            other => panic!("期望 SyncFailure::PlanFailed，实际: {other:?}"),
+        }
+        assert_eq!(init_calls.load(Ordering::SeqCst), 0, "PlanFailed 时 workspace-init 请求数必须为 0");
+        assert_eq!(changeset_calls.load(Ordering::SeqCst), 0, "PlanFailed 时 changeset 请求数必须为 0");
+        let _ = std::fs::remove_dir_all(&root_bad);
+
+        // 反例 2：optionsSchema 校验失败时同样拦截为 PlanFailed，且 0 子进程 invoke 与 0 字节进网络
+        let root_schema = temp_dir("sync-plan-1-1-bad-schema");
+        std::fs::create_dir_all(root_schema.join(".forge/plugins/schema-plan")).unwrap();
+        std::fs::write(
+            root_schema.join(".forge/plugins/schema-plan/plugin.cjs"),
+            r#"#!/usr/bin/env node
+const cmd = process.argv[2];
+if (cmd === "manifest") {
+  console.log(JSON.stringify({
+    protocolVersion: 2,
+    name: "schema-plan",
+    version: "0.1.0",
+    capabilities: ["sync.plan"],
+    optionsSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["profile"],
+      properties: { profile: { type: "string" } }
+    },
+    actions: [],
+    tools: []
+  }));
+  process.exit(0);
+}
+process.exit(99);
+"#,
+        )
+        .unwrap();
+        let mut cfg_schema = project();
+        cfg_schema.plugins.insert(
+            "schema-plan".to_string(),
+            crate::config::project::PluginConfigEntry {
+                enabled: true,
+                version: None,
+                source: crate::config::project::PluginSource::Workspace,
+                command: Some(vec![
+                    "node".to_string(),
+                    ".forge/plugins/schema-plan/plugin.cjs".to_string(),
+                ]),
+                options: Default::default(),
+            },
+        );
+        let err_schema = sync_to_runner(&transport, &root_schema, &cfg_schema, 0.4, None)
+            .await
+            .expect_err("违反 optionsSchema 必须在 invoke 前拦截");
+        assert!(
+            matches!(err_schema.failure, SyncFailure::PlanFailed(ref msg) if msg.contains("schema-plan") && msg.contains("optionsSchema")),
+            "期望 PlanFailed 包含 optionsSchema 错误，实际: {:?}",
+            err_schema.failure
+        );
+        assert_eq!(init_calls.load(Ordering::SeqCst), 0);
+        let _ = std::fs::remove_dir_all(&root_schema);
+    }
+
+    /// 1.2 `sync.plan` 与 `sync.audit` 并存时，`sync.audit` 拦截 `.p12` 绝不可被绕过（0 字节源码进网络）。
+    #[tokio::test]
+    async fn sync_plan_1_2_cannot_bypass_sync_audit_p12_zero_bytes_uploaded() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let upload_calls = Arc::new(AtomicUsize::new(0));
+        let u_cs = upload_calls.clone();
+        let u_full = upload_calls.clone();
+        let u_bundle = upload_calls.clone();
+
+        let router = Router::new()
+            .route(
+                "/v1/sync/{project}/workspace-init",
+                put(|| async {
+                    Json(serde_json::json!({
+                        "syncRulesHash": "sha256:test",
+                        "manifestVersion": 1,
+                        "rebuilt": false,
+                        "casSyncSupported": true,
+                        "pluginShimsSupported": true
+                    }))
+                }),
+            )
+            .route(
+                "/v1/sync/{project}/changeset",
+                post(move || {
+                    let ctr = u_cs.clone();
+                    async move {
+                        ctr.fetch_add(1, Ordering::SeqCst);
+                        Json(serde_json::json!({"manifestVersion": 2, "missingBlobs": []}))
+                    }
+                }),
+            )
+            .route(
+                "/v1/sync/{project}/full",
+                post(move || {
+                    let ctr = u_full.clone();
+                    async move {
+                        ctr.fetch_add(1, Ordering::SeqCst);
+                        Json(serde_json::json!({"manifestVersion": 2}))
+                    }
+                }),
+            )
+            .route(
+                "/v1/sync/{project}/git/bundle",
+                post(move || {
+                    let ctr = u_bundle.clone();
+                    async move {
+                        ctr.fetch_add(1, Ordering::SeqCst);
+                        Json(serde_json::json!({"ok": true}))
+                    }
+                }),
+            );
+
+        let runner_url = spawn(router).await;
+        let transport = HttpRunnerTransport::new(runner_url, "run_plan_1_2", "project-token", None);
+
+        let root = temp_dir("sync-plan-1-2-audit-no-bypass");
+        std::fs::create_dir_all(root.join("certs")).unwrap();
+        std::fs::write(root.join("main.rs"), b"fn main() {}\n").unwrap();
+        std::fs::write(root.join("certs/private.p12"), b"TOP_SECRET_KEY").unwrap();
+
+        let mut cfg = project();
+        let plan_entry = install_test_sync_plan_plugin(
+            &root,
+            "planner",
+            r#"{"extraExcludes":["logs/**"],"syncEngine":"cas","casEncoding":"identity","directoryCache":"disabled"}"#,
+            None,
+        );
+        cfg.plugins.insert("planner".to_string(), plan_entry);
+
+        // 同时安装 sync.audit 插件拦截 .p12
+        let audit_dir = root.join(".forge/plugins/auditor");
+        std::fs::create_dir_all(&audit_dir).unwrap();
+        std::fs::write(
+            audit_dir.join("plugin.cjs"),
+            r#"#!/usr/bin/env node
+const fs = require("fs");
+const cmd = process.argv[2];
+if (cmd === "manifest") {
+  console.log(JSON.stringify({protocolVersion: 2, name: "auditor", version: "0.1.0", capabilities: ["sync.audit"], actions: [], tools: []}));
+  process.exit(0);
+}
+if (cmd === "invoke" && process.argv[3] === "sync.audit") {
+  const req = JSON.parse(fs.readFileSync(0, "utf8"));
+  const lines = fs.readFileSync(req.manifestPathsFile, "utf8").split(/\r?\n/).filter(Boolean);
+  const violations = [];
+  for (const line of lines) {
+    const rel = line.split("\t").slice(2).join("\t");
+    if (rel.endsWith(".p12")) {
+      violations.push({path: rel, rule: "deny-p12", reason: "禁止上传私钥证书"});
+    }
+  }
+  console.log(JSON.stringify({decision: violations.length ? "deny" : "allow", violations}));
+  process.exit(0);
+}
+process.exit(2);
+"#,
+        )
+        .unwrap();
+        cfg.plugins.insert(
+            "auditor".to_string(),
+            crate::config::project::PluginConfigEntry {
+                enabled: true,
+                version: None,
+                source: crate::config::project::PluginSource::Workspace,
+                command: Some(vec![
+                    "node".to_string(),
+                    ".forge/plugins/auditor/plugin.cjs".to_string(),
+                ]),
+                options: Default::default(),
+            },
+        );
+
+        let err = sync_to_runner(&transport, &root, &cfg, 0.4, None)
+            .await
+            .expect_err("sync.plan 生效后仍必须经过 sync.audit 拦截 .p12");
+        assert!(
+            matches!(err.failure, SyncFailure::AuditDenied(ref msg) if msg.contains("certs/private.p12")),
+            "期望 SyncFailure::AuditDenied 点名 certs/private.p12，实际: {:?}",
+            err.failure
+        );
+        assert_eq!(
+            upload_calls.load(Ordering::SeqCst),
+            0,
+            "sync.audit 拦截时源码数据面必须 0 字节进网络"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// 1.3 `zstd` 魔数 `0xFD2FB528` vs `identity` 纯 tar 流 wire 捕获，以及 `zstdLevel` 为 0 和 4 的越界拒绝。
+    #[tokio::test]
+    async fn sync_plan_1_3_zstd_magic_vs_identity_tar_wire_and_zstd_level_bounds() {
+        use forge_proto::cas_sync::{CasChangesetOp, CasWireEncoding, ChangesetMetaWire};
+        use sha2::{Digest, Sha256};
+        use std::io::Read;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        struct CapturedCasUpload {
+            meta: ChangesetMetaWire,
+            raw_wire: Vec<u8>,
+        }
+
+        let uploaded_captures: Arc<std::sync::Mutex<Vec<CapturedCasUpload>>> =
+            Arc::new(std::sync::Mutex::new(Vec::new()));
+        let network_calls = Arc::new(AtomicUsize::new(0));
+
+        let cap_for_cs = uploaded_captures.clone();
+        let net_init = network_calls.clone();
+        let net_cs = network_calls.clone();
+
+        let router = Router::new()
+            .route(
+                "/v1/sync/{project}/workspace-init",
+                put(move || {
+                    let ctr = net_init.clone();
+                    async move {
+                        ctr.fetch_add(1, Ordering::SeqCst);
+                        Json(serde_json::json!({
+                            "syncRulesHash": "sha256:test",
+                            "manifestVersion": 1,
+                            "rebuilt": false,
+                            "casSyncSupported": true,
+                            "pluginShimsSupported": true
+                        }))
+                    }
+                }),
+            )
+            .route(
+                "/v1/sync/{project}/changeset",
+                post(move |mut multipart: axum::extract::Multipart| {
+                    let cap = cap_for_cs.clone();
+                    let ctr = net_cs.clone();
+                    async move {
+                        ctr.fetch_add(1, Ordering::SeqCst);
+                        let mut meta_opt: Option<ChangesetMetaWire> = None;
+                        let mut files_bytes = Vec::new();
+                        while let Some(field) = multipart.next_field().await.unwrap() {
+                            match field.name() {
+                                Some("meta") => {
+                                    let raw = field.bytes().await.unwrap();
+                                    meta_opt = Some(serde_json::from_slice(&raw).unwrap());
+                                }
+                                Some("files") => {
+                                    files_bytes = field.bytes().await.unwrap().to_vec();
+                                }
+                                _ => {
+                                    let _ = field.bytes().await.unwrap();
+                                }
+                            }
+                        }
+                        let meta = meta_opt.expect("changeset 必须携带 meta");
+                        match &meta.cas_op {
+                            Some(CasChangesetOp::Reconcile) => {
+                                // 首次 Reconcile（base_version == 1）要求客户端上传全部 blob；
+                                // 补传后第二次 Reconcile（base_version >= 2）返回空 missingBlobs 完成同步。
+                                let missing: Vec<String> = if meta.base.base_version == 1 {
+                                    meta.base
+                                        .upserts
+                                        .iter()
+                                        .filter_map(|item| match item {
+                                            forge_proto::generated::changeset_meta::ChangesetMetaUpsertsItem::File { sha256, .. } => {
+                                                Some(sha256.to_string())
+                                            }
+                                            _ => None,
+                                        })
+                                        .collect()
+                                } else {
+                                    Vec::new()
+                                };
+                                Json(serde_json::json!({
+                                    "manifestVersion": meta.base.base_version + 1,
+                                    "missingBlobs": missing,
+                                    "appliedFiles": meta.base.upserts.len()
+                                }))
+                            }
+                            Some(CasChangesetOp::UploadBlobs { .. }) => {
+                                let next_ver = meta.base.base_version + 1;
+                                cap.lock().unwrap().push(CapturedCasUpload {
+                                    meta,
+                                    raw_wire: files_bytes,
+                                });
+                                Json(serde_json::json!({
+                                    "manifestVersion": next_ver,
+                                    "missingBlobs": []
+                                }))
+                            }
+                            None => panic!("预期 CAS changeset op"),
+                        }
+                    }
+                }),
+            );
+
+        let runner_url = spawn(router).await;
+        let transport = HttpRunnerTransport::new(runner_url, "run_plan_1_3", "project-token", None);
+
+        let sample_payload = b"hello-cas-wire-payload-verification-1234567890\n";
+        let expected_sha: String = Sha256::digest(sample_payload)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+
+        // (A) zstd 模式（zstdLevel = 3）：捕获 wire 首 4 字节魔数 0xFD2FB528 并校验解压后 tar 内容
+        let root_zstd = temp_dir("sync-plan-1-3-zstd");
+        std::fs::write(root_zstd.join("payload.bin"), sample_payload).unwrap();
+        let mut cfg_zstd = project();
+        cfg_zstd.plugins.insert(
+            "plan-zstd".to_string(),
+            install_test_sync_plan_plugin(
+                &root_zstd,
+                "plan-zstd",
+                r#"{"syncEngine":"cas","casEncoding":"zstd","zstdLevel":3}"#,
+                None,
+            ),
+        );
+        sync_to_runner(&transport, &root_zstd, &cfg_zstd, 0.4, None)
+            .await
+            .expect("zstdLevel=3 CAS 同步应成功");
+        {
+            let captures = uploaded_captures.lock().unwrap();
+            assert_eq!(captures.len(), 1, "应捕获 1 次 zstd UploadBlobs");
+            let CapturedCasUpload { ref meta, ref raw_wire } = captures[0];
+            assert!(
+                matches!(
+                    meta.cas_op,
+                    Some(CasChangesetOp::UploadBlobs {
+                        encoding: CasWireEncoding::Zstd,
+                        ..
+                    })
+                ),
+                "meta 必须标记 CasWireEncoding::Zstd: {:?}",
+                meta.cas_op
+            );
+            assert!(raw_wire.len() >= 4, "zstd payload 长度不足 4 字节");
+            let magic = u32::from_le_bytes([raw_wire[0], raw_wire[1], raw_wire[2], raw_wire[3]]);
+            assert_eq!(
+                magic, 0xFD2FB528,
+                "zstd UploadBlobs wire 前 4 字节必须为 zstd 帧魔数 0xFD2FB528，实际: {magic:#010X}"
+            );
+            let decoded_tar = zstd::stream::decode_all(&raw_wire[..]).expect("应为合法 zstd 流");
+            let mut archive = tar::Archive::new(&decoded_tar[..]);
+            let mut entries = archive.entries().unwrap();
+            let mut entry = entries.next().unwrap().unwrap();
+            assert_eq!(entry.path().unwrap().to_string_lossy(), expected_sha);
+            let mut content = Vec::new();
+            entry.read_to_end(&mut content).unwrap();
+            assert_eq!(content, sample_payload);
+        }
+        uploaded_captures.lock().unwrap().clear();
+        let _ = std::fs::remove_dir_all(&root_zstd);
+
+        // (B) identity 模式：捕获 wire 为未压缩纯 tar 流（非 0xFD2FB528，含 ustar 魔数且可直接 tar 解包）
+        let root_id = temp_dir("sync-plan-1-3-identity");
+        std::fs::write(root_id.join("payload.bin"), sample_payload).unwrap();
+        let mut cfg_id = project();
+        cfg_id.plugins.insert(
+            "plan-identity".to_string(),
+            install_test_sync_plan_plugin(
+                &root_id,
+                "plan-identity",
+                r#"{"syncEngine":"cas","casEncoding":"identity"}"#,
+                None,
+            ),
+        );
+        sync_to_runner(&transport, &root_id, &cfg_id, 0.4, None)
+            .await
+            .expect("identity CAS 同步应成功");
+        {
+            let captures = uploaded_captures.lock().unwrap();
+            assert_eq!(captures.len(), 1, "应捕获 1 次 identity UploadBlobs");
+            let CapturedCasUpload { ref meta, ref raw_wire } = captures[0];
+            assert!(
+                matches!(
+                    meta.cas_op,
+                    Some(CasChangesetOp::UploadBlobs {
+                        encoding: CasWireEncoding::Identity,
+                        ..
+                    })
+                ),
+                "meta 必须标记 CasWireEncoding::Identity: {:?}",
+                meta.cas_op
+            );
+            assert!(raw_wire.len() >= 512, "纯 tar 流至少包含 512 字节 header");
+            let first4 = u32::from_le_bytes([raw_wire[0], raw_wire[1], raw_wire[2], raw_wire[3]]);
+            assert_ne!(first4, 0xFD2FB528, "identity 模式绝不能带 zstd 魔数");
+            assert_eq!(&raw_wire[257..262], b"ustar", "偏移 257..262 必须为标准 tar ustar 魔数");
+
+            let mut archive = tar::Archive::new(&raw_wire[..]);
+            let mut entries = archive.entries().unwrap();
+            let mut entry = entries.next().unwrap().unwrap();
+            assert_eq!(entry.path().unwrap().to_string_lossy(), expected_sha);
+            let mut content = Vec::new();
+            entry.read_to_end(&mut content).unwrap();
+            assert_eq!(content, sample_payload);
+        }
+        let _ = std::fs::remove_dir_all(&root_id);
+
+        // (C) zstdLevel 为 0 和 4 的越界拒绝（点名插件名与越界值，0 网络请求）
+        for bad_level in [0, 4] {
+            let before_calls = network_calls.load(Ordering::SeqCst);
+            let root_lvl = temp_dir(&format!("sync-plan-1-3-bad-lvl-{bad_level}"));
+            std::fs::write(root_lvl.join("a.txt"), b"a").unwrap();
+            let mut cfg_lvl = project();
+            let plugin_name = format!("cpu-guard-{bad_level}");
+            cfg_lvl.plugins.insert(
+                plugin_name.clone(),
+                install_test_sync_plan_plugin(
+                    &root_lvl,
+                    &plugin_name,
+                    &format!(r#"{{"zstdLevel":{bad_level}}}"#),
+                    None,
+                ),
+            );
+            let err = sync_to_runner(&transport, &root_lvl, &cfg_lvl, 0.4, None)
+                .await
+                .expect_err("越界 zstdLevel 必须被拒绝");
+            match &err.failure {
+                SyncFailure::PlanFailed(msg) => {
+                    assert!(msg.contains(&plugin_name), "报错必须点名插件 `{plugin_name}`: {msg}");
+                    assert!(
+                        msg.contains(&format!("zstdLevel={bad_level}")),
+                        "报错必须指明越界值 {bad_level}: {msg}"
+                    );
+                }
+                other => panic!("期望 SyncFailure::PlanFailed，实际: {other:?}"),
+            }
+            assert_eq!(
+                network_calls.load(Ordering::SeqCst),
+                before_calls,
+                "zstdLevel={bad_level} 被拒时必须 0 字节进网络"
+            );
+            let _ = std::fs::remove_dir_all(&root_lvl);
+        }
+    }
+
+    /// 1.4 `directoryCache="disabled"` 时 `WorkspaceInitRequestWire.podsCache == None`（含正向对照与请求字段核验）。
+    #[tokio::test]
+    async fn sync_plan_1_4_directory_cache_disabled_omits_pods_cache_from_workspace_init_wire() {
+        use forge_proto::pods_cache::WorkspaceInitRequestWire;
+
+        let captured_inits: Arc<std::sync::Mutex<Vec<WorkspaceInitRequestWire>>> =
+            Arc::new(std::sync::Mutex::new(Vec::new()));
+        let cap_init = captured_inits.clone();
+
+        let router = Router::new()
+            .route(
+                "/v1/sync/{project}/workspace-init",
+                put(move |Json(wire): Json<WorkspaceInitRequestWire>| {
+                    let cap = cap_init.clone();
+                    async move {
+                        let has_pods_req = wire.pods_cache.is_some();
+                        cap.lock().unwrap().push(wire);
+                        let mut body = serde_json::json!({
+                            "syncRulesHash": "sha256:test",
+                            "manifestVersion": 1,
+                            "rebuilt": false,
+                            "casSyncSupported": true,
+                            "pluginShimsSupported": true
+                        });
+                        if has_pods_req {
+                            body["podsCache"] = serde_json::json!({"hit": true});
+                        }
+                        Json(body)
+                    }
+                }),
+            )
+            .route(
+                "/v1/sync/{project}/changeset",
+                post(|mut multipart: axum::extract::Multipart| async move {
+                    while let Some(field) = multipart.next_field().await.unwrap() {
+                        let _ = field.bytes().await.unwrap();
+                    }
+                    Json(serde_json::json!({
+                        "manifestVersion": 2,
+                        "missingBlobs": [],
+                        "appliedFiles": 1
+                    }))
+                }),
+            );
+
+        let runner_url = spawn(router).await;
+        let transport = HttpRunnerTransport::new(runner_url, "run_plan_1_4", "project-token", None);
+
+        let setup_dir_cache_fixture = |root: &Path| {
+            let app_dir = root.join("app");
+            std::fs::create_dir_all(app_dir.join("Pods")).unwrap();
+            let lock = b"PODS:\n  - DemoLib (1.0.0)\nPODFILE CHECKSUM: 0123456789abcdef\n";
+            std::fs::write(app_dir.join("Podfile.lock"), lock).unwrap();
+            std::fs::write(app_dir.join("Pods/Manifest.lock"), lock).unwrap();
+            std::fs::write(app_dir.join("Pods/DemoLib.txt"), b"dep-content").unwrap();
+        };
+
+        // 对照组：directoryCache = "auto" 时，pods_cache::discover 生效，wire.pods_cache 为 Some
+        let root_auto = temp_dir("sync-plan-1-4-auto");
+        setup_dir_cache_fixture(&root_auto);
+        let mut cfg_auto = project();
+        cfg_auto.sync_engine = Some(SyncEngineMode::Cas);
+        cfg_auto.plugins.insert(
+            "cache-ctl".to_string(),
+            install_test_sync_plan_plugin(&root_auto, "cache-ctl", r#"{"directoryCache":"auto"}"#, None),
+        );
+        sync_to_runner(&transport, &root_auto, &cfg_auto, 0.4, None)
+            .await
+            .expect("directoryCache=auto 应同步成功");
+        {
+            let inits = captured_inits.lock().unwrap();
+            assert_eq!(inits.len(), 1);
+            assert!(
+                inits[0].pods_cache.is_some(),
+                "对照组 directoryCache=auto 时 WorkspaceInitRequestWire.pods_cache 必须为 Some（证明 fixture 有效）"
+            );
+        }
+        captured_inits.lock().unwrap().clear();
+        let _ = std::fs::remove_dir_all(&root_auto);
+
+        // 实验组：directoryCache = "disabled" 时，跳过 pods_cache::discover，wire.pods_cache == None，
+        // 同时核验 SyncPluginContext 透传了 taskName / variantName / targetTags。
+        let root_dis = temp_dir("sync-plan-1-4-disabled");
+        setup_dir_cache_fixture(&root_dis);
+        let captured_req_path = root_dis.join(".forge/captured-sync-plan-req.json");
+        let mut cfg_dis = project();
+        cfg_dis.sync_engine = Some(SyncEngineMode::Cas);
+        cfg_dis.plugins.insert(
+            "cache-ctl".to_string(),
+            install_test_sync_plan_plugin(
+                &root_dis,
+                "cache-ctl",
+                r#"{"directoryCache":"disabled"}"#,
+                Some(&captured_req_path),
+            ),
+        );
+        let tags = vec!["linux".to_string(), "runner-pool-a".to_string()];
+        sync_to_runner_with_context(
+            &transport,
+            &root_dis,
+            &cfg_dis,
+            0.4,
+            None,
+            SyncPluginContext {
+                task_name: Some("build-app"),
+                variant_name: Some("linux"),
+                target_tags: &tags,
+                variant_plugins: None,
+            },
+        )
+        .await
+        .expect("directoryCache=disabled 应同步成功");
+
+        {
+            let inits = captured_inits.lock().unwrap();
+            assert_eq!(inits.len(), 1);
+            assert!(
+                inits[0].pods_cache.is_none(),
+                "directoryCache=disabled 时 WorkspaceInitRequestWire.podsCache 必须为 None"
+            );
+        }
+        let req_json: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&captured_req_path).unwrap()).unwrap();
+        assert_eq!(req_json["protocolVersion"], 2);
+        assert_eq!(req_json["pluginName"], "cache-ctl");
+        assert_eq!(req_json["taskName"], "build-app");
+        assert_eq!(req_json["variantName"], "linux");
+        assert_eq!(req_json["targetTags"], serde_json::json!(["linux", "runner-pool-a"]));
+        let _ = std::fs::remove_dir_all(&root_dis);
+    }
+
+    /// 1.5 双插件 `extraExcludes` 保序去重并集与 `casEncoding` 冲突报错（明确点名两个插件与字段名）。
+    #[tokio::test]
+    async fn sync_plan_1_5_multi_plugin_union_excludes_and_conflict_names_both_plugins() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        // 正例：双插件各自贡献 extraExcludes 并集，单值策略互不冲突
+        let root_union = temp_dir("sync-plan-1-5-union");
+        let cache_union = root_union.join(".test-plugin-cache");
+        let mut cfg_union = project();
+        cfg_union.plugins.insert(
+            "planner-alpha".to_string(),
+            install_test_sync_plan_plugin(
+                &root_union,
+                "planner-alpha",
+                r#"{"extraExcludes":["alpha/**","shared/**"],"casEncoding":"identity"}"#,
+                None,
+            ),
+        );
+        cfg_union.plugins.insert(
+            "planner-beta".to_string(),
+            install_test_sync_plan_plugin(
+                &root_union,
+                "planner-beta",
+                r#"{"extraExcludes":["shared/**","beta/**"],"directoryCache":"disabled"}"#,
+                None,
+            ),
+        );
+        let plan = crate::plugins::run_sync_plans_with_cache(
+            &root_union,
+            &cfg_union,
+            &cache_union,
+            "0.32.0",
+            None,
+            None,
+            &[],
+            None,
+        )
+        .await
+        .expect("无冲突双插件应成功聚合");
+        assert_eq!(
+            plan.extra_excludes,
+            vec![
+                "alpha/**".to_string(),
+                "shared/**".to_string(),
+                "beta/**".to_string()
+            ],
+            "双插件 extraExcludes 应保序去重求并集"
+        );
+        assert_eq!(
+            plan.cas_encoding,
+            Some(crate::plugins::PluginCasEncoding::Identity)
+        );
+        assert_eq!(
+            plan.directory_cache,
+            Some(crate::plugins::DirectoryCachePolicy::Disabled)
+        );
+        let _ = std::fs::remove_dir_all(&root_union);
+
+        // 反例：双插件对 casEncoding 返回不同 Some 值 -> 立即报错点名两个插件与字段名，且 0 字节进网络
+        let net_calls = Arc::new(AtomicUsize::new(0));
+        let net_ctr = net_calls.clone();
+        let router = Router::new().route(
+            "/v1/sync/{project}/workspace-init",
+            put(move || {
+                let ctr = net_ctr.clone();
+                async move {
+                    ctr.fetch_add(1, Ordering::SeqCst);
+                    Json(serde_json::json!({"syncRulesHash": "sha256:test", "manifestVersion": 1, "rebuilt": false}))
+                }
+            }),
+        );
+        let runner_url = spawn(router).await;
+        let transport = HttpRunnerTransport::new(runner_url, "run_plan_1_5", "project-token", None);
+
+        let root_conflict = temp_dir("sync-plan-1-5-conflict");
+        std::fs::write(root_conflict.join("a.txt"), b"x").unwrap();
+        let mut cfg_conflict = project();
+        cfg_conflict.plugins.insert(
+            "planner-alpha".to_string(),
+            install_test_sync_plan_plugin(
+                &root_conflict,
+                "planner-alpha",
+                r#"{"casEncoding":"zstd"}"#,
+                None,
+            ),
+        );
+        cfg_conflict.plugins.insert(
+            "planner-beta".to_string(),
+            install_test_sync_plan_plugin(
+                &root_conflict,
+                "planner-beta",
+                r#"{"casEncoding":"identity"}"#,
+                None,
+            ),
+        );
+
+        let err = sync_to_runner(&transport, &root_conflict, &cfg_conflict, 0.4, None)
+            .await
+            .expect_err("双插件 casEncoding 冲突必须报错");
+        match &err.failure {
+            SyncFailure::PlanFailed(msg) => {
+                assert!(msg.contains("planner-alpha"), "冲突报错必须点名第一个插件: {msg}");
+                assert!(msg.contains("planner-beta"), "冲突报错必须点名第二个插件: {msg}");
+                assert!(msg.contains("casEncoding"), "冲突报错必须指明冲突字段名 casEncoding: {msg}");
+            }
+            other => panic!("期望 SyncFailure::PlanFailed，实际: {other:?}"),
+        }
+        assert_eq!(net_calls.load(Ordering::SeqCst), 0, "多插件冲突报错时必须 0 字节进网络");
+        let _ = std::fs::remove_dir_all(&root_conflict);
+    }
+
+    /// 1.6 FPP v1 与未声明 `sync.plan` 的 FPP v2 插件 0 额外子进程调用。
+    #[tokio::test]
+    async fn sync_plan_1_6_v1_and_non_sync_plan_v2_incur_zero_extra_subprocess_calls() {
+        let root = temp_dir("sync-plan-1-6-zero-subprocess");
+        let cache_base = root.join(".test-plugin-cache");
+        let log_file = root.join(".forge/plugin-invocations.log");
+        std::fs::create_dir_all(root.join(".forge/plugins/v1-git-like")).unwrap();
+        std::fs::create_dir_all(root.join(".forge/plugins/v2-guard-only")).unwrap();
+
+        // 1) FPP v1 插件（manifest 返回 exit 2）
+        let v1_script = root.join(".forge/plugins/v1-git-like/plugin.sh");
+        std::fs::write(
+            &v1_script,
+            format!(
+                "#!/bin/sh\nprintf 'v1:%s\\n' \"$*\" >> '{}'\nif [ \"$1\" = \"manifest\" ]; then exit 2; fi\ncat >/dev/null\nprintf '%s\\n' '{{\"protocolVersion\":1,\"shims\":[]}}'\n",
+                log_file.display()
+            ),
+        )
+        .unwrap();
+
+        // 2) 未声明 sync.plan 的 FPP v2 插件（仅声明 route.guard）
+        let v2_script = root.join(".forge/plugins/v2-guard-only/plugin.sh");
+        std::fs::write(
+            &v2_script,
+            format!(
+                "#!/bin/sh\nprintf 'v2:%s\\n' \"$*\" >> '{}'\nif [ \"$1\" = \"manifest\" ]; then\n  printf '%s\\n' '{{\"protocolVersion\":2,\"name\":\"v2-guard-only\",\"version\":\"0.1.0\",\"capabilities\":[\"route.guard\"],\"actions\":[],\"tools\":[]}}'\n  exit 0\nfi\nexit 99\n",
+                log_file.display()
+            ),
+        )
+        .unwrap();
+
+        let mut cfg = project();
+        cfg.plugins.insert(
+            "v1-git-like".to_string(),
+            crate::config::project::PluginConfigEntry {
+                enabled: true,
+                version: None,
+                source: crate::config::project::PluginSource::Workspace,
+                command: Some(vec![
+                    "sh".to_string(),
+                    ".forge/plugins/v1-git-like/plugin.sh".to_string(),
+                ]),
+                options: Default::default(),
+            },
+        );
+        cfg.plugins.insert(
+            "v2-guard-only".to_string(),
+            crate::config::project::PluginConfigEntry {
+                enabled: true,
+                version: None,
+                source: crate::config::project::PluginSource::Workspace,
+                command: Some(vec![
+                    "sh".to_string(),
+                    ".forge/plugins/v2-guard-only/plugin.sh".to_string(),
+                ]),
+                options: Default::default(),
+            },
+        );
+
+        // 首次调用：仅完成一次性协议探测并写入缓存，绝不调用 `collect` 或 `invoke sync.plan`
+        let first_plan = crate::plugins::run_sync_plans_with_cache(
+            &root,
+            &cfg,
+            &cache_base,
+            "0.32.0",
+            Some("demo-task"),
+            None,
+            &[],
+            None,
+        )
+        .await
+        .expect("FPP v1 与无 sync.plan 的 FPP v2 插件应无感跳过");
+        assert_eq!(first_plan, crate::plugins::EffectiveSyncPlan::default());
+
+        let cold_log = std::fs::read_to_string(&log_file).unwrap_or_default();
+        let cold_lines: Vec<&str> = cold_log.lines().collect();
+        assert_eq!(
+            cold_lines,
+            vec!["v1:manifest", "v2:manifest"],
+            "冷探测期绝不得调用 collect 或 invoke sync.plan，实际: {cold_lines:?}"
+        );
+
+        // 缓存热态下再次执行 sync.plan（以及紧接的 shim.collect）：
+        // - run_sync_plans_with_cache 必须严格 0 次子进程调用；
+        // - collect_enabled_plugins_with_cache 复用已缓存协议，仅对 v1-git-like 执行 1 次 collect，0 次重复 manifest！
+        std::fs::write(&log_file, "").unwrap();
+        let warm_plan = crate::plugins::run_sync_plans_with_cache(
+            &root,
+            &cfg,
+            &cache_base,
+            "0.32.0",
+            Some("demo-task"),
+            None,
+            &[],
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(warm_plan, crate::plugins::EffectiveSyncPlan::default());
+        let after_warm_plan = std::fs::read_to_string(&log_file).unwrap_or_default();
+        assert!(
+            after_warm_plan.is_empty(),
+            "已探测缓存的 FPP v1 与无 sync.plan 的 FPP v2 插件在 sync.plan 阶段必须严格 0 子进程调用，实际: {after_warm_plan:?}"
+        );
+
+        let _ = crate::plugins::collect_enabled_plugins_with_cache(
+            &root,
+            &cfg,
+            &cache_base,
+            "0.32.0",
+            Some("demo-task"),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        let after_collect = std::fs::read_to_string(&log_file).unwrap_or_default();
+        assert_eq!(
+            after_collect.lines().collect::<Vec<_>>(),
+            vec!["v1:collect"],
+            "后续 shim.collect 直接复用探测缓存，全程 0 额外子进程调用"
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

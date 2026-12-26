@@ -168,6 +168,10 @@ impl HostExecutor {
             .args(&request.spec.command[1..])
             .current_dir(&*request.spec.workspace)
             .envs(&request.spec.env)
+            .env(
+                forge_proto::artifact_encoding::FORGE_RUNNER_ARTIFACT_ENCODINGS_ENV,
+                forge_proto::artifact_encoding::default_supported_artifact_encodings(),
+            )
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
 
@@ -752,6 +756,7 @@ mod tests {
         let timeouts = super::super::timeout::ExecutionTimeouts {
             max_run: std::time::Duration::from_millis(600),
             idle: std::time::Duration::from_secs(10),
+            ..super::super::timeout::ExecutionTimeouts::default()
         };
         let termination = Arc::new(super::super::timeout::TerminationLatch::new());
         let cancel = Arc::new(AtomicBool::new(false));
@@ -817,6 +822,7 @@ mod tests {
         let timeouts = super::super::timeout::ExecutionTimeouts {
             max_run: std::time::Duration::from_secs(10),
             idle: std::time::Duration::from_millis(500),
+            ..super::super::timeout::ExecutionTimeouts::default()
         };
         let termination = Arc::new(super::super::timeout::TerminationLatch::new());
         let cancel = Arc::new(AtomicBool::new(false));
@@ -878,6 +884,7 @@ mod tests {
         let timeouts = super::super::timeout::ExecutionTimeouts {
             max_run: std::time::Duration::from_secs(5),
             idle: std::time::Duration::from_millis(400),
+            ..super::super::timeout::ExecutionTimeouts::default()
         };
         let termination = Arc::new(super::super::timeout::TerminationLatch::new());
         let cancel = Arc::new(AtomicBool::new(false));
@@ -925,6 +932,7 @@ mod tests {
         let timeouts = super::super::timeout::ExecutionTimeouts {
             max_run: std::time::Duration::from_secs(5),
             idle: std::time::Duration::from_secs(2),
+            ..super::super::timeout::ExecutionTimeouts::default()
         };
         let termination = Arc::new(super::super::timeout::TerminationLatch::new());
         let cancel = Arc::new(AtomicBool::new(false));
@@ -991,6 +999,7 @@ mod tests {
         let timeouts = super::super::timeout::ExecutionTimeouts {
             max_run: std::time::Duration::from_secs(30),
             idle: std::time::Duration::from_secs(30),
+            ..super::super::timeout::ExecutionTimeouts::default()
         };
         let termination = Arc::new(super::super::timeout::TerminationLatch::new());
         let cancel = Arc::new(AtomicBool::new(false));
@@ -1092,6 +1101,7 @@ mod tests {
         let timeouts = super::super::timeout::ExecutionTimeouts {
             max_run: std::time::Duration::from_secs(120),
             idle: std::time::Duration::from_secs(120),
+            ..super::super::timeout::ExecutionTimeouts::default()
         };
         let termination = Arc::new(super::super::timeout::TerminationLatch::new());
         let cancel = Arc::new(AtomicBool::new(false));
@@ -1223,6 +1233,62 @@ mod tests {
             unsafe { libc::kill(child_pid, 0) },
             -1,
             "HostExecutor::run 被 abort 后，HostTasksGuard::drop 必须杀掉进程组（残留 pid={child_pid}）"
+        );
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[tokio::test]
+    async fn host_executor_injects_runner_artifact_encodings_env() {
+        let tmp = std::env::temp_dir().join(format!(
+            "forge-host-env-encodings-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let ws = tmp.join("ws");
+        let log_dir = tmp.join("logs");
+        std::fs::create_dir_all(&ws).unwrap();
+        let out_file = tmp.join("enc.txt");
+        let script = format!(
+            "printf '%s' \"${}\" > {}",
+            forge_proto::artifact_encoding::FORGE_RUNNER_ARTIFACT_ENCODINGS_ENV,
+            out_file.display()
+        );
+        let spec = make_host_test_spec(&ws, "job_hostenc01", script);
+        let facts = test_facts();
+        let timeouts = super::super::timeout::ExecutionTimeouts::default();
+        let termination = Arc::new(super::super::timeout::TerminationLatch::new());
+        let cancel = Arc::new(AtomicBool::new(false));
+        let control = super::super::executor::new_execution_control();
+        let registry = super::super::logs::LogBroadcastRegistry::new();
+        let mut log = JobLog::open(&log_dir, "job_hostenc01", "test-secret", &registry, 1_048_576)
+            .await
+            .unwrap();
+        let outcome = HostExecutor
+            .run(
+                ExecutionRequest::DockerV1(DockerExecutionRequest {
+                    job_id: "job_hostenc01",
+                    runner_id: "run_hostenc01",
+                    workspace_root: &tmp,
+                    spec: &spec,
+                    facts: &facts,
+                    relay_port: None,
+                    proxy_advertise_addr: "unused",
+                    timeouts,
+                    termination,
+                }),
+                &mut log,
+                cancel,
+                control,
+            )
+            .await
+            .unwrap();
+        assert!(matches!(outcome, RunOutcome::Success), "实际 outcome: {outcome:?}");
+        let recorded = std::fs::read_to_string(&out_file).unwrap();
+        assert_eq!(
+            recorded,
+            forge_proto::artifact_encoding::default_supported_artifact_encodings()
         );
         let _ = std::fs::remove_dir_all(&tmp);
     }

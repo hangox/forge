@@ -57,8 +57,13 @@ tar = { version = "0.4", default-features = false }
 # `forge report` 诊断包上传前 gzip（接口契约固定 `Content-Type: application/gzip`，manager
 # 侧不做协商）——纯 Rust 后端（默认 `rust_backend` = miniz_oxide），不拖系统 zlib。
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
-# 单轨 CAS UploadBlobs 流式 zstd 压缩（docs/design/47 §5.4）——与 forge-runner 复用 Cargo.lock 中同一份 zstd 0.13。
-zstd = "0.13"
+# 单轨 CAS UploadBlobs 流式 zstd 压缩（docs/design/47 §5.4），以及通用产物 `zstd` / `zstd-patch`
+# 流式解码（`pull/zstd_delta.rs`）——与 forge-runner 复用 Cargo.lock 中同一份 zstd 0.13（启用 `zstdmt`
+# 保持 workspace feature 对齐，且无需外部 `zstd` 二进制）。
+zstd = { version = "0.13", features = ["zstdmt"] }
+# 产物 `zstd-patch` 流式还原时只读 mmap 本地大基线（最高 1.8 GiB）作为 `DCtx::ref_prefix` 零拷贝视图，
+# 避免把整份基线加载到堆内存造成 OOM。
+memmap2 = "0.9"
 # `pull` 流式下载产物边写边算 sha256（docs/client/04「forge pull（定稿）」）——
 # `reqwest::Response::bytes_stream()`（上面的 "stream" feature）产出的是
 # `impl Stream<Item = ...>`，要 `.next()` 就得要 `StreamExt`，这是最小、最标准的来源。

@@ -19,5 +19,6 @@ pub mod orchestrate;
 pub mod outbox;
 pub mod progress;
 pub mod result;
+pub mod zstd_delta;
 #[cfg(test)]
 pub(crate) mod test_support;

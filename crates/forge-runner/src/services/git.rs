@@ -296,6 +296,7 @@ mod tests {
                 max_entries: 200_000,
                 max_expanded_bytes: 8 * 1024 * 1024 * 1024,
             },
+            artifact_codec: Arc::new(crate::exec::artifact_codec::ArtifactCodec::with_defaults(&ws_root)),
         });
         let sync_svc = crate::services::sync::SyncService { ctx: ctx.clone() };
         let git_svc = GitService { ctx: ctx.clone() };
@@ -431,6 +432,7 @@ mod tests {
                 max_entries: 200_000,
                 max_expanded_bytes: 8 * 1024 * 1024 * 1024,
             },
+            artifact_codec: Arc::new(crate::exec::artifact_codec::ArtifactCodec::with_defaults(&ws_root)),
         });
         let sync_svc = crate::services::sync::SyncService { ctx: ctx.clone() };
         let git_svc = GitService { ctx: ctx.clone() };
@@ -539,6 +541,7 @@ mod tests {
                 max_entries: 200_000,
                 max_expanded_bytes: 8 * 1024 * 1024 * 1024,
             },
+            artifact_codec: Arc::new(crate::exec::artifact_codec::ArtifactCodec::with_defaults(&ws_root)),
         });
         let sync_svc = crate::services::sync::SyncService { ctx: ctx.clone() };
         let git_svc = GitService { ctx: ctx.clone() };

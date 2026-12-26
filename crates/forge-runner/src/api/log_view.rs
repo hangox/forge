@@ -1269,6 +1269,7 @@ mod tests {
             log_broadcast: registry,
             limits: ServiceLimits { max_sync_bytes: 2 * 1024 * 1024 * 1024, max_entries: 200_000, max_expanded_bytes: 8 * 1024 * 1024 * 1024 },
             owner: crate::ownership::WorkspaceOwner::default(),
+            artifact_codec: Arc::new(crate::exec::artifact_codec::ArtifactCodec::with_defaults(&workspace_root)),
         }));
         Arc::new(AppState {
             runner_id: "run_logviewtest0001".to_string(),

@@ -151,6 +151,32 @@ fn final_image_stage_defaults_rust_log_to_info() {
     );
 }
 
+#[test]
+fn final_image_stage_defaults_docker_config_to_srv_forge_dot_docker() {
+    let text = read(DOCKERFILE);
+    let stages = stages(&text);
+    assert!(stages.len() >= 2, "{DOCKERFILE} 应当是多阶段构建，实际 {} 个 stage", stages.len());
+
+    let runtime = stages.last().expect("至少一个 stage");
+    let pairs = env_pairs(runtime);
+    let assignments: Vec<&(String, String)> = pairs.iter().filter(|(k, _)| k == "DOCKER_CONFIG").collect();
+
+    assert!(
+        !assignments.is_empty(),
+        "最终阶段没有 `ENV DOCKER_CONFIG=...`。部分宿主机（如 HOME=/ 的 runner-linux-1/2/3）\
+         不设置它会把 Docker 凭据读向容器可写层 `/.docker`，重建即丢。\
+         实际 ENV：{:?}",
+        pairs
+    );
+
+    let (_, last_value) = assignments.last().expect("已断言非空");
+    assert_eq!(
+        last_value, "/srv/forge/.docker",
+        "最终阶段最后一个 `DOCKER_CONFIG` 赋值必须是 `/srv/forge/.docker`（实际 {last_value:?}）。\
+         运行时仍可通过 `-e DOCKER_CONFIG=...` 覆盖。"
+    );
+}
+
 /// 反证（正对照）：把上面那条测试的"阶段感知"去掉会发生什么，用一个**构造出来的**样本
 /// 直接演示——`ENV` 写在 builder 阶段时，逐字节 `contains` 为真、但最终镜像里并没有它。
 ///

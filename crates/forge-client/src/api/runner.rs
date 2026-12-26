@@ -13,6 +13,10 @@ use std::time::Instant;
 
 use anyhow::{Context, Result, anyhow, bail};
 use async_trait::async_trait;
+use forge_proto::artifact_encoding::{
+    ArtifactEncoding, HEADER_ACCEPT_ARTIFACT_ENCODING, HEADER_ARTIFACT_ENCODING,
+    HEADER_BASE_SHA256, HEADER_DELTA_FALLBACK, HEADER_MAX_WINDOW_LOG,
+};
 use forge_proto::generated::changeset_meta::ChangesetMeta;
 use forge_proto::generated::changeset_response::ChangesetResponse;
 use forge_proto::generated::git_base_request::GitBaseRequest;
@@ -31,12 +35,10 @@ use forge_proto::pods_cache::{PodsCacheRequest, WorkspaceInitRequestWire, Worksp
 use futures_util::StreamExt;
 use reqwest::{Body, Client};
 use reqwest::multipart::{Form, Part};
-use sha2::{Digest, Sha256};
-use tokio::io::AsyncWriteExt;
 use tokio_util::io::ReaderStream;
 
 use super::{Rejected, log_sync_transfer};
-use crate::network::transport::{ArtifactDownloadError, BodySource, ContentEncoding, DownloadFailureKind, DownloadOutcome, LogSink, RangeFetch, RunnerTransport, TransportKind, WorkspaceInitResult, stage_via_tmp};
+use crate::network::transport::{ArtifactDownloadError, ArtifactDownloadOptions, BodySource, ContentEncoding, DownloadFailureKind, DownloadOutcome, LogSink, RangeFetch, RunnerTransport, TransportKind, WorkspaceInitResult, stage_via_tmp};
 use crate::network::session::NetworkPathSource;
 
 const RULES_HASH_HEADER: &str = "X-Forge-Rules-Hash";
@@ -356,15 +358,56 @@ impl RunnerClient {
     /// 供调用方按秒采样 `artifact_progress`（`pull::progress::PullMeter`）。
     /// 保留上面那个不带进度的入口，是因为仓库里十余处测试都直接调它——加参数会让那些
     /// 与进度无关的用例全部跟着改一次，而它们要测的是落盘/校验/断流，不是进度。
-    pub async fn download_artifact_with_progress(&self, job_id: &str, job_secret: &str, index: u64, received_counter: Option<&std::sync::atomic::AtomicU64>, dest: &Path, expected_sha256: &str) -> Result<Result<DownloadOutcome, Rejected>> {
-        let resp = self
+    pub async fn download_artifact_with_progress(
+        &self,
+        job_id: &str,
+        job_secret: &str,
+        index: u64,
+        received_counter: Option<&std::sync::atomic::AtomicU64>,
+        dest: &Path,
+        expected_sha256: &str,
+    ) -> Result<Result<DownloadOutcome, Rejected>> {
+        self.download_artifact_with_options(
+            job_id,
+            job_secret,
+            index,
+            received_counter,
+            dest,
+            expected_sha256,
+            &ArtifactDownloadOptions::default(),
+        )
+        .await
+    }
+
+    /// 支持编码协商（`zstd-patch` / `zstd` / `identity`）的 HTTP 产物下载：
+    /// 复用与 Iroh 同源的 `StreamingArtifactSink` 边收边还原边校验 SHA-256，全程落 `.tmp` 原子替换。
+    #[allow(clippy::too_many_arguments)]
+    pub async fn download_artifact_with_options(
+        &self,
+        job_id: &str,
+        job_secret: &str,
+        index: u64,
+        received_counter: Option<&std::sync::atomic::AtomicU64>,
+        dest: &Path,
+        expected_sha256: &str,
+        options: &ArtifactDownloadOptions<'_>,
+    ) -> Result<Result<DownloadOutcome, Rejected>> {
+        let mut req = self
             .http
             .get(self.url(&format!("/v1/jobs/{job_id}/artifacts/{index}")))
             .header(JOB_SECRET_HEADER, job_secret)
-            .timeout(super::LARGE_TRANSFER_TIMEOUT)
-            .send()
-            .await
-            .context("下载产物请求失败")?;
+            .timeout(super::LARGE_TRANSFER_TIMEOUT);
+        if let Some(accept) = options.accept_encoding {
+            req = req.header(HEADER_ACCEPT_ARTIFACT_ENCODING, accept);
+        }
+        if let Some(base_sha) = options.base_sha256 {
+            req = req.header(HEADER_BASE_SHA256, base_sha);
+        }
+        if let Some(max_wlog) = options.max_window_log {
+            req = req.header(HEADER_MAX_WINDOW_LOG, max_wlog.to_string());
+        }
+
+        let resp = req.send().await.context("下载产物请求失败")?;
 
         if !resp.status().is_success() {
             return match super::classify_error_response(resp).await {
@@ -373,56 +416,59 @@ impl RunnerClient {
             };
         }
 
-        // 下载+校验全部成功之前，只写 tmp（清理由 stage_via_tmp 统一做），dest 原封不动。
-        stage_via_tmp(dest, |tmp| async move {
-            let mut file = tokio::fs::File::create(&tmp).await.with_context(|| format!("创建产物文件失败: {}", tmp.display()))?;
-            let mut hasher = Sha256::new();
-            let mut stream = resp.bytes_stream();
-            let mut received: u64 = 0;
-            while let Some(chunk) = stream.next().await {
-                let chunk = chunk.map_err(|err| {
-                    anyhow::Error::new(ArtifactDownloadError {
-                        bytes_received: received,
-                        kind: DownloadFailureKind::Network,
-                        source: anyhow::Error::new(err).context("读取产物响应流失败"),
-                    })
-                })?;
-                hasher.update(&chunk);
-                received += chunk.len() as u64;
-                // 进度计数器与本地 `received` 同步累加：前者给采样任务读，后者给失败结果报
-                // 部分字节。两者语义相同，但一个是共享的、一个只在这次请求内有效。
-                if let Some(progress) = received_counter {
-                    progress.fetch_add(chunk.len() as u64, std::sync::atomic::Ordering::Relaxed);
-                }
-                if let Err(err) = file.write_all(&chunk).await {
-                    return Err(anyhow::Error::new(ArtifactDownloadError {
-                        bytes_received: received,
-                        kind: DownloadFailureKind::LocalDisk,
-                        source: anyhow::Error::new(err).context(format!("写入产物文件失败: {}", tmp.display())),
-                    }));
-                }
-            }
-            if let Err(err) = file.flush().await {
-                return Err(anyhow::Error::new(ArtifactDownloadError {
-                    bytes_received: received,
-                    kind: DownloadFailureKind::LocalDisk,
-                    source: anyhow::Error::new(err).context(format!("flush 产物文件失败: {}", tmp.display())),
-                }));
-            }
-            drop(file);
+        let raw_encoding = resp
+            .headers()
+            .get(HEADER_ARTIFACT_ENCODING)
+            .and_then(|v| v.to_str().ok());
+        let encoding = crate::pull::zstd_delta::parse_response_encoding(raw_encoding).map_err(|source| {
+            anyhow::Error::new(ArtifactDownloadError {
+                bytes_received: 0,
+                kind: DownloadFailureKind::Integrity,
+                encoding: ArtifactEncoding::Identity,
+                source,
+            })
+        })?;
+        let server_fallback_reason = resp
+            .headers()
+            .get(HEADER_DELTA_FALLBACK)
+            .and_then(|v| v.to_str().ok())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
 
-            let actual_sha256: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
-            if actual_sha256 != expected_sha256 {
-                return Err(anyhow::Error::new(ArtifactDownloadError {
-                    bytes_received: received,
-                    kind: DownloadFailureKind::Integrity,
-                    source: anyhow!(
-                        "产物 sha256 校验失败（本次下载已丢弃，未影响 {} 上的已有文件）：期望 {expected_sha256}，实际 {actual_sha256}",
-                        dest.display()
-                    ),
-                }));
+        // 下载+解码+校验全部成功之前，只写 tmp（清理由 stage_via_tmp 统一做），dest 原封不动。
+        stage_via_tmp(dest, |tmp| async move {
+            let mut sink = crate::pull::zstd_delta::StreamingArtifactSink::create(
+                &tmp,
+                dest,
+                encoding,
+                options.base_path,
+                expected_sha256,
+                received_counter,
+            )
+            .await?;
+
+            let mut stream = resp.bytes_stream();
+            while let Some(chunk) = stream.next().await {
+                let chunk = match chunk {
+                    Ok(bytes) => bytes,
+                    Err(err) => {
+                        return Err(
+                            sink.abort_with_network_error(
+                                anyhow::Error::new(err).context("读取产物响应流失败"),
+                            )
+                            .await,
+                        );
+                    }
+                };
+                sink.write_chunk(&chunk).await?;
             }
-            Ok(Ok(DownloadOutcome { bytes_transferred: received }))
+
+            let bytes_transferred = sink.finish().await?;
+            Ok(Ok(DownloadOutcome {
+                bytes_transferred,
+                encoding,
+                server_fallback_reason,
+            }))
         })
         .await
     }
@@ -745,6 +791,29 @@ impl RunnerTransport for HttpRunnerTransport {
         let secret = self.job_secret.as_deref().context("HTTP transport 下载产物需要 job_secret")?;
         self.inner
             .download_artifact_with_progress(job_id, secret, index, received, dest, expected_sha256)
+            .await
+    }
+
+    async fn download_artifact_with_options(
+        &self,
+        job_id: &str,
+        index: u64,
+        received: Option<&std::sync::atomic::AtomicU64>,
+        dest: &Path,
+        expected_sha256: &str,
+        options: &ArtifactDownloadOptions<'_>,
+    ) -> Result<Result<DownloadOutcome, Rejected>> {
+        let secret = self.job_secret.as_deref().context("HTTP transport 下载产物需要 job_secret")?;
+        self.inner
+            .download_artifact_with_options(
+                job_id,
+                secret,
+                index,
+                received,
+                dest,
+                expected_sha256,
+                options,
+            )
             .await
     }
 

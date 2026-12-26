@@ -40,14 +40,20 @@ use axum::Json;
 use axum::body::Body;
 use axum::extract::{FromRequestParts, Path, Query, State};
 use axum::http::request::Parts;
+use axum::http::header::HeaderName;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
+use forge_proto::artifact_encoding::{
+    ArtifactEncoding, HEADER_ACCEPT_ARTIFACT_ENCODING, HEADER_ARTIFACT_ENCODING,
+    HEADER_BASE_SHA256, HEADER_DELTA_FALLBACK, HEADER_MAX_WINDOW_LOG,
+};
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tokio_util::io::ReaderStream;
 
 use super::AppState;
+use crate::exec::artifact_codec::{ArtifactEncodingRequest, EncodedArtifact};
 use crate::services::error::ServiceError;
-use crate::services::jobs::{Artifact, NativeArtifactContent};
+use crate::services::jobs::NativeArtifactContent;
 use crate::sync::{SyncMode, SyncSummary};
 
 /// `X-Forge-Job-Secret` 头——**故意做成不会失败的 extractor**（`Rejection =
@@ -78,6 +84,32 @@ impl<S: Sync> FromRequestParts<S> for RangeHeader {
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
         let value = parts.headers.get(header::RANGE).and_then(|v| v.to_str().ok()).map(str::to_string);
         Ok(RangeHeader(value))
+    }
+}
+
+/// 产物编码协商请求头（无头或非法值静默降级为 `None`，确保老客户端 100% 兼容）。
+pub(crate) struct ArtifactEncodingHeaders(pub ArtifactEncodingRequest);
+
+impl<S: Sync> FromRequestParts<S> for ArtifactEncodingHeaders {
+    type Rejection = std::convert::Infallible;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        let header_str = |name: &str| {
+            parts
+                .headers
+                .get(name)
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        };
+        let accept_encoding = header_str(HEADER_ACCEPT_ARTIFACT_ENCODING);
+        let base_sha256 = header_str(HEADER_BASE_SHA256);
+        let max_window_log = header_str(HEADER_MAX_WINDOW_LOG).and_then(|v| v.parse::<u8>().ok());
+        Ok(ArtifactEncodingHeaders(ArtifactEncodingRequest {
+            accept_encoding,
+            base_sha256,
+            max_window_log,
+        }))
     }
 }
 
@@ -152,14 +184,49 @@ pub(crate) async fn get_artifact(
     Path((job_id, index)): Path<(String, usize)>,
     JobSecretHeader(secret): JobSecretHeader,
     RangeHeader(range): RangeHeader,
+    ArtifactEncodingHeaders(encoding_req): ArtifactEncodingHeaders,
     State(state): State<Arc<AppState>>,
 ) -> Result<Response, ServiceError> {
     // load 清单 + 鉴权 + 定位 item + 打开文件下沉到 JobDataService；这里只拿到文件流和元数据，
-    // Range 语义（RFC 7233）和响应头组装是 HTTP 适配职责。
-    let Artifact { file, name, size } = state.services.jobs.open_artifact(&job_id, secret.as_deref(), index).await?;
-    // Docker 路没有"清单声明 hash"可回带（`exec::artifact_manifest` 刻意不存 sha256，见该模块
-    // 文件头），所以 `artifact_sha256` 传 None —— 响应形状与加这个参数之前逐字节一致。
-    serve_bytes(file, name, size, range.as_deref(), None).await
+    // Range 语义（RFC 7233）、编码协商响应头组装是 HTTP 适配职责。
+    let artifact = state.services.jobs.open_artifact(&job_id, secret.as_deref(), index).await?;
+
+    // 带 Range 头（例如 .apk 差量 Range 拉取）或老客户端未声明编码协商时，
+    // 严格保持原样响应，不附加任何编码头、逐字节兼容既有行为。
+    if range.is_some() || encoding_req.accept_encoding.is_none() {
+        return serve_bytes(artifact.file, artifact.name, artifact.size, range.as_deref(), None).await;
+    }
+
+    let encoded = state
+        .services
+        .jobs
+        .prepare_encoded_artifact(artifact, &encoding_req)
+        .await?;
+    Ok(respond_encoded_artifact(encoded))
+}
+
+/// 组装编码协商后的整文件 200 响应：精确 `Content-Length` + `X-Forge-Artifact-Encoding` + 可选降级头。
+fn respond_encoded_artifact(encoded: EncodedArtifact) -> Response {
+    let body = Body::from_stream(ReaderStream::new(encoded.file));
+    let mut response = Response::new(body);
+    let headers = response.headers_mut();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/octet-stream"));
+    if encoded.encoding == ArtifactEncoding::Identity {
+        headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+    }
+    headers.insert(header::CONTENT_LENGTH, HeaderValue::from(encoded.wire_size));
+    headers.insert(
+        HeaderName::from_static(HEADER_ARTIFACT_ENCODING),
+        HeaderValue::from_static(encoded.encoding.as_str()),
+    );
+    if let Some(reason) = encoded.fallback_reason {
+        headers.insert(
+            HeaderName::from_static(HEADER_DELTA_FALLBACK),
+            HeaderValue::from_static(reason),
+        );
+    }
+    put_common_headers(headers, &encoded.name, None);
+    response
 }
 
 /// native 目录产物的**单叶子下载**：`GET /v1/jobs/:id/executions/:executionId/artifact-leaf?path=<relativePath>`
@@ -406,7 +473,7 @@ mod tests {
             services: Arc::new(crate::services::Services::new(Arc::new(crate::services::ServiceContext {
                 runner_id: "run_jobstest0000000".to_string(),
                 workspace_store: Arc::new(WorkspaceStore::new(workspace_root.clone())),
-                git_repos: Arc::new(GitRepoStore::new(workspace_root)),
+                git_repos: Arc::new(GitRepoStore::new(workspace_root.clone())),
                 mgr,
                 runner_token,
                 log_dir,
@@ -417,6 +484,7 @@ mod tests {
                     max_entries: 200_000,
                     max_expanded_bytes: 8 * 1024 * 1024 * 1024,
                 },
+                artifact_codec: Arc::new(crate::exec::artifact_codec::ArtifactCodec::with_defaults(&workspace_root)),
             }))),
         sessions: None,
         debug_endpoints: false,
@@ -450,8 +518,9 @@ mod tests {
             "job_test1",
             &ArtifactManifest {
                 job_secret: "js_correct".to_string(),
+                project_id: "prj_http_test".to_string(),
                 workspace: ws.to_string_lossy().to_string(),
-                artifacts: vec![ArtifactManifestItem { name: "app-debug.apk".to_string(), relative_path: "out/app-debug.apk".to_string(), size: 14 }],
+                artifacts: vec![ArtifactManifestItem { name: "app-debug.apk".to_string(), relative_path: "out/app-debug.apk".to_string(), size: 14, sha256: None }],
             },
         )
         .await
@@ -481,8 +550,9 @@ mod tests {
             "job_test1",
             &ArtifactManifest {
                 job_secret: "js_correct".to_string(),
+                project_id: "prj_http_test".to_string(),
                 workspace: ws.to_string_lossy().to_string(),
-                artifacts: vec![ArtifactManifestItem { name: "a.apk".to_string(), relative_path: "a.apk".to_string(), size: 1 }],
+                artifacts: vec![ArtifactManifestItem { name: "a.apk".to_string(), relative_path: "a.apk".to_string(), size: 1, sha256: None }],
             },
         )
         .await
@@ -525,8 +595,9 @@ mod tests {
             "job_test2",
             &ArtifactManifest {
                 job_secret: "js_correct".to_string(),
+                project_id: "prj_http_test".to_string(),
                 workspace: ws.to_string_lossy().to_string(),
-                artifacts: vec![ArtifactManifestItem { name: "a.apk".to_string(), relative_path: "a.apk".to_string(), size: 1 }],
+                artifacts: vec![ArtifactManifestItem { name: "a.apk".to_string(), relative_path: "a.apk".to_string(), size: 1, sha256: None }],
             },
         )
         .await
@@ -551,8 +622,9 @@ mod tests {
             "job_test3",
             &ArtifactManifest {
                 job_secret: "js_correct".to_string(),
+                project_id: "prj_http_test".to_string(),
                 workspace: ws.to_string_lossy().to_string(),
-                artifacts: vec![ArtifactManifestItem { name: "a.apk".to_string(), relative_path: "a.apk".to_string(), size: 1 }],
+                artifacts: vec![ArtifactManifestItem { name: "a.apk".to_string(), relative_path: "a.apk".to_string(), size: 1, sha256: None }],
             },
         )
         .await
@@ -618,8 +690,9 @@ mod tests {
             job_id,
             &ArtifactManifest {
                 job_secret: "js_correct".to_string(),
+                project_id: "prj_http_test".to_string(),
                 workspace: ws.to_string_lossy().to_string(),
-                artifacts: vec![ArtifactManifestItem { name: "app.apk".to_string(), relative_path: "app.apk".to_string(), size: content.len() as u64 }],
+                artifacts: vec![ArtifactManifestItem { name: "app.apk".to_string(), relative_path: "app.apk".to_string(), size: content.len() as u64, sha256: None }],
             },
         )
         .await
@@ -1099,6 +1172,225 @@ mod tests {
         assert_eq!(resp.status(), 400);
         let body: serde_json::Value = resp.json().await.unwrap();
         assert_eq!(body.get("code").and_then(|v| v.as_str()), Some("ARTIFACT_LEAF_PATH_MISSING"));
+
+        let _ = std::fs::remove_dir_all(&log_dir);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    /// HTTP 编码协商端到端测试：
+    /// 1. 老客户端不带协商头 -> 返回原样字节且不附加 `X-Forge-Artifact-Encoding`；
+    /// 2. 带 `Range` 头即便同时带协商头 -> 保持 206 原样切片不编码（保 .apk 差量兼容）；
+    /// 3. 请求 `zstd` 全量 -> 返回 `X-Forge-Artifact-Encoding: zstd` 且 `Content-Length` 精确匹配；
+    /// 4. 同 `project_id` 基线命中（+17 KiB 错位） -> 返回 `zstd-patch`，体积显著缩小且可精确还原；
+    /// 5. 跨 `project_id` 请求同一 `base_sha256` -> 绝不越权命中，降级 `zstd` + `X-Forge-Delta-Fallback: base_miss`。
+    #[tokio::test]
+    async fn http_artifact_encoding_negotiation_covers_patch_full_range_and_project_isolation() {
+        use sha2::{Digest, Sha256};
+
+        let log_dir = temp_dir("enc-http-logs");
+        let ws = temp_dir("enc-http-ws");
+        std::fs::create_dir_all(&ws).unwrap();
+
+        // 构造 2 MiB 伪随机不可压缩基线 + 头部插入 17 KiB 错位的新 .tar
+        let base_size = 2 * 1024 * 1024usize;
+        let mut base_bytes = vec![0u8; base_size];
+        let mut state_rng: u64 = 0x51a7_cafe_1234_9876;
+        for chunk in base_bytes.chunks_exact_mut(8) {
+            state_rng ^= state_rng << 13;
+            state_rng ^= state_rng >> 7;
+            state_rng ^= state_rng << 17;
+            chunk.copy_from_slice(&state_rng.to_le_bytes());
+        }
+        let mut new_bytes = Vec::with_capacity(base_size + 17 * 1024);
+        new_bytes.extend(std::iter::repeat_n(b'P', 17 * 1024));
+        new_bytes.extend_from_slice(&base_bytes);
+
+        let base_path = ws.join("base.tar");
+        let new_path = ws.join("app.tar");
+        std::fs::write(&base_path, &base_bytes).unwrap();
+        std::fs::write(&new_path, &new_bytes).unwrap();
+
+        let base_sha: String = Sha256::digest(&base_bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let new_sha: String = Sha256::digest(&new_bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+
+        // job_a 属于 prj_alpha，job_b 属于 prj_beta（同一产物内容但不同项目）
+        for (job_id, project_id) in [("job_enc_a", "prj_alpha"), ("job_enc_b", "prj_beta")] {
+            crate::exec::artifact_manifest::persist(
+                &log_dir,
+                job_id,
+                &ArtifactManifest {
+                    job_secret: "js_enc".to_string(),
+                    project_id: project_id.to_string(),
+                    workspace: ws.to_string_lossy().to_string(),
+                    artifacts: vec![ArtifactManifestItem {
+                        name: "app.tar".to_string(),
+                        relative_path: "app.tar".to_string(),
+                        size: new_bytes.len() as u64,
+                        sha256: Some(new_sha.clone()),
+                    }],
+                },
+            )
+            .await
+            .unwrap();
+        }
+
+        let state = test_state(log_dir.clone(), ws.clone()).await;
+        // 仅向 prj_alpha 写入基线
+        state
+            .services
+            .ctx
+            .artifact_codec
+            .base_store()
+            .record_artifact("prj_alpha", "app.tar", &base_sha, &base_path, base_bytes.len() as u64)
+            .unwrap();
+
+        let base_url = spawn_server(state).await;
+        let client = reqwest::Client::new();
+
+        // 1. 老客户端不带协商头
+        let legacy = client
+            .get(format!("{base_url}/v1/jobs/job_enc_a/artifacts/0"))
+            .header("X-Forge-Job-Secret", "js_enc")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(legacy.status(), 200);
+        assert!(legacy.headers().get(HEADER_ARTIFACT_ENCODING).is_none());
+        assert_eq!(
+            legacy.headers().get(header::CONTENT_LENGTH).unwrap().to_str().unwrap(),
+            new_bytes.len().to_string()
+        );
+        assert_eq!(legacy.bytes().await.unwrap().as_ref(), new_bytes.as_slice());
+
+        // 2. Range 请求优先于编码协商（保持 206 原样）
+        let ranged = client
+            .get(format!("{base_url}/v1/jobs/job_enc_a/artifacts/0"))
+            .header("X-Forge-Job-Secret", "js_enc")
+            .header("Range", "bytes=0-15")
+            .header(HEADER_ACCEPT_ARTIFACT_ENCODING, "zstd-patch,zstd")
+            .header(HEADER_BASE_SHA256, &base_sha)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(ranged.status(), 206);
+        assert!(ranged.headers().get(HEADER_ARTIFACT_ENCODING).is_none());
+        assert_eq!(ranged.bytes().await.unwrap().as_ref(), &new_bytes[..16]);
+
+        // 3. 同项目 zstd-patch（64 位平台命中 patch 且体积远小于 2 MiB，且解码逐字节一致）
+        let patched = client
+            .get(format!("{base_url}/v1/jobs/job_enc_a/artifacts/0"))
+            .header("X-Forge-Job-Secret", "js_enc")
+            .header(HEADER_ACCEPT_ARTIFACT_ENCODING, "zstd-patch,zstd")
+            .header(HEADER_BASE_SHA256, &base_sha)
+            .header(HEADER_MAX_WINDOW_LOG, "31")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(patched.status(), 200);
+        let enc_hdr = patched
+            .headers()
+            .get(HEADER_ARTIFACT_ENCODING)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        let cl: usize = patched
+            .headers()
+            .get(header::CONTENT_LENGTH)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .parse()
+            .unwrap();
+        let wire = patched.bytes().await.unwrap();
+        assert_eq!(wire.len(), cl);
+        if forge_proto::artifact_encoding::supports_zstd_patch() {
+            assert_eq!(enc_hdr, "zstd-patch");
+            assert!(wire.len() < 128 * 1024, "2 MiB + 17 KiB 错位 patch 应远小于原文件，实际 {}", wire.len());
+            let mut raw = zstd::stream::raw::Decoder::with_ref_prefix(&base_bytes).unwrap();
+            raw.set_parameter(zstd::zstd_safe::DParameter::WindowLogMax(31)).unwrap();
+            let mut decoded = Vec::new();
+            {
+                let mut writer = zstd::stream::zio::Writer::new(&mut decoded, raw);
+                std::io::Write::write_all(&mut writer, &wire).unwrap();
+                writer.finish().unwrap();
+            }
+            assert_eq!(decoded, new_bytes);
+        }
+
+        // 4. 跨项目 prj_beta 提交 prj_alpha 的 base_sha256 -> 绝不越权，降级 base_miss
+        let cross = client
+            .get(format!("{base_url}/v1/jobs/job_enc_b/artifacts/0"))
+            .header("X-Forge-Job-Secret", "js_enc")
+            .header(HEADER_ACCEPT_ARTIFACT_ENCODING, "zstd-patch,zstd")
+            .header(HEADER_BASE_SHA256, &base_sha)
+            .header(HEADER_MAX_WINDOW_LOG, "31")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(cross.status(), 200);
+        assert_ne!(
+            cross.headers().get(HEADER_ARTIFACT_ENCODING).unwrap().to_str().unwrap(),
+            "zstd-patch",
+            "跨项目绝不可命中 zstd-patch"
+        );
+        assert_eq!(
+            cross.headers().get(HEADER_DELTA_FALLBACK).unwrap().to_str().unwrap(),
+            "base_miss"
+        );
+
+        // 5. 高可压缩 .tar 走 zstd 全量
+        let comp_data = vec![b'A'; 256 * 1024];
+        let comp_sha: String = Sha256::digest(&comp_data)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        std::fs::write(ws.join("comp.tar"), &comp_data).unwrap();
+        crate::exec::artifact_manifest::persist(
+            &log_dir,
+            "job_enc_comp",
+            &ArtifactManifest {
+                job_secret: "js_enc".to_string(),
+                project_id: "prj_alpha".to_string(),
+                workspace: ws.to_string_lossy().to_string(),
+                artifacts: vec![ArtifactManifestItem {
+                    name: "comp.tar".to_string(),
+                    relative_path: "comp.tar".to_string(),
+                    size: comp_data.len() as u64,
+                    sha256: Some(comp_sha),
+                }],
+            },
+        )
+        .await
+        .unwrap();
+        let full_zstd = client
+            .get(format!("{base_url}/v1/jobs/job_enc_comp/artifacts/0"))
+            .header("X-Forge-Job-Secret", "js_enc")
+            .header(HEADER_ACCEPT_ARTIFACT_ENCODING, "zstd")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(full_zstd.status(), 200);
+        assert_eq!(full_zstd.headers().get(HEADER_ARTIFACT_ENCODING).unwrap(), "zstd");
+        let full_cl: usize = full_zstd
+            .headers()
+            .get(header::CONTENT_LENGTH)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .parse()
+            .unwrap();
+        let full_wire = full_zstd.bytes().await.unwrap();
+        assert_eq!(full_wire.len(), full_cl);
+        assert!(full_wire.len() < 4096);
+        let decoded_full = zstd::stream::decode_all(&full_wire[..]).unwrap();
+        assert_eq!(decoded_full, comp_data);
 
         let _ = std::fs::remove_dir_all(&log_dir);
         let _ = std::fs::remove_dir_all(&ws);

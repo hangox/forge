@@ -36,6 +36,80 @@ pub struct RunnerConfig {
     /// [`LogsConfig`] 的文档。
     #[serde(default)]
     pub logs: LogsConfig,
+    /// 产物编码（`zstd` 全量压缩 / `zstd-patch` 差量）的基线存储与短时 Spool 配置。
+    /// `#[serde(default)]`——老 `runner.toml` 不写 `[artifacts]` 段时使用默认有界上限（8 GiB/6 份基线，4 GiB Spool，2 并发 patch）。
+    #[serde(default)]
+    pub artifacts: ArtifactsConfig,
+}
+
+/// 产物 `zstd` / `zstd-patch` 编码存储与并发配置（`[artifacts]` 段）。
+#[derive(Debug, Clone, Deserialize)]
+pub struct ArtifactsConfig {
+    /// 基线存储目录；缺省为 `<workspace_root>/.artifact-bases`（保持与 workspace 同分区以启用零拷贝 hard_link）。
+    #[serde(default)]
+    pub base_store_dir: Option<PathBuf>,
+    /// 基线存储容量上限（支持 `"8GiB"`/`"512MiB"` 或裸字节）。默认 8 GiB。
+    #[serde(default = "default_base_store_max_bytes", deserialize_with = "deserialize_byte_size")]
+    pub base_store_max_bytes: u64,
+    /// 基线存储最多保留份数（LRU 淘汰）。默认 6 份。
+    #[serde(default = "default_base_store_max_entries")]
+    pub base_store_max_entries: usize,
+    /// 编码短时 Spool 目录；缺省为 `<workspace_root>/.artifact-spool`。
+    #[serde(default)]
+    pub spool_dir: Option<PathBuf>,
+    /// 编码短时 Spool 总容量上限。默认 4 GiB。
+    #[serde(default = "default_spool_max_bytes", deserialize_with = "deserialize_byte_size")]
+    pub spool_max_bytes: u64,
+    /// `zstd-patch` 最大并发编码数；超出时新请求不等待、立即降级为 `zstd` 全量（`fallback = "busy"`）。默认 2。
+    #[serde(default = "default_max_concurrent_patches")]
+    pub max_concurrent_patches: usize,
+}
+
+impl Default for ArtifactsConfig {
+    fn default() -> Self {
+        Self {
+            base_store_dir: None,
+            base_store_max_bytes: default_base_store_max_bytes(),
+            base_store_max_entries: default_base_store_max_entries(),
+            spool_dir: None,
+            spool_max_bytes: default_spool_max_bytes(),
+            max_concurrent_patches: default_max_concurrent_patches(),
+        }
+    }
+}
+
+impl ArtifactsConfig {
+    pub fn resolved_base_store_dir(&self, workspace_root: &std::path::Path) -> PathBuf {
+        match &self.base_store_dir {
+            Some(p) if p.is_absolute() => p.clone(),
+            Some(p) => workspace_root.join(p),
+            None => workspace_root.join(".artifact-bases"),
+        }
+    }
+
+    pub fn resolved_spool_dir(&self, workspace_root: &std::path::Path) -> PathBuf {
+        match &self.spool_dir {
+            Some(p) if p.is_absolute() => p.clone(),
+            Some(p) => workspace_root.join(p),
+            None => workspace_root.join(".artifact-spool"),
+        }
+    }
+}
+
+fn default_base_store_max_bytes() -> u64 {
+    8 * 1024 * 1024 * 1024 // 8 GiB
+}
+
+fn default_base_store_max_entries() -> usize {
+    6
+}
+
+fn default_spool_max_bytes() -> u64 {
+    4 * 1024 * 1024 * 1024 // 4 GiB
+}
+
+fn default_max_concurrent_patches() -> usize {
+    2
 }
 
 /// 日志文件所有权：**配了 `file` 才由 runner 自己接管**（`dup2` 到 fd1/fd2）并按大小轮转。
@@ -266,6 +340,9 @@ pub struct LimitsConfig {
     /// 单次构建连续无输出空闲上限（秒，0 会被拒绝）。默认 1800s（30 分钟）。
     #[serde(default = "default_idle_timeout_secs", deserialize_with = "deserialize_nonzero_secs")]
     pub idle_timeout_secs: u64,
+    /// 镜像本机缺失时自动执行 `docker pull` 的总超时上限（秒，0 会被拒绝）。默认 1200s（20 分钟）。
+    #[serde(default = "default_image_pull_timeout_secs", deserialize_with = "deserialize_nonzero_secs")]
+    pub image_pull_timeout_secs: u64,
     /// 历史 per-job 日志（`{workspace_root}/logs/`）的 TTL 保留天数。默认 30 天；设为 0 关闭按时间淘汰。
     #[serde(default = "default_job_logs_max_age_days")]
     pub job_logs_max_age_days: u64,
@@ -337,6 +414,7 @@ impl LimitsConfig {
         crate::exec::timeout::ExecutionTimeouts {
             max_run: std::time::Duration::from_secs(self.max_run_secs),
             idle: std::time::Duration::from_secs(self.idle_timeout_secs),
+            image_pull: std::time::Duration::from_secs(self.image_pull_timeout_secs),
         }
     }
 
@@ -357,6 +435,7 @@ impl Default for LimitsConfig {
             max_log_bytes: default_max_log_bytes(),
             max_run_secs: default_max_run_secs(),
             idle_timeout_secs: default_idle_timeout_secs(),
+            image_pull_timeout_secs: default_image_pull_timeout_secs(),
             job_logs_max_age_days: default_job_logs_max_age_days(),
             job_logs_max_total_bytes: default_job_logs_max_total_bytes(),
         }
@@ -382,6 +461,10 @@ fn default_max_run_secs() -> u64 {
 
 fn default_idle_timeout_secs() -> u64 {
     crate::exec::timeout::DEFAULT_IDLE_TIMEOUT_SECS
+}
+
+fn default_image_pull_timeout_secs() -> u64 {
+    crate::exec::timeout::DEFAULT_IMAGE_PULL_TIMEOUT_SECS
 }
 
 fn default_max_sync_bytes() -> u64 {
@@ -891,20 +974,23 @@ workspace_root = "/tmp/forge-runner-test-config"
         let cfg: RunnerConfig = toml::from_str(MINIMAL_TOML).expect("老配置必须能解析");
         assert_eq!(cfg.limits.max_run_secs, 7200);
         assert_eq!(cfg.limits.idle_timeout_secs, 1800);
+        assert_eq!(cfg.limits.image_pull_timeout_secs, 1200);
         let timeouts = cfg.limits.execution_timeouts();
         assert_eq!(timeouts.max_run, std::time::Duration::from_secs(7200));
         assert_eq!(timeouts.idle, std::time::Duration::from_secs(1800));
+        assert_eq!(timeouts.image_pull, std::time::Duration::from_secs(1200));
     }
 
     #[test]
     fn limits_execution_timeouts_accept_positive_overrides() {
         let cfg: RunnerConfig = toml::from_str(&format!(
-            "{MINIMAL_TOML}\n[limits]\nmax_run_secs = 3600\nidle_timeout_secs = 600\n"
+            "{MINIMAL_TOML}\n[limits]\nmax_run_secs = 3600\nidle_timeout_secs = 600\nimage_pull_timeout_secs = 900\n"
         ))
         .expect("显式正整数秒数必须能解析");
         let timeouts = cfg.limits.execution_timeouts();
         assert_eq!(timeouts.max_run, std::time::Duration::from_secs(3600));
         assert_eq!(timeouts.idle, std::time::Duration::from_secs(600));
+        assert_eq!(timeouts.image_pull, std::time::Duration::from_secs(900));
     }
 
     #[test]
@@ -920,6 +1006,12 @@ workspace_root = "/tmp/forge-runner-test-config"
         ))
         .expect_err("idle_timeout_secs = 0 必须被拒绝");
         assert!(err_idle.to_string().contains("大于 0"));
+
+        let err_pull = toml::from_str::<RunnerConfig>(&format!(
+            "{MINIMAL_TOML}\n[limits]\nimage_pull_timeout_secs = 0\n"
+        ))
+        .expect_err("image_pull_timeout_secs = 0 必须被拒绝");
+        assert!(err_pull.to_string().contains("大于 0"));
     }
 
     #[test]
@@ -954,5 +1046,35 @@ workspace_root = "/tmp/forge-runner-test-config"
         .expect("双 0 关闭配置应解析成功");
         assert_eq!(disabled_cfg.limits.job_logs_max_age_days, 0);
         assert_eq!(disabled_cfg.limits.job_logs_max_total_bytes, 0);
+    }
+
+    #[test]
+    fn artifacts_config_defaults_and_custom_overrides() {
+        // 老 runner.toml 不含 [artifacts] 段时应安全落到默认值
+        let default_cfg: RunnerConfig = toml::from_str(MINIMAL_TOML).expect("老配置必须能解析");
+        assert_eq!(default_cfg.artifacts.base_store_dir, None);
+        assert_eq!(default_cfg.artifacts.base_store_max_bytes, 8 * 1024 * 1024 * 1024);
+        assert_eq!(default_cfg.artifacts.base_store_max_entries, 6);
+        assert_eq!(default_cfg.artifacts.spool_dir, None);
+        assert_eq!(default_cfg.artifacts.spool_max_bytes, 4 * 1024 * 1024 * 1024);
+        assert_eq!(default_cfg.artifacts.max_concurrent_patches, 2);
+
+        // 自定义 [artifacts] 覆盖（支持字节单位字符串）
+        let custom_cfg: RunnerConfig = toml::from_str(&format!(
+            "{MINIMAL_TOML}\n[artifacts]\n\
+             base_store_dir = \"/data/bases\"\n\
+             base_store_max_bytes = \"12GiB\"\n\
+             base_store_max_entries = 10\n\
+             spool_dir = \"/data/spool\"\n\
+             spool_max_bytes = \"2GiB\"\n\
+             max_concurrent_patches = 4\n"
+        ))
+        .expect("自定义 [artifacts] 段必须解析成功");
+        assert_eq!(custom_cfg.artifacts.base_store_dir, Some(PathBuf::from("/data/bases")));
+        assert_eq!(custom_cfg.artifacts.base_store_max_bytes, 12 * 1024 * 1024 * 1024);
+        assert_eq!(custom_cfg.artifacts.base_store_max_entries, 10);
+        assert_eq!(custom_cfg.artifacts.spool_dir, Some(PathBuf::from("/data/spool")));
+        assert_eq!(custom_cfg.artifacts.spool_max_bytes, 2 * 1024 * 1024 * 1024);
+        assert_eq!(custom_cfg.artifacts.max_concurrent_patches, 4);
     }
 }

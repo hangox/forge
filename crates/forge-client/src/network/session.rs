@@ -347,8 +347,36 @@ impl IrohSession {
         Ok(Ok(()))
     }
 
+    /// Fixed 原始字节流式请求：完成握手与 header 校验后直接返回 `(recv, body_length, metadata)`，
+    /// 供调用方根据 `metadata["encoding"]` 在读流前选择流式落盘或 `zstd`/`zstd-patch` 解码器。
+    pub async fn request_fixed_stream<M>(
+        &self,
+        operation: DataOperation,
+        metadata: &M,
+        body: BodySource,
+        max_len: u64,
+    ) -> Result<Result<(RecvStream, u64, serde_json::Value), Rejected>>
+    where
+        M: Serialize,
+    {
+        let body_bytes = body_to_bytes(body).await?;
+        let (recv, resp) = match self.request_stream(operation, metadata, &body_bytes).await? {
+            Ok(x) => x,
+            Err(rejected) => return Ok(Err(rejected)),
+        };
+        if resp.mode != ResponseMode::Fixed {
+            bail!("预期 Fixed 响应，实际 {:?}", resp.mode);
+        }
+        let len = resp.body_length.context("Fixed 响应缺 bodyLength")?;
+        if len > max_len {
+            bail!("Fixed 响应 bodyLength={len} 超过上限 {max_len}");
+        }
+        Ok(Ok((recv, len, resp.metadata)))
+    }
+
     /// Fixed 原始字节流式请求（job.artifact）：把 Fixed body 流式写到 `writer`（不整读内存），
     /// 供大文件产物下载。`max_len` 是防御上限。
+    #[allow(dead_code)]
     pub async fn request_fixed_into<M>(
         &self,
         operation: DataOperation,
@@ -360,15 +388,11 @@ impl IrohSession {
     where
         M: Serialize,
     {
-        let body_bytes = body_to_bytes(body).await?;
-        let (mut recv, resp) = match self.request_stream(operation, metadata, &body_bytes).await? {
-            Ok(x) => x,
-            Err(rejected) => return Ok(Err(rejected)),
-        };
-        if resp.mode != ResponseMode::Fixed {
-            bail!("预期 Fixed 响应，实际 {:?}", resp.mode);
-        }
-        let len = resp.body_length.context("Fixed 响应缺 bodyLength")?;
+        let (mut recv, len, _metadata) =
+            match self.request_fixed_stream(operation, metadata, body, max_len).await? {
+                Ok(x) => x,
+                Err(rejected) => return Ok(Err(rejected)),
+            };
         copy_exact_with_limit(&mut recv, writer, len, max_len)
             .await
             .context("写产物 body 失败")?;

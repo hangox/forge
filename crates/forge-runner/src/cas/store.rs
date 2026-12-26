@@ -119,10 +119,30 @@ impl CasStore {
         &self,
         expected_sha256: &str,
         expected_size: u64,
-        mut reader: impl Read,
+        reader: impl Read,
         max_bytes: u64,
     ) -> Result<PathBuf, CasApplyError> {
+        self.ingest_single_reader_with_shard_cache(
+            expected_sha256,
+            expected_size,
+            reader,
+            max_bytes,
+            None,
+        )
+    }
+
+    fn ingest_single_reader_with_shard_cache(
+        &self,
+        expected_sha256: &str,
+        expected_size: u64,
+        mut reader: impl Read,
+        max_bytes: u64,
+        ensured_shards: Option<&mut HashSet<[u8; 2]>>,
+    ) -> Result<PathBuf, CasApplyError> {
         let final_path = self.blob_path(expected_sha256)?;
+        // `blob_path` 已通过 `is_valid_lowercase_sha256` 强校验长度为 64 位 ASCII hex，前 2 字节安全无越界。
+        let sha_bytes = expected_sha256.as_bytes();
+        let shard_key: [u8; 2] = [sha_bytes[0], sha_bytes[1]];
         if expected_size > max_bytes {
             return Err(CasApplyError::TooLarge { limit: max_bytes });
         }
@@ -195,21 +215,49 @@ impl CasStore {
             }
         }
 
-        if let Err(e) = file.sync_all() {
-            drop(file);
-            let _ = std::fs::remove_file(&tmp_path);
-            return Err(CasApplyError::Io(e.into()));
-        }
+        // 不在此处对每个 CAS 单文件调用 `file.sync_all()`（逐文件 fsync）：
+        // 1. 全局 CAS 属于可重建内容寻址缓存，而非不可恢复的工作区账本元数据；
+        // 2. 物化读端 `materialize_verified_copy` 每次都会做流式 `SHA-256` + `expected_size` 强校验，
+        //    即便极端宿主机掉电留下未落盘的 0 字节或截断文件，下次 `Reconcile` 也会当场检出、物理 `unlink`
+        //    隔离坏文件并退回 `missingBlobs` 由客户端同轮补传自愈；
+        // 3. 在机械硬盘（HDD, ROTA=1）上对 4 万个小文件逐一 `fsync` 会将首次冷传拖慢至 ~22 分钟而无必要收益。
         // 显式关闭句柄后再原子 rename（防 Windows 文件锁与 Linux ETXTBSY / 句柄悬留）
         drop(file);
 
-        if let Some(parent) = final_path.parent()
-            && let Err(e) = std::fs::create_dir_all(parent)
+        let mut shard_cache = ensured_shards;
+        let need_mkdir = match shard_cache.as_deref() {
+            Some(set) => !set.contains(&shard_key),
+            None => true,
+        };
+        if need_mkdir
+            && let Some(parent) = final_path.parent()
         {
-            let _ = std::fs::remove_file(&tmp_path);
-            return Err(CasApplyError::Io(e.into()));
+            if let Err(e) = std::fs::create_dir_all(parent) {
+                let _ = std::fs::remove_file(&tmp_path);
+                return Err(CasApplyError::Io(e.into()));
+            }
+            if let Some(set) = shard_cache.as_deref_mut() {
+                set.insert(shard_key);
+            }
         }
-        if let Err(e) = std::fs::rename(&tmp_path, &final_path) {
+        let rename_res = match std::fs::rename(&tmp_path, &final_path) {
+            Ok(()) => Ok(()),
+            // 防御极端外部并发删除了已缓存的空分片子目录：遇到 NotFound 时重建父目录再试一次
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                if let Some(parent) = final_path.parent()
+                    && let Err(mk_err) = std::fs::create_dir_all(parent)
+                {
+                    let _ = std::fs::remove_file(&tmp_path);
+                    return Err(CasApplyError::Io(mk_err.into()));
+                }
+                if let Some(set) = shard_cache {
+                    set.insert(shard_key);
+                }
+                std::fs::rename(&tmp_path, &final_path)
+            }
+            Err(e) => Err(e),
+        };
+        if let Err(e) = rename_res {
             // 若极小概率目标刚被并发线程设成只读且父目录权限正常，同目录 rename 在 POSIX 下仍成功；
             // 若真的失败则清理自己的 tmp，不留孤儿。
             let _ = std::fs::remove_file(&tmp_path);
@@ -263,6 +311,8 @@ impl CasStore {
 
         let mut total_expanded = 0u64;
         let mut count = 0usize;
+        // 缓存本批次内已确保创建的 2 字符分片桶（最多 256 个），避免单批数千小文件重复 `create_dir_all` 系统调用。
+        let mut ensured_shards: HashSet<[u8; 2]> = HashSet::with_capacity(blobs.len().min(256));
         for (idx, entry_res) in entries.enumerate() {
             count += 1;
             let mut entry = entry_res.map_err(|e| {
@@ -291,7 +341,13 @@ impl CasStore {
             }
             let remaining_budget = max_expanded_bytes
                 .saturating_sub(total_expanded.saturating_sub(expected.size));
-            self.ingest_single_reader(&expected.sha256, expected.size, &mut entry, remaining_budget)?;
+            self.ingest_single_reader_with_shard_cache(
+                &expected.sha256,
+                expected.size,
+                &mut entry,
+                remaining_budget,
+                Some(&mut ensured_shards),
+            )?;
         }
 
         if count != blobs.len() {
@@ -1145,6 +1201,238 @@ mod tests {
             other => panic!("补传后自愈物化应当成功，实际: {other:?}"),
         }
         assert_eq!(std::fs::read(ws_dir.join("src/lib.rs")).unwrap(), good_bytes);
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn cas_bulk_ingest_600_small_blobs_caches_shards_and_verifies_sha256_roundtrip() {
+        let root = std::env::temp_dir().join(format!(
+            "forge-cas-bulk-600-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+
+        let store = CasStore::new(&root);
+        let blob_count = 600usize;
+        let mut expected_data: Vec<(String, Vec<u8>)> = Vec::with_capacity(blob_count);
+        for idx in 0..blob_count {
+            let content = format!(
+                "// small-cas-blob-{idx:04}\npub const VALUE_{idx}: usize = {};\n",
+                idx * 37 + 13
+            )
+            .into_bytes();
+            let sha = sha256_of(&content);
+            expected_data.push((sha, content));
+        }
+
+        let expected_total_bytes: u64 = expected_data.iter().map(|(_, b)| b.len() as u64).sum();
+        let blob_refs: Vec<(&str, &[u8])> = expected_data
+            .iter()
+            .map(|(sha, data)| (sha.as_str(), data.as_slice()))
+            .collect();
+        let wire_items: Vec<CasBlobItem> = expected_data
+            .iter()
+            .map(|(sha, data)| CasBlobItem {
+                sha256: sha.clone(),
+                size: data.len() as u64,
+            })
+            .collect();
+        let payload = build_zstd_tar_payload(&blob_refs);
+
+        let ingested_bytes = store
+            .ingest_blobs_tar_blocking(
+                &wire_items,
+                CasWireEncoding::Zstd,
+                payload.as_slice(),
+                64 * 1024 * 1024,
+            )
+            .expect("600 个小文件批量入库应当成功");
+        assert_eq!(ingested_bytes, expected_total_bytes);
+
+        let mut distinct_shards = HashSet::new();
+        for (sha, orig) in &expected_data {
+            distinct_shards.insert([sha.as_bytes()[0], sha.as_bytes()[1]]);
+            let cas_path = store.blob_path(sha).unwrap();
+            assert!(cas_path.is_file(), "CAS 对象未落盘: {}", cas_path.display());
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let mode = std::fs::metadata(&cas_path).unwrap().permissions().mode() & 0o777;
+                assert_eq!(mode, 0o444, "批量入库对象必须保持 0444 只读");
+            }
+            let disk_bytes = std::fs::read(&cas_path).unwrap();
+            assert_eq!(&disk_bytes, orig);
+            assert_eq!(sha256_of(&disk_bytes), *sha);
+        }
+        // 600 个 SHA-256 必然发生同分片碰撞（> 256），证明 ensured_shards 缓存路径真实命中
+        assert!(
+            distinct_shards.len() < blob_count && distinct_shards.len() > 100,
+            "分片桶分布异常: distinct={}",
+            distinct_shards.len()
+        );
+        // cas/tmp 下不得残留任何未 rename 的临时文件
+        let leftover_tmps: Vec<_> = std::fs::read_dir(store.tmp_root())
+            .unwrap()
+            .flatten()
+            .collect();
+        assert!(
+            leftover_tmps.is_empty(),
+            "批量入库完成后 cas/tmp 必须零残留: {leftover_tmps:?}"
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn cas_reconcile_self_heals_powerloss_zero_byte_and_truncated_blobs_while_keeping_good_blob() {
+        let root = std::env::temp_dir().join(format!(
+            "forge-cas-powerloss-selfheal-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+
+        let store = CasStore::new(&root);
+        let ok_bytes = b"intact-healthy-blob-content-001\n";
+        let zero_bytes = b"powerloss-unflushed-zero-length-target-002\n";
+        let trunc_bytes = b"powerloss-partially-flushed-truncated-target-003-padding-bytes\n";
+
+        let ok_sha = sha256_of(ok_bytes);
+        let zero_sha = sha256_of(zero_bytes);
+        let trunc_sha = sha256_of(trunc_bytes);
+
+        let init_payload = build_zstd_tar_payload(&[
+            (&ok_sha, ok_bytes),
+            (&zero_sha, zero_bytes),
+            (&trunc_sha, trunc_bytes),
+        ]);
+        store
+            .ingest_blobs_tar_blocking(
+                &[
+                    CasBlobItem {
+                        sha256: ok_sha.clone(),
+                        size: ok_bytes.len() as u64,
+                    },
+                    CasBlobItem {
+                        sha256: zero_sha.clone(),
+                        size: zero_bytes.len() as u64,
+                    },
+                    CasBlobItem {
+                        sha256: trunc_sha.clone(),
+                        size: trunc_bytes.len() as u64,
+                    },
+                ],
+                CasWireEncoding::Zstd,
+                init_payload.as_slice(),
+                10 * 1024 * 1024,
+            )
+            .unwrap();
+
+        let ok_cas_path = store.blob_path(&ok_sha).unwrap();
+        let zero_cas_path = store.blob_path(&zero_sha).unwrap();
+        let trunc_cas_path = store.blob_path(&trunc_sha).unwrap();
+
+        // 模拟无逐文件 fsync 下极端掉电产生的两类典型坏文件：
+        // 1) 元数据已 rename 但数据块未落盘的 0 字节空文件；
+        // 2) 仅刷出前一半字节的截断残缺文件；
+        // 同时保留 ok_cas_path 完好作为正对照。
+        for bad_path in [&zero_cas_path, &trunc_cas_path] {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(bad_path, std::fs::Permissions::from_mode(0o644)).unwrap();
+            }
+        }
+        std::fs::write(&zero_cas_path, b"").unwrap();
+        std::fs::write(&trunc_cas_path, &trunc_bytes[..trunc_bytes.len() / 2]).unwrap();
+        assert_eq!(std::fs::metadata(&zero_cas_path).unwrap().len(), 0);
+        assert_eq!(
+            std::fs::metadata(&trunc_cas_path).unwrap().len(),
+            (trunc_bytes.len() / 2) as u64
+        );
+
+        let ws_dir = root.join("ws/prj_1/demo/slot_powerloss");
+        std::fs::create_dir_all(ws_dir.join("src")).unwrap();
+        let exclude = crate::sync::build_exclude_set(&[]).unwrap();
+        let owner = WorkspaceOwner::default();
+        let meta = make_reconcile_meta(
+            0,
+            &[
+                ("src_ok.rs", &ok_sha, ok_bytes.len() as u64, 0o644),
+                ("src_zero.rs", &zero_sha, zero_bytes.len() as u64, 0o644),
+                ("src_trunc.rs", &trunc_sha, trunc_bytes.len() as u64, 0o644),
+            ],
+        );
+
+        // 第一轮 Reconcile：精确检出 0 字节与截断坏文件、物理 unlink 隔离，并仅退回这两项 missingBlobs（完好对象不误删）
+        let first = store
+            .reconcile_blocking(&ws_dir, &meta, &exclude, None, &owner)
+            .unwrap();
+        let mut expected_missing = vec![zero_sha.clone(), trunc_sha.clone()];
+        expected_missing.sort();
+        match first {
+            ReconcileOutcome::MissingBlobs {
+                current_version,
+                missing_blobs,
+            } => {
+                assert_eq!(current_version, 0);
+                assert_eq!(
+                    missing_blobs, expected_missing,
+                    "应精确要求补传 0 字节与截断文件，且不误报完好文件"
+                );
+            }
+            other => panic!("掉电坏文件必须触发 MissingBlobs 自愈退回，实际: {other:?}"),
+        }
+        assert!(!zero_cas_path.exists(), "0 字节坏 CAS 文件必须已被物理 unlink");
+        assert!(!trunc_cas_path.exists(), "截断坏 CAS 文件必须已被物理 unlink");
+        assert!(ok_cas_path.is_file(), "完好的 CAS 对象正对照必须保留在池中");
+        assert!(
+            !ws_dir.join("src/src_ok.rs").exists()
+                && !ws_dir.join("src/src_zero.rs").exists()
+                && !ws_dir.join("src/src_trunc.rs").exists(),
+            "存在缺失/损坏对象时工作区 src/ 必须保持原子零半成品写入"
+        );
+
+        // 第二轮：客户端仅补传缺失的 2 个对象，再次 Reconcile 完成全量自愈物化
+        let heal_payload =
+            build_zstd_tar_payload(&[(&zero_sha, zero_bytes), (&trunc_sha, trunc_bytes)]);
+        store
+            .ingest_blobs_tar_blocking(
+                &[
+                    CasBlobItem {
+                        sha256: zero_sha.clone(),
+                        size: zero_bytes.len() as u64,
+                    },
+                    CasBlobItem {
+                        sha256: trunc_sha.clone(),
+                        size: trunc_bytes.len() as u64,
+                    },
+                ],
+                CasWireEncoding::Zstd,
+                heal_payload.as_slice(),
+                10 * 1024 * 1024,
+            )
+            .unwrap();
+
+        let second = store
+            .reconcile_blocking(&ws_dir, &meta, &exclude, None, &owner)
+            .unwrap();
+        match second {
+            ReconcileOutcome::Applied {
+                manifest_version,
+                applied_files,
+                ..
+            } => {
+                assert_eq!(manifest_version, 1);
+                assert_eq!(applied_files, 3);
+            }
+            other => panic!("补传后 Reconcile 自愈应当成功，实际: {other:?}"),
+        }
+        assert_eq!(std::fs::read(ws_dir.join("src/src_ok.rs")).unwrap(), ok_bytes);
+        assert_eq!(std::fs::read(ws_dir.join("src/src_zero.rs")).unwrap(), zero_bytes);
+        assert_eq!(std::fs::read(ws_dir.join("src/src_trunc.rs")).unwrap(), trunc_bytes);
 
         let _ = std::fs::remove_dir_all(&root);
     }

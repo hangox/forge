@@ -16,11 +16,17 @@ pub const DEFAULT_MAX_RUN_SECS: u64 = 7200;
 /// 默认无输出空闲上限：30 分钟（1800s），快速摘除单测僵死或死锁但避免误杀正常静默阶段。
 pub const DEFAULT_IDLE_TIMEOUT_SECS: u64 = 1800;
 
-/// 远端命令执行阶段的超时配置。
+/// 默认自动 `docker pull` 镜像总超时上限：20 分钟（1200s）。
+/// 2026-12-25 实测约 23 GB 的 iOS-on-Linux 镜像在 runner-pool-2 冷拉耗时 639s，超过旧 600s 上限；
+/// 默认放宽至 20 分钟，并支持通过 `runner.toml [limits].image_pull_timeout_secs` 按需调整。
+pub const DEFAULT_IMAGE_PULL_TIMEOUT_SECS: u64 = 1200;
+
+/// 远端命令执行与镜像准备阶段的超时配置。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ExecutionTimeouts {
     pub max_run: Duration,
     pub idle: Duration,
+    pub image_pull: Duration,
 }
 
 impl Default for ExecutionTimeouts {
@@ -28,6 +34,7 @@ impl Default for ExecutionTimeouts {
         Self {
             max_run: Duration::from_secs(DEFAULT_MAX_RUN_SECS),
             idle: Duration::from_secs(DEFAULT_IDLE_TIMEOUT_SECS),
+            image_pull: Duration::from_secs(DEFAULT_IMAGE_PULL_TIMEOUT_SECS),
         }
     }
 }
@@ -119,6 +126,7 @@ mod tests {
         let t = ExecutionTimeouts::default();
         assert_eq!(t.max_run, Duration::from_secs(7200));
         assert_eq!(t.idle, Duration::from_secs(1800));
+        assert_eq!(t.image_pull, Duration::from_secs(1200));
     }
 
     #[test]

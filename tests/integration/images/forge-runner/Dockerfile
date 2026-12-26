@@ -142,4 +142,10 @@ COPY --from=shimbuilder /out/forge-shim /usr/local/bin/forge-shim
 # 读者是 `docker logs`；runner 进程在这条路上**不接管** stdout/stderr。
 ENV RUST_LOG=info
 
+# 统一容器内 Docker CLI 凭据读取路径到持久化挂载卷 `/srv/forge/.docker`，
+# 避免部分宿主机（如 HOME=/ 的 runner-linux-1/2/3）将凭据落入可写层导致重建丢失。
+# 运行时仍可用 `-e DOCKER_CONFIG=...` 覆盖；目录不存在时 Docker CLI 静默按空配置处理，
+# 不影响集成测试与无需私仓鉴权的镜像。
+ENV DOCKER_CONFIG=/srv/forge/.docker
+
 ENTRYPOINT ["/usr/local/bin/forge-runner"]

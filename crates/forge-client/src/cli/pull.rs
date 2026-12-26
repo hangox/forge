@@ -1861,6 +1861,199 @@ async fn execute_inner(
             // 差量探测字节 + 差量结果——`None` 表示这个 artifact 没走差量路径（非 .apk）。
             let mut delta: Option<(ApkDeltaResult, u64)> = None;
 
+            // 非 `.apk` 产物统一走 `zstd` / `zstd-patch` 编码协商路径：
+            // - `.tar`（非 `.tar.gz`/`.tar.zst`）有本地基线时尝试 `zstd-patch,zstd`，校验失败自动退回 `zstd` 全量；
+            // - 其它未压缩产物直接请求 `zstd` 全量（老 Runner 自动降级 `identity`）；
+            // - 已压缩格式原样 `identity` 下载；
+            // `.apk` 保持下方既有的 ZIP 条目级 Range 差量逻辑完全不变。
+            if !name.ends_with(".apk") {
+                let tar_baseline = crate::pull::zstd_delta::find_local_tar_baseline(
+                    &dest,
+                    delta_baseline_dir,
+                    &name,
+                    |base_dir| safe_artifact_dest(base_dir, artifact.index, &name, &relative_path),
+                    dir_creation_stays_within,
+                );
+                let sha256 = artifact.sha256.to_string();
+                let zstd_result = crate::pull::zstd_delta::pull_with_zstd_negotiation(
+                    transport.as_transport(),
+                    job_id,
+                    artifact.index,
+                    &name,
+                    artifact.size,
+                    &sha256,
+                    &dest,
+                    tar_baseline,
+                    &meter,
+                    emitter,
+                )
+                .await;
+                progress.stop();
+                match zstd_result {
+                    Ok(success) => {
+                        let elapsed = success.final_elapsed;
+                        let wire = success.final_wire_bytes;
+                        let saved = artifact.size.saturating_sub(wire);
+                        let saved_pct = if artifact.size > 0 {
+                            saved as f64 / artifact.size as f64 * 100.0
+                        } else {
+                            0.0
+                        };
+                        match success.encoding {
+                            forge_proto::artifact_encoding::ArtifactEncoding::ZstdPatch => {
+                                emitter.human_stdout(format!(
+                                    "  差量(zstd) {} / {}（省 {saved_pct:.1}%）· {} · {}   sha256 ✓",
+                                    format_bytes(wire),
+                                    format_bytes(artifact.size),
+                                    format_duration(elapsed),
+                                    format_throughput(wire, elapsed)
+                                ));
+                            }
+                            forge_proto::artifact_encoding::ArtifactEncoding::Zstd => {
+                                emitter.human_stdout(format!(
+                                    "  全量(zstd) {} / {}（省 {saved_pct:.1}%）· {} · {}   sha256 ✓",
+                                    format_bytes(wire),
+                                    format_bytes(artifact.size),
+                                    format_duration(elapsed),
+                                    format_throughput(wire, elapsed)
+                                ));
+                            }
+                            forge_proto::artifact_encoding::ArtifactEncoding::Identity => {
+                                emitter.human_stdout(format!(
+                                    "  {} · {} · {}   sha256 ✓",
+                                    format_bytes(artifact.size),
+                                    format_duration(elapsed),
+                                    format_throughput(artifact.size, elapsed)
+                                ));
+                            }
+                        }
+                        emitter.human_stdout(format!("  → {}", dest.display()));
+                        tracing::info!(
+                            job_id = %job_id,
+                            artifact = %name,
+                            outcome = success.observation_mode.as_str(),
+                            encoding = success.encoding.as_str(),
+                            server_fallback_reason = success.server_fallback_reason.as_deref().unwrap_or(""),
+                            sha256_ok = true,
+                            bytes_transferred = success.total_transferred_bytes,
+                            artifact_size = artifact.size,
+                            path = %dest.display(),
+                            elapsed_ms = elapsed.as_millis() as u64,
+                            "产物编码协商拉取完成"
+                        );
+                        let ide_mode = if success.encoding == forge_proto::artifact_encoding::ArtifactEncoding::ZstdPatch {
+                            IdeArtifactMode::Delta
+                        } else {
+                            IdeArtifactMode::Full
+                        };
+                        emitter.event(&IdeEvent::ArtifactCompleted(ArtifactCompletedEvent {
+                            job_id: job_id.to_string(),
+                            index: artifact.index,
+                            name: name.clone(),
+                            relative_path: relative_path.clone(),
+                            local_path: dest.display().to_string(),
+                            sha256: sha256.clone(),
+                            mode: ide_mode,
+                            bytes_transferred: success.total_transferred_bytes,
+                            saved_bytes: artifact.size.saturating_sub(success.total_transferred_bytes),
+                        }));
+                        session.record_item(ArtifactObservation {
+                            id: new_observation_id(),
+                            artifact_index: artifact.index,
+                            name: name.clone(),
+                            sha256: sha256.clone(),
+                            original_bytes: artifact.size,
+                            ordinal: session.next_ordinal(),
+                            mode: success.observation_mode,
+                            outcome: ArtifactOutcome::Succeeded,
+                            transferred_bytes: success.total_transferred_bytes,
+                            duration_ms: artifact_started.elapsed().as_millis() as u64,
+                            fallback_reason: success.fallback_reason.map(|r| r.as_str().to_string()),
+                            failure_stage: None,
+                            failure_code: None,
+                            entries_changed: None,
+                            entries_total: None,
+                        });
+                        collected_artifacts.push(ArtifactRef {
+                            id: format!("art_{}", artifact.index),
+                            relative_path: relative_path.clone(),
+                            path: dest.display().to_string(),
+                            kind: ArtifactKind::File,
+                            size: artifact.size,
+                            digest: Some(sha256),
+                        });
+                        if forge_proto::artifact_encoding::is_zstd_delta_candidate(&name)
+                            && (forge_proto::artifact_encoding::MIN_PATCH_BASE_BYTES
+                                ..=forge_proto::artifact_encoding::MAX_PATCH_BASE_BYTES)
+                                .contains(&artifact.size)
+                        {
+                            mirror_verified_artifact_to_baseline_dir(
+                                delta_baseline_dir,
+                                &dest,
+                                artifact.index,
+                                &name,
+                                &relative_path,
+                            )
+                            .await;
+                        }
+                        continue;
+                    }
+                    Err(failure) => {
+                        let fallback_ctx = FailedFallbackContext {
+                            reason: failure.fallback_reason.map(|r| r.as_str()),
+                            entries: None,
+                            probe_bytes: failure.probe_bytes,
+                        };
+                        match failure.error {
+                            crate::pull::zstd_delta::ZstdPullError::Rejected(rejected)
+                                if rejected.code.as_deref() == Some("ARTIFACT_GONE") =>
+                            {
+                                tracing::warn!(job_id = %job_id, artifact = %name, outcome = "artifact_gone", "产物已随 workspace 回收");
+                                eprintln!("✕ 产物已随 workspace 回收，重新构建可再生成");
+                                record_failed_item_with_context(
+                                    session,
+                                    artifact,
+                                    fallback_ctx,
+                                    artifact_started.elapsed(),
+                                    FailureStage::ArtifactGone,
+                                    Some(FailureCode::ArtifactGone),
+                                    0,
+                                );
+                                return Ok((ExitCode::Usage, None));
+                            }
+                            crate::pull::zstd_delta::ZstdPullError::Rejected(rejected) => {
+                                tracing::warn!(job_id = %job_id, artifact = %name, outcome = "rejected", reason = %rejected, "下载产物被拒绝");
+                                eprintln!("✕ 下载产物被拒绝: {rejected}");
+                                let exit = super::exit_codes::exit_code_for_rejected(&rejected);
+                                record_failed_item_with_context(
+                                    session,
+                                    artifact,
+                                    fallback_ctx,
+                                    artifact_started.elapsed(),
+                                    FailureStage::Rejected,
+                                    Some(FailureCode::Rejected),
+                                    0,
+                                );
+                                return Ok((exit, None));
+                            }
+                            crate::pull::zstd_delta::ZstdPullError::Infra(err) => {
+                                let (stage, partial_bytes) = classify_download_infra_error(&err);
+                                record_failed_item_with_context(
+                                    session,
+                                    artifact,
+                                    fallback_ctx,
+                                    artifact_started.elapsed(),
+                                    stage,
+                                    None,
+                                    partial_bytes,
+                                );
+                                return Err(err);
+                            }
+                        }
+                    }
+                }
+            }
+
             // #57：只对 `.apk` 尝试差量（这个机制专门绑定 ZIP/APK 格式，见
             // `docs/client/07-APK差量拉取.md`「明确不做的事」——不是通用文件差量框架）。
             if name.ends_with(".apk") {
@@ -2108,17 +2301,7 @@ async fn execute_inner(
                 Err(err) => {
                     // infra 失败（网络/流中断/本机落盘/sha 校验）——design/20 §3.2 归并成
                     // 稳定 stage，并把部分字节带进 item（§5.2「失败结果也带已接收的部分字节」）。
-                    let (stage, partial_bytes) = match err.downcast_ref::<ArtifactDownloadError>() {
-                        Some(d) => (
-                            match d.kind {
-                                DownloadFailureKind::Network => FailureStage::Network,
-                                DownloadFailureKind::LocalDisk => FailureStage::LocalDisk,
-                                DownloadFailureKind::Integrity => FailureStage::Integrity,
-                            },
-                            d.bytes_received,
-                        ),
-                        None => (FailureStage::Network, 0),
-                    };
+                    let (stage, partial_bytes) = classify_download_infra_error(&err);
                     record_failed_item(session, artifact, &delta, artifact_started.elapsed(), stage, None, partial_bytes);
                     return Err(err);
                 }
@@ -2144,6 +2327,27 @@ async fn execute_inner(
     .await
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+struct FailedFallbackContext {
+    reason: Option<&'static str>,
+    entries: Option<(usize, usize)>,
+    probe_bytes: u64,
+}
+
+fn classify_download_infra_error(err: &anyhow::Error) -> (FailureStage, u64) {
+    match err.downcast_ref::<ArtifactDownloadError>() {
+        Some(d) => (
+            match d.kind {
+                DownloadFailureKind::Network => FailureStage::Network,
+                DownloadFailureKind::LocalDisk => FailureStage::LocalDisk,
+                DownloadFailureKind::Integrity => FailureStage::Integrity,
+            },
+            d.bytes_received,
+        ),
+        None => (FailureStage::Network, 0),
+    }
+}
+
 /// 记录一个失败 item。`full_partial` 是全量阶段失败前已接收的部分字节（design/20 §5.2
 /// 「失败结果也带已接收的部分字节」）；差量回退前已经传输的探测字节从 `delta` 里取，两者相加
 /// 才是这次 artifact 失败前的真实 payload 计数（fallback-full 可大于 originalBytes）。
@@ -2157,14 +2361,29 @@ fn record_failed_item(
     code: Option<FailureCode>,
     full_partial: u64,
 ) {
-    let (mode, fallback_reason, entries, probe_bytes) = match delta {
-        Some((ApkDeltaResult::Fallback { reason, entries, .. }, probe_bytes)) => (
-            ArtifactMode::FallbackFull,
-            Some((*reason).to_string()),
-            *entries,
-            *probe_bytes,
-        ),
-        _ => (ArtifactMode::Full, None, None, 0),
+    let fallback_ctx = match delta {
+        Some((ApkDeltaResult::Fallback { reason, entries, .. }, probe_bytes)) => FailedFallbackContext {
+            reason: Some(*reason),
+            entries: *entries,
+            probe_bytes: *probe_bytes,
+        },
+        _ => FailedFallbackContext::default(),
+    };
+    record_failed_item_with_context(session, artifact, fallback_ctx, duration, stage, code, full_partial);
+}
+
+fn record_failed_item_with_context(
+    session: &mut PullSessionCollector,
+    artifact: &forge_proto::generated::build_snapshot::BuildSnapshotArtifactsItem,
+    fallback_ctx: FailedFallbackContext,
+    duration: std::time::Duration,
+    stage: FailureStage,
+    code: Option<FailureCode>,
+    full_partial: u64,
+) {
+    let (mode, fallback_reason) = match fallback_ctx.reason {
+        Some(reason) => (ArtifactMode::FallbackFull, Some(reason.to_string())),
+        None => (ArtifactMode::Full, None),
     };
     session.record_item(ArtifactObservation {
         id: new_observation_id(),
@@ -2175,13 +2394,13 @@ fn record_failed_item(
         ordinal: session.next_ordinal(),
         mode,
         outcome: ArtifactOutcome::Failed,
-        transferred_bytes: probe_bytes.saturating_add(full_partial),
+        transferred_bytes: fallback_ctx.probe_bytes.saturating_add(full_partial),
         duration_ms: duration.as_millis() as u64,
         fallback_reason,
         failure_stage: Some(stage),
         failure_code: code.or_else(|| stage.default_code()),
-        entries_changed: entries.map(|(c, _)| c),
-        entries_total: entries.map(|(_, t)| t),
+        entries_changed: fallback_ctx.entries.map(|(c, _)| c),
+        entries_total: fallback_ctx.entries.map(|(_, t)| t),
     });
 }
 
@@ -2302,7 +2521,11 @@ async fn mirror_verified_artifact_to_baseline_dir(baseline_dir: Option<&Path>, d
     }
     let src = dest.to_path_buf();
     let result = crate::network::transport::stage_via_tmp(&mirror_dest, |tmp| async move {
-        tokio::fs::copy(&src, &tmp).await?;
+        // 优先走 CoW 零拷贝（APFS clonefile / Linux reflink）独立 inode 镜像，
+        // 避免大体积 iOS `.xcarchive.tar`（>1 GiB）镜像回基线目录时产生整文件磁盘读写。
+        tokio::task::spawn_blocking(move || forge_proto::cow::copy_file_cow(&src, &tmp))
+            .await
+            .context("基线镜像复制任务异常退出")??;
         Ok(Result::<(), crate::api::Rejected>::Ok(()))
     })
     .await;
@@ -4706,5 +4929,543 @@ script = [["bash", "macos-after.sh"]]
         let (code, res) = run_inner(&args, Emitter::human()).await.unwrap();
         assert_eq!(code, ExitCode::Usage, "独立 forge pull 传 --hook 但未传 --task 必须早期报 Usage(2)，绝不静默忽略");
         assert!(res.is_none());
+    }
+
+    /// 端到端 HTTP `pull` 测试：
+    /// 1. `.tar` 命中 `delta_baseline_dir` 走 `zstd-patch`，落盘校验通过、镜像回 `delta_baseline_dir`，
+    ///    且上报 `mode=delta`, `fallbackReason=null`；
+    /// 2. 服务端返回损坏的 `zstd-patch` 帧 -> `.tmp` 丢弃、`dest` 原文件完好、自动退回 `zstd` 全量重拉成功，
+    ///    且上报 `mode=fallback-full`, `fallbackReason=checksum_mismatch`（严格在 Manager 6 值内）、
+    ///    `transferredBytes = corrupt_patch + full_zstd`；
+    /// 3. 老 Runner 不回编码头（`identity`）与 0 字节空 `.tar` 均正常兼容。
+    #[tokio::test]
+    async fn pull_tar_zstd_patch_checksum_mismatch_fallback_legacy_and_baseline_mirror() {
+        use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+        use axum::response::Response;
+        use axum::routing::{get, post};
+        use forge_proto::artifact_encoding::{
+            HEADER_ACCEPT_ARTIFACT_ENCODING, HEADER_ARTIFACT_ENCODING, HEADER_BASE_SHA256,
+            compute_patch_window_log, select_patch_compression_level, supports_zstd_patch,
+        };
+        use sha2::{Digest, Sha256};
+        use std::io::Write as _;
+        use std::sync::{Arc, Mutex};
+        use zstd::zstd_safe::CParameter;
+
+        let dir = std::env::temp_dir().join(format!(
+            "forge-pull-zstd-e2e-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let hex = |data: &[u8]| -> String {
+            Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect()
+        };
+
+        // 构造 2 MiB 伪随机基线 + 17 KiB 头部插入的新 .tar
+        let mut base_bytes = vec![0u8; 2 * 1024 * 1024];
+        let mut rng: u64 = 0x1357_9bdf_2468_ace0;
+        for chunk in base_bytes.chunks_exact_mut(8) {
+            rng ^= rng << 13;
+            rng ^= rng >> 7;
+            rng ^= rng << 17;
+            chunk.copy_from_slice(&rng.to_le_bytes());
+        }
+        let mut new_bytes = Vec::with_capacity(base_bytes.len() + 17 * 1024);
+        new_bytes.extend(std::iter::repeat_n(b'T', 17 * 1024));
+        new_bytes.extend_from_slice(&base_bytes);
+
+        let base_sha = hex(&base_bytes);
+        let new_sha = hex(&new_bytes);
+        let empty_sha = hex(&[]);
+
+        let patch_wire = {
+            let wlog = compute_patch_window_log(base_bytes.len() as u64, new_bytes.len() as u64);
+            let level = select_patch_compression_level(base_bytes.len() as u64);
+            let mut out = Vec::new();
+            let mut enc = zstd::stream::write::Encoder::with_ref_prefix(&mut out, level, &base_bytes).unwrap();
+            enc.set_parameter(CParameter::EnableLongDistanceMatching(true)).unwrap();
+            enc.set_parameter(CParameter::WindowLog(wlog as u32)).unwrap();
+            enc.set_parameter(CParameter::ChecksumFlag(true)).unwrap();
+            enc.write_all(&new_bytes).unwrap();
+            enc.finish().unwrap();
+            out
+        };
+        let full_zstd_wire = zstd::stream::encode_all(&new_bytes[..], 3).unwrap();
+        let corrupt_patch_wire = vec![0x28, 0xb5, 0x2f, 0xfd, 0x00, 0xba, 0xad, 0xf0, 0x0d];
+        // 合法但不含帧内置 checksum 的 zstd-patch（基于原 base_bytes 编出），配合客户端被篡改 1 字节的本地基线：
+        // zstd 解码器会无报错完整解完，最终由整文件 SHA-256 校验拦截触发 checksum_mismatch 回退。
+        let no_checksum_patch_wire = {
+            let wlog = compute_patch_window_log(base_bytes.len() as u64, new_bytes.len() as u64);
+            let level = select_patch_compression_level(base_bytes.len() as u64);
+            let mut out = Vec::new();
+            let mut enc = zstd::stream::write::Encoder::with_ref_prefix(&mut out, level, &base_bytes).unwrap();
+            enc.set_parameter(CParameter::EnableLongDistanceMatching(true)).unwrap();
+            enc.set_parameter(CParameter::WindowLog(wlog as u32)).unwrap();
+            enc.set_parameter(CParameter::ChecksumFlag(false)).unwrap();
+            enc.write_all(&new_bytes).unwrap();
+            enc.finish().unwrap();
+            out
+        };
+
+        type RequestHeaderLog = Vec<(String, Option<String>, Option<String>)>;
+        let observations: Arc<Mutex<Vec<serde_json::Value>>> = Arc::new(Mutex::new(Vec::new()));
+        let req_headers_log: Arc<Mutex<RequestHeaderLog>> = Arc::new(Mutex::new(Vec::new()));
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let base_url = format!("http://{addr}");
+
+        let obs_srv = Arc::clone(&observations);
+        let req_log_srv = Arc::clone(&req_headers_log);
+        let base_url_srv = base_url.clone();
+        let new_sha_srv = new_sha.clone();
+        let empty_sha_srv = empty_sha.clone();
+        let new_len = new_bytes.len() as u64;
+        let patch_srv = patch_wire.clone();
+        let full_srv = full_zstd_wire.clone();
+        let raw_srv = new_bytes.clone();
+        let corrupt_srv = corrupt_patch_wire.clone();
+        let no_cksum_patch_srv = no_checksum_patch_wire.clone();
+
+        let app = axum::Router::new()
+            .route(
+                "/v1/builds/{job_id}",
+                get({
+                    move |axum::extract::Path(job_id): axum::extract::Path<String>| {
+                        let base_url = base_url_srv.clone();
+                        let new_sha = new_sha_srv.clone();
+                        let empty_sha = empty_sha_srv.clone();
+                        async move {
+                            let (art_name, rel_path, size, sha) = if job_id == "job_empty_tar" {
+                                ("empty.tar", "forge-output/empty.tar", 0u64, empty_sha)
+                            } else {
+                                (
+                                    "sim.app.tar",
+                                    "forge-output/sim.app.tar",
+                                    new_len,
+                                    new_sha,
+                                )
+                            };
+                            axum::Json(serde_json::json!({
+                                "jobId": job_id,
+                                "project": "acme_iOS",
+                                "command": ["bash", "build.sh"],
+                                "status": "succeeded",
+                                "jobSecret": "js_zstd_test",
+                                "runner": { "id": "run_zstd_test", "name": "mock", "httpUrl": base_url },
+                                "artifacts": [{
+                                    "index": 0,
+                                    "name": art_name,
+                                    "relativePath": rel_path,
+                                    "size": size,
+                                    "sha256": sha,
+                                    "downloadUrl": format!("/v1/jobs/{job_id}/artifacts/0"),
+                                }],
+                                "timeline": {
+                                    "createdAt": 1, "promotedAt": 2, "readyAt": 3,
+                                    "assignedAt": 4, "startedAt": 5, "finishedAt": 6
+                                },
+                                "workspaceQueuePosition": null,
+                                "runnerQueuePosition": null,
+                                "etaSeconds": null,
+                                "uncertainSince": null,
+                                "syncStats": null,
+                                "allocationStats": null,
+                                "executionStats": null,
+                                "error": null,
+                                "errorCode": null,
+                                "jobSecretExpiresAt": null
+                            }))
+                        }
+                    }
+                }),
+            )
+            .route(
+                "/v1/jobs/{job_id}/artifacts/{index}",
+                get({
+                    move |axum::extract::Path((job_id, _index)): axum::extract::Path<(String, usize)>,
+                          headers: HeaderMap| {
+                        let req_log = Arc::clone(&req_log_srv);
+                        let patch_srv = patch_srv.clone();
+                        let full_srv = full_srv.clone();
+                        let raw_srv = raw_srv.clone();
+                        let corrupt_srv = corrupt_srv.clone();
+                        let no_cksum_patch_srv = no_cksum_patch_srv.clone();
+                        async move {
+                            let accept = headers
+                                .get(HEADER_ACCEPT_ARTIFACT_ENCODING)
+                                .and_then(|v| v.to_str().ok())
+                                .map(str::to_string);
+                            let base_hdr = headers
+                                .get(HEADER_BASE_SHA256)
+                                .and_then(|v| v.to_str().ok())
+                                .map(str::to_string);
+                            req_log.lock().unwrap().push((job_id.clone(), accept.clone(), base_hdr));
+
+                            match job_id.as_str() {
+                                "job_patch_ok" => {
+                                    let mut resp = Response::new(axum::body::Body::from(patch_srv.clone()));
+                                    *resp.status_mut() = StatusCode::OK;
+                                    resp.headers_mut().insert(
+                                        header::CONTENT_LENGTH,
+                                        HeaderValue::from(patch_srv.len()),
+                                    );
+                                    resp.headers_mut().insert(
+                                        HEADER_ARTIFACT_ENCODING,
+                                        HeaderValue::from_static("zstd-patch"),
+                                    );
+                                    resp
+                                }
+                                "job_patch_corrupt" => {
+                                    // 第一次带 zstd-patch 请求返回损坏帧；第二次仅带 zstd 返回正常全量 zstd
+                                    if accept.as_deref().unwrap_or("").contains("zstd-patch") {
+                                        let mut resp = Response::new(axum::body::Body::from(corrupt_srv.clone()));
+                                        *resp.status_mut() = StatusCode::OK;
+                                        resp.headers_mut().insert(
+                                            header::CONTENT_LENGTH,
+                                            HeaderValue::from(corrupt_srv.len()),
+                                        );
+                                        resp.headers_mut().insert(
+                                            HEADER_ARTIFACT_ENCODING,
+                                            HeaderValue::from_static("zstd-patch"),
+                                        );
+                                        resp
+                                    } else {
+                                        let mut resp = Response::new(axum::body::Body::from(full_srv.clone()));
+                                        *resp.status_mut() = StatusCode::OK;
+                                        resp.headers_mut().insert(
+                                            header::CONTENT_LENGTH,
+                                            HeaderValue::from(full_srv.len()),
+                                        );
+                                        resp.headers_mut().insert(
+                                            HEADER_ARTIFACT_ENCODING,
+                                            HeaderValue::from_static("zstd"),
+                                        );
+                                        resp
+                                    }
+                                }
+                                "job_patch_sha_mismatch" => {
+                                    // 第一次返回基于未篡改基线编出的合法 zstd-patch（本地篡改基线解完后触发整文件 SHA-256 失配）；
+                                    // 第二次自动退回 zstd 全量返回正确完整包。
+                                    if accept.as_deref().unwrap_or("").contains("zstd-patch") {
+                                        let mut resp = Response::new(axum::body::Body::from(no_cksum_patch_srv.clone()));
+                                        *resp.status_mut() = StatusCode::OK;
+                                        resp.headers_mut().insert(
+                                            header::CONTENT_LENGTH,
+                                            HeaderValue::from(no_cksum_patch_srv.len()),
+                                        );
+                                        resp.headers_mut().insert(
+                                            HEADER_ARTIFACT_ENCODING,
+                                            HeaderValue::from_static("zstd-patch"),
+                                        );
+                                        resp
+                                    } else {
+                                        let mut resp = Response::new(axum::body::Body::from(full_srv.clone()));
+                                        *resp.status_mut() = StatusCode::OK;
+                                        resp.headers_mut().insert(
+                                            header::CONTENT_LENGTH,
+                                            HeaderValue::from(full_srv.len()),
+                                        );
+                                        resp.headers_mut().insert(
+                                            HEADER_ARTIFACT_ENCODING,
+                                            HeaderValue::from_static("zstd"),
+                                        );
+                                        resp
+                                    }
+                                }
+                                "job_patch_sha_mismatch_retry_500" => {
+                                    // 第一次合法 zstd-patch 解完触发 SHA-256 失配，第二次全量重拉故意返回 500：
+                                    // 验证原 dest 文件纹丝不动且无 .tmp 残留。
+                                    if accept.as_deref().unwrap_or("").contains("zstd-patch") {
+                                        let mut resp = Response::new(axum::body::Body::from(no_cksum_patch_srv.clone()));
+                                        *resp.status_mut() = StatusCode::OK;
+                                        resp.headers_mut().insert(
+                                            header::CONTENT_LENGTH,
+                                            HeaderValue::from(no_cksum_patch_srv.len()),
+                                        );
+                                        resp.headers_mut().insert(
+                                            HEADER_ARTIFACT_ENCODING,
+                                            HeaderValue::from_static("zstd-patch"),
+                                        );
+                                        resp
+                                    } else {
+                                        Response::builder()
+                                            .status(StatusCode::INTERNAL_SERVER_ERROR)
+                                            .body(axum::body::Body::from("simulated full retry failure"))
+                                            .unwrap()
+                                    }
+                                }
+                                "job_legacy_runner" => {
+                                    // 老 Runner：不认识协商头，原样返回且不带 X-Forge-Artifact-Encoding
+                                    let mut resp = Response::new(axum::body::Body::from(raw_srv.clone()));
+                                    *resp.status_mut() = StatusCode::OK;
+                                    resp.headers_mut().insert(
+                                        header::CONTENT_LENGTH,
+                                        HeaderValue::from(raw_srv.len()),
+                                    );
+                                    resp
+                                }
+                                "job_empty_tar" => {
+                                    let mut resp = Response::new(axum::body::Body::empty());
+                                    *resp.status_mut() = StatusCode::OK;
+                                    resp.headers_mut().insert(header::CONTENT_LENGTH, HeaderValue::from(0));
+                                    resp.headers_mut().insert(
+                                        HEADER_ARTIFACT_ENCODING,
+                                        HeaderValue::from_static("identity"),
+                                    );
+                                    resp
+                                }
+                                _ => Response::builder().status(StatusCode::NOT_FOUND).body(axum::body::Body::empty()).unwrap(),
+                            }
+                        }
+                    }
+                }),
+            )
+            .route(
+                "/v1/builds/{job_id}/artifact-pull-observations",
+                post({
+                    move |axum::Json(payload): axum::Json<serde_json::Value>| {
+                        let obs = Arc::clone(&obs_srv);
+                        async move {
+                            obs.lock().unwrap().push(payload);
+                            axum::Json(serde_json::json!({"ok": true}))
+                        }
+                    }
+                }),
+            );
+
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.ok();
+        });
+
+        let mgr = ManagerClient::new(&base_url);
+        let state_dir = dir.join("state");
+        std::fs::create_dir_all(&state_dir).unwrap();
+        let make_args = |job_id: &str| PullArgs {
+            job_id: Some(job_id.to_string()),
+            dir: None,
+            trigger: crate::pull::observation::PullTrigger::Manual,
+            force_relay: false,
+            task: None,
+            variant: None,
+            frozen_client_after: FrozenClientAfter::Unset,
+            project_override: None,
+            network_mode_override: None,
+            frozen_variant_plugins: Default::default(),
+            resume_hooks: false,
+            rerun_hooks: false,
+            hooks: Default::default(),
+        };
+
+        // 1. zstd-patch 成功（基线来自 delta_baseline_dir，并镜像回写）
+        if supports_zstd_patch() {
+            let baseline_dir = dir.join("baseline");
+            let raw_dir = dir.join("raw_ok");
+            std::fs::create_dir_all(baseline_dir.join("forge-output")).unwrap();
+            std::fs::create_dir_all(&raw_dir).unwrap();
+            std::fs::write(baseline_dir.join("forge-output/sim.app.tar"), &base_bytes).unwrap();
+
+            let (code, pull_res) = execute(
+                &make_args("job_patch_ok"),
+                "job_patch_ok",
+                "tok",
+                &mgr,
+                &raw_dir,
+                &state_dir,
+                NetworkMode::HttpOnly,
+                false,
+                Emitter::human(),
+                Some(&baseline_dir),
+            )
+            .await
+            .unwrap();
+            assert_eq!(code, ExitCode::Success);
+            assert!(pull_res.is_some());
+            assert_eq!(std::fs::read(raw_dir.join("forge-output/sim.app.tar")).unwrap(), new_bytes);
+            assert_eq!(
+                std::fs::read(baseline_dir.join("forge-output/sim.app.tar")).unwrap(),
+                new_bytes,
+                ".tar 成功后必须镜像回 delta_baseline_dir 供下次 --task 复用"
+            );
+            let logs = req_headers_log.lock().unwrap();
+            assert_eq!(logs[0].1.as_deref(), Some("zstd-patch,zstd"));
+            assert_eq!(logs[0].2.as_deref(), Some(base_sha.as_str()));
+            drop(logs);
+
+            let obs = observations.lock().unwrap();
+            let item = &obs.last().unwrap()["items"][0];
+            assert_eq!(item["mode"].as_str(), Some("delta"));
+            assert!(item["fallbackReason"].is_null());
+            assert_eq!(item["transferredBytes"].as_u64(), Some(patch_wire.len() as u64));
+        }
+
+        // 2. zstd-patch 损坏帧 -> 丢弃 .tmp、不损原 dest、自动回退 zstd 全量成功、报 FallbackFull + checksum_mismatch
+        if supports_zstd_patch() {
+            let out_dir = dir.join("corrupt_fallback");
+            std::fs::create_dir_all(out_dir.join("forge-output")).unwrap();
+            std::fs::write(out_dir.join("forge-output/sim.app.tar"), &base_bytes).unwrap();
+
+            let (code, _) = execute(
+                &make_args("job_patch_corrupt"),
+                "job_patch_corrupt",
+                "tok",
+                &mgr,
+                &out_dir,
+                &state_dir,
+                NetworkMode::HttpOnly,
+                false,
+                Emitter::human(),
+                None,
+            )
+            .await
+            .unwrap();
+            assert_eq!(code, ExitCode::Success);
+            assert_eq!(std::fs::read(out_dir.join("forge-output/sim.app.tar")).unwrap(), new_bytes);
+
+            let obs = observations.lock().unwrap();
+            let item = &obs.last().unwrap()["items"][0];
+            assert_eq!(item["mode"].as_str(), Some("fallback-full"));
+            assert_eq!(item["fallbackReason"].as_str(), Some("checksum_mismatch"));
+            assert_eq!(
+                item["transferredBytes"].as_u64(),
+                Some((corrupt_patch_wire.len() + full_zstd_wire.len()) as u64)
+            );
+        }
+
+        // 2b. 本地基线被篡改 + 合法 zstd-patch 帧 -> 完整解完后由整文件 SHA-256 校验检出失配 ->
+        // 丢弃 .tmp、自动退回 zstd 全量成功，且二次重拉失败时原 dest 完好无残留 .tmp。
+        if supports_zstd_patch() {
+            let mut tampered_base = base_bytes.clone();
+            tampered_base[base_bytes.len() / 2] ^= 0xff;
+
+            // (a) 自动退回 zstd 全量成功
+            let out_dir = dir.join("tampered_base_fallback_ok");
+            std::fs::create_dir_all(out_dir.join("forge-output")).unwrap();
+            let dest_path = out_dir.join("forge-output/sim.app.tar");
+            std::fs::write(&dest_path, &tampered_base).unwrap();
+
+            let (code, _) = execute(
+                &make_args("job_patch_sha_mismatch"),
+                "job_patch_sha_mismatch",
+                "tok",
+                &mgr,
+                &out_dir,
+                &state_dir,
+                NetworkMode::HttpOnly,
+                false,
+                Emitter::human(),
+                None,
+            )
+            .await
+            .unwrap();
+            assert_eq!(code, ExitCode::Success);
+            assert_eq!(std::fs::read(&dest_path).unwrap(), new_bytes);
+            let entries: Vec<String> = std::fs::read_dir(out_dir.join("forge-output"))
+                .unwrap()
+                .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                .collect();
+            assert_eq!(entries, vec!["sim.app.tar".to_string()], "回退成功后目录中不得残留 .tmp 文件");
+
+            {
+                let obs = observations.lock().unwrap();
+                let item = &obs.last().unwrap()["items"][0];
+                assert_eq!(item["mode"].as_str(), Some("fallback-full"));
+                assert_eq!(item["fallbackReason"].as_str(), Some("checksum_mismatch"));
+                assert_eq!(
+                    item["transferredBytes"].as_u64(),
+                    Some((no_checksum_patch_wire.len() + full_zstd_wire.len()) as u64)
+                );
+            }
+
+            // (b) 合法 zstd-patch 触发 SHA-256 失配后，若全量重拉也失败，原有 dest 必须原封不动且无 .tmp 残留
+            let out_fail_dir = dir.join("tampered_base_retry_fail");
+            std::fs::create_dir_all(out_fail_dir.join("forge-output")).unwrap();
+            let dest_fail_path = out_fail_dir.join("forge-output/sim.app.tar");
+            std::fs::write(&dest_fail_path, &tampered_base).unwrap();
+
+            let retry_err = execute(
+                &make_args("job_patch_sha_mismatch_retry_500"),
+                "job_patch_sha_mismatch_retry_500",
+                "tok",
+                &mgr,
+                &out_fail_dir,
+                &state_dir,
+                NetworkMode::HttpOnly,
+                false,
+                Emitter::human(),
+                None,
+            )
+            .await;
+            assert!(retry_err.is_err(), "二次全量重拉 500 应返回 Err");
+            assert_eq!(
+                std::fs::read(&dest_fail_path).unwrap(),
+                tampered_base,
+                "zstd-patch 校验失败且重拉失败时，绝不可破坏已有 dest 文件"
+            );
+            let fail_entries: Vec<String> = std::fs::read_dir(out_fail_dir.join("forge-output"))
+                .unwrap()
+                .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                .collect();
+            assert_eq!(
+                fail_entries,
+                vec!["sim.app.tar".to_string()],
+                "失败退出后目录中不得残留 .tmp 文件"
+            );
+        }
+
+        // 3. 老 Runner（无编码头）兼容
+        {
+            let out_dir = dir.join("legacy_runner");
+            std::fs::create_dir_all(&out_dir).unwrap();
+            let (code, _) = execute(
+                &make_args("job_legacy_runner"),
+                "job_legacy_runner",
+                "tok",
+                &mgr,
+                &out_dir,
+                &state_dir,
+                NetworkMode::HttpOnly,
+                false,
+                Emitter::human(),
+                None,
+            )
+            .await
+            .unwrap();
+            assert_eq!(code, ExitCode::Success);
+            assert_eq!(std::fs::read(out_dir.join("forge-output/sim.app.tar")).unwrap(), new_bytes);
+            let obs = observations.lock().unwrap();
+            let item = &obs.last().unwrap()["items"][0];
+            assert_eq!(item["mode"].as_str(), Some("full"));
+            assert!(item["fallbackReason"].is_null());
+        }
+
+        // 4. 空 .tar 产物兼容
+        {
+            let out_dir = dir.join("empty_tar");
+            std::fs::create_dir_all(&out_dir).unwrap();
+            let (code, _) = execute(
+                &make_args("job_empty_tar"),
+                "job_empty_tar",
+                "tok",
+                &mgr,
+                &out_dir,
+                &state_dir,
+                NetworkMode::HttpOnly,
+                false,
+                Emitter::human(),
+                None,
+            )
+            .await
+            .unwrap();
+            assert_eq!(code, ExitCode::Success);
+            assert_eq!(std::fs::read(out_dir.join("forge-output/empty.tar")).unwrap(), b"");
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

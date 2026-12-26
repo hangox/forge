@@ -497,6 +497,22 @@ async fn main() -> Result<()> {
     // 同一个实例。
     let log_broadcast = Arc::new(LogBroadcastRegistry::new());
 
+    // 产物差量基线池与编解码 Spool（`zstd-patch` / `zstd` 通用产物压缩）：
+    // exec 循环写基线，HTTP 与 Iroh 服务层读基线并共享并发信号量与短时 Spool。
+    let artifact_base_store = Arc::new(exec::artifact_base_store::ArtifactBaseStore::new(
+        exec::artifact_base_store::ArtifactBaseStoreConfig::from_runner_config(
+            &config.runner.workspace_root,
+            &config.artifacts,
+        ),
+    ));
+    let artifact_codec = Arc::new(exec::artifact_codec::ArtifactCodec::new(
+        Arc::clone(&artifact_base_store),
+        exec::artifact_codec::ArtifactCodecConfig::from_runner_config(
+            &config.runner.workspace_root,
+            &config.artifacts,
+        ),
+    ));
+
     // 最近一次心跳是否成功——`GET /healthz` 的 `managerReachable` 字段读它，心跳循环是
     // 唯一的写者（见 heartbeat_loop）。初值 false 是诚实的："还没成功过一次"跟"刚失败"
     // 在 healthz 的语义上没有区别，都不该报 managerReachable=true。
@@ -585,6 +601,7 @@ async fn main() -> Result<()> {
             proxy_advertise_addr: config.runner.proxy_advertise_addr.clone(),
             owner: workspace_owner,
             executor: executor.clone(),
+            artifact_base_store: Arc::clone(&artifact_base_store),
             poll_gate: Arc::new(tokio::sync::Mutex::new(())),
         };
 
@@ -621,6 +638,7 @@ async fn main() -> Result<()> {
             max_entries: config.limits.max_entries,
             max_expanded_bytes: config.limits.max_expanded_bytes,
         },
+        artifact_codec: Arc::clone(&artifact_codec),
     })));
 
     // D 档 T14：Iroh 数据面接线（endpoint + router + handler + address report）。
@@ -1076,6 +1094,8 @@ struct SlotEnv {
     /// DockerExecutor 与 HostExecutor（docs/design/26 阶段 1）领取既有 JobSpecV1——两者是同一
     /// 份协议的两种本地执行策略，MacOSNative（v2）仍然被 fail-closed 拒绝。
     executor: Arc<dyn Executor>,
+    /// 产物差量基线池（`zstd-patch` 用），跨槽位共享同一份索引与 LRU 容量配额。
+    artifact_base_store: Arc<exec::artifact_base_store::ArtifactBaseStore>,
     /// 跨槽位共享的领活互斥锁：manager 侧 `longpoll.ts` 按 `runner_id` 仅保留单个活跃 waiter，
     /// 多个空闲槽位并发 `GET /v1/runners/jobs/next?wait=30` 会互相踢回 0ms 204 触发高频乒乓。
     /// 仅在 `poll_next_job` 期间持锁，拿到结果立即解锁再执行 `run_job`，保持多槽并发吞吐不变。
@@ -1139,6 +1159,7 @@ async fn run_job_supervised(slot: u32, env: &SlotEnv, spec: forge_proto::generat
                 proxy_advertise_addr: &task_env.proxy_advertise_addr,
                 owner: task_env.owner,
                 executor: task_env.executor.clone(),
+                artifact_base_store: Arc::clone(&task_env.artifact_base_store),
             };
             run_job(exec_env, spec, task_env.active_jobs.clone()).await;
         }),
@@ -2172,7 +2193,7 @@ mod tests {
                 docker_memory_arg: None,
             }),
             active_jobs: new_active_jobs(),
-            workspace_store: Arc::new(sync::WorkspaceStore::new(workspace_root)),
+            workspace_store: Arc::new(sync::WorkspaceStore::new(workspace_root.clone())),
             log_broadcast: Arc::new(LogBroadcastRegistry::new()),
             sessions: None,
             max_log_bytes: u64::MAX,
@@ -2180,6 +2201,7 @@ mod tests {
             proxy_advertise_addr: "127.0.0.1".to_string(),
             owner: ownership::WorkspaceOwner::default(),
             executor,
+            artifact_base_store: Arc::new(exec::artifact_base_store::ArtifactBaseStore::with_defaults(&workspace_root)),
             poll_gate: Arc::new(tokio::sync::Mutex::new(())),
         }
     }

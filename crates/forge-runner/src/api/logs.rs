@@ -243,7 +243,7 @@ mod tests {
             services: Arc::new(crate::services::Services::new(Arc::new(crate::services::ServiceContext {
                 runner_id: "run_logstest0000000".to_string(),
                 workspace_store: Arc::new(WorkspaceStore::new(workspace_root.clone())),
-                git_repos: Arc::new(GitRepoStore::new(workspace_root)),
+                git_repos: Arc::new(GitRepoStore::new(workspace_root.clone())),
                 mgr,
                 runner_token,
                 log_dir,
@@ -254,6 +254,7 @@ mod tests {
                     max_entries: 200_000,
                     max_expanded_bytes: 8 * 1024 * 1024 * 1024,
                 },
+                artifact_codec: Arc::new(crate::exec::artifact_codec::ArtifactCodec::with_defaults(&workspace_root)),
             }))),
         sessions: None,
         debug_endpoints: false,

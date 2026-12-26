@@ -32,7 +32,7 @@ impl Executor for DockerExecutor {
 
     async fn prepare(&self, request: &ExecutionRequest<'_>) -> Result<(), ExecutionError> {
         match request {
-            ExecutionRequest::DockerV1(request) => container::ensure_image_present(&request.spec.image)
+            ExecutionRequest::DockerV1(request) => container::ensure_image_present(&request.spec.image, request.timeouts.image_pull)
                 .await
                 .map_err(|err| ExecutionError::with_error_code(err.to_string(), forge_proto::generated::post_job_result_request::PostJobResultRequestErrorCode::ImageFailed)),
             ExecutionRequest::NativeV2(_) => Err(ExecutionError::new("docker executor 拒绝 native v2 请求")),

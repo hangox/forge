@@ -7,7 +7,7 @@
 //!   `minClientVersion` 第二道版本门禁与 Capability 分级超时天花板；
 //! - [`schema`]：内置轻量 JSON Schema 校验器（零第三方依赖）；
 //! - [`invoke`]：统一凭据环境变量遮蔽、`stderr` 按行实时流式透传（人类 + NDJSON）、
-//!   五大 Capability 强类型执行器与 `deliverables.json` 路径守卫。
+//!   六大 Capability 强类型执行器与 `deliverables.json` 路径守卫。
 
 pub mod invoke;
 pub mod manifest;
@@ -21,17 +21,19 @@ use anyhow::{Context, Result, anyhow, bail};
 use forge_proto::plugin_runtime::PluginRuntimeWire;
 
 use crate::cli::output::Emitter;
+use crate::config::SyncEngineMode;
 use crate::config::project::{HookSpec, PluginConfigEntry, ProjectConfig, TaskConfig};
 use crate::hooks::context::ArtifactRef;
 use crate::sync::manifest::{LocalEntry, LocalManifest};
 
 pub use invoke::{
     ArtifactProcessRequest, ArtifactProcessResponse, DeliverableInput, DeliverablesDocument,
-    FORGE_PLUGIN_CONTEXT_FILE_ENV, InvokeError, InvokeStreamCtx, MAX_PLUGIN_STDERR_BYTES,
-    MAX_PLUGIN_STDOUT_BYTES, PLUGIN_EXEC_TIMEOUT, RouteGuardDecision, RouteGuardRequest,
-    RouteGuardResponse, SyncAuditDecision, SyncAuditRequest, SyncAuditResponse,
-    SyncAuditViolation, VerifiedDeliverable, apply_sanitized_plugin_env, execute_plugin_collect,
-    find_latest_deliverables_file, run_cli_tool, verify_and_write_deliverables,
+    DirectoryCachePolicy, FORGE_PLUGIN_CONTEXT_FILE_ENV, InvokeError, InvokeStreamCtx,
+    MAX_PLUGIN_STDERR_BYTES, MAX_PLUGIN_STDOUT_BYTES, PLUGIN_EXEC_TIMEOUT, PluginCasEncoding,
+    RouteGuardDecision, RouteGuardRequest, RouteGuardResponse, SyncAuditDecision, SyncAuditRequest,
+    SyncAuditResponse, SyncAuditViolation, SyncPlanRequest, SyncPlanResponse, VerifiedDeliverable,
+    apply_sanitized_plugin_env, execute_plugin_collect, find_latest_deliverables_file,
+    run_cli_tool, verify_and_write_deliverables,
 };
 pub use manifest::{
     PluginCapability, PluginManifest, PluginProtocol, PluginToolDecl, probe_or_load_protocol,
@@ -366,8 +368,14 @@ pub async fn collect_enabled_plugins_with_cache(
         }
         match &plugin.protocol {
             PluginProtocol::V1 => {
-                execute_plugin_collect(&plugin.exec.program, &plugin.name, project_root, &opts)
-                    .await
+                invoke::execute_plugin_collect_with_args(
+                    &plugin.exec.program,
+                    &plugin.exec.base_args,
+                    &plugin.name,
+                    project_root,
+                    &opts,
+                )
+                .await
             }
             PluginProtocol::V2(manifest) => {
                 let req = invoke::ShimCollectRequest {
@@ -535,6 +543,274 @@ pub async fn run_route_guards(
         }
     }
     Ok(RouteGuardVerdict::Allow { warnings })
+}
+
+// ── Capability 2.5：sync.plan（同步前排除规则与传输策略规划）──────────────────
+
+/// 经宿主三大不变量校验并聚合后的本次同步有效规划（docs/design/48 §4.1）。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EffectiveSyncPlan {
+    /// 保序去重后的新增排除 glob（只增不减，绝不删改工程原 `sync.exclude`）。
+    pub extra_excludes: Vec<String>,
+    /// 可选同步引擎覆盖（`"auto" | "cas"`）。
+    pub sync_engine: Option<SyncEngineMode>,
+    /// 可选 CAS `UploadBlobs` wire 编码覆盖（`"zstd" | "identity"`）。
+    pub cas_encoding: Option<PluginCasEncoding>,
+    /// 可选 CAS `zstd` 压缩级别（严格受宿主 CPU 护栏约束于 `1..=3`）。
+    pub zstd_level: Option<i32>,
+    /// 可选目录级依赖缓存策略（`"auto" | "disabled"`）。
+    pub directory_cache: Option<DirectoryCachePolicy>,
+    /// 插件附带的用户可见说明列表 `(plugin_name, note)`。
+    pub notes: Vec<(String, String)>,
+}
+
+impl EffectiveSyncPlan {
+    /// 是否需要对 `ProjectConfig` 做局部覆盖（无新增排除规则且无 `sync_engine` 覆盖时可零克隆复用原引用）。
+    pub fn has_project_overrides(&self) -> bool {
+        !self.extra_excludes.is_empty() || self.sync_engine.is_some()
+    }
+
+    /// 将 `sync.plan` 规划只增不减地应用到局部 `ProjectConfig` 副本：
+    /// - 幂等保序追加 `extra_excludes`（绝不删除或重排原 `sync.exclude` 与 `MANDATORY_SYNC_EXCLUDES`）；
+    /// - 若插件指定了 `sync_engine` 则覆盖 `effective.sync_engine`。
+    pub fn apply_to_project(&self, base: &ProjectConfig) -> ProjectConfig {
+        let mut effective = base.clone();
+        for pattern in &self.extra_excludes {
+            if !effective.sync.exclude.iter().any(|existing| existing == pattern) {
+                effective.sync.exclude.push(pattern.clone());
+            }
+        }
+        if let Some(engine) = self.sync_engine {
+            effective.sync_engine = Some(engine);
+        }
+        effective
+    }
+
+    /// 导出传给 `sync/cas.rs` 的生效 `UploadBlobs` 编码参数。
+    pub fn cas_upload_encoding(&self) -> crate::sync::cas::CasUploadEncoding {
+        let default_enc = crate::sync::cas::CasUploadEncoding::default();
+        crate::sync::cas::CasUploadEncoding {
+            wire: self
+                .cas_encoding
+                .map(PluginCasEncoding::into_wire)
+                .unwrap_or(default_enc.wire),
+            zstd_level: self.zstd_level.unwrap_or(default_enc.zstd_level),
+        }
+    }
+}
+
+fn format_sync_engine_mode(mode: SyncEngineMode) -> &'static str {
+    match mode {
+        SyncEngineMode::Auto => "auto",
+        SyncEngineMode::Cas => "cas",
+    }
+}
+
+fn merge_plan_singleton<T: Copy + PartialEq>(
+    slot: &mut Option<(String, T)>,
+    incoming: Option<T>,
+    plugin_name: &str,
+    field_name: &str,
+    fmt_val: impl Fn(T) -> String,
+) -> Result<()> {
+    let Some(val) = incoming else {
+        return Ok(());
+    };
+    if let Some((prev_plugin, prev_val)) = slot.as_ref() {
+        if *prev_val != val {
+            bail!(
+                "多个启用插件在 sync.plan 中对字段 `{field_name}` 返回了冲突配置：插件 `{prev_plugin}` 指定 `{}`，插件 `{plugin_name}` 指定 `{}`",
+                fmt_val(*prev_val),
+                fmt_val(val)
+            );
+        }
+        return Ok(());
+    }
+    *slot = Some((plugin_name.to_string(), val));
+    Ok(())
+}
+
+/// 依次调用工程内所有 `enabled = true` 且声明 `sync.plan` 的 FPP v2 插件并聚合规划。
+/// - FPP v1 插件与未声明 `sync.plan` 的 FPP v2 插件绝不触发 `invoke sync.plan` 子进程；
+/// - 强校验 `optionsSchema`、glob 语法合法性、`zstdLevel ∈ 1..=3` 以及多插件单值字段无冲突。
+pub async fn run_sync_plans_for_context(
+    project_root: &Path,
+    project: &ProjectConfig,
+    task_name: Option<&str>,
+    variant_name: Option<&str>,
+    target_tags: &[String],
+    variant_plugins: Option<&BTreeMap<String, BTreeMap<String, serde_json::Value>>>,
+) -> Result<EffectiveSyncPlan> {
+    let has_enabled = project.plugins.values().any(|p| p.enabled);
+    if !has_enabled {
+        return Ok(EffectiveSyncPlan::default());
+    }
+    let cache_base = crate::config::forge_home()?.join("plugins");
+    run_sync_plans_with_cache(
+        project_root,
+        project,
+        &cache_base,
+        env!("FORGE_VERSION"),
+        task_name,
+        variant_name,
+        target_tags,
+        variant_plugins,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn run_sync_plans_with_cache(
+    project_root: &Path,
+    project: &ProjectConfig,
+    cache_base: &Path,
+    current_forge_version: &str,
+    task_name: Option<&str>,
+    variant_name: Option<&str>,
+    target_tags: &[String],
+    variant_plugins: Option<&BTreeMap<String, BTreeMap<String, serde_json::Value>>>,
+) -> Result<EffectiveSyncPlan> {
+    let has_enabled = project.plugins.values().any(|p| p.enabled);
+    if !has_enabled {
+        return Ok(EffectiveSyncPlan::default());
+    }
+
+    let loaded = load_enabled_plugins_with_cache(
+        project_root,
+        project,
+        cache_base,
+        current_forge_version,
+        false,
+    )
+    .await?;
+    let planners: Vec<&LoadedPlugin> = loaded
+        .iter()
+        .filter(|p| p.protocol.supports(PluginCapability::SyncPlan))
+        .collect();
+    if planners.is_empty() {
+        return Ok(EffectiveSyncPlan::default());
+    }
+
+    let mut extra_excludes = Vec::new();
+    let mut seen_excludes = HashSet::new();
+    let mut sync_engine_slot: Option<(String, SyncEngineMode)> = None;
+    let mut cas_encoding_slot: Option<(String, PluginCasEncoding)> = None;
+    let mut zstd_level_slot: Option<(String, i32)> = None;
+    let mut directory_cache_slot: Option<(String, DirectoryCachePolicy)> = None;
+    let mut notes: Vec<(String, String)> = Vec::new();
+
+    for plugin in planners {
+        let Some(manifest_meta) = plugin.protocol.manifest() else {
+            continue;
+        };
+        let errs = plugin.validate_options(variant_plugins);
+        if !errs.is_empty() {
+            bail!(
+                "插件 `{}` 配置未通过 optionsSchema 校验：\n  - {}",
+                plugin.name,
+                errs.join("\n  - ")
+            );
+        }
+        let opts = plugin.effective_options(variant_plugins);
+        let req = SyncPlanRequest {
+            protocol_version: 2,
+            plugin_name: &plugin.name,
+            project_root: &project_root.to_string_lossy(),
+            task_name,
+            variant_name,
+            target_tags,
+            options: &opts,
+        };
+        let resp: SyncPlanResponse = invoke::invoke_v2_capability(
+            &plugin.name,
+            &plugin.exec,
+            manifest_meta,
+            PluginCapability::SyncPlan,
+            project_root,
+            &req,
+            InvokeStreamCtx::default(),
+        )
+        .await
+        .map_err(|e| match e {
+            InvokeError::Canceled => anyhow!("插件 `{}` sync.plan 已取消", plugin.name),
+            InvokeError::Failed(err) => err,
+        })?;
+
+        // 不变量 1（只增不减 + glob 强校验）：每条非空且通过 globset::Glob::new 校验，保序去重
+        for rule in resp.extra_excludes {
+            if rule.trim().is_empty() {
+                bail!(
+                    "插件 `{}` 在 sync.plan 中返回了空的 extraExcludes 规则",
+                    plugin.name
+                );
+            }
+            if let Err(err) = globset::Glob::new(&rule) {
+                bail!(
+                    "插件 `{}` 在 sync.plan 中返回了非法 glob 规则 `{rule}`：{err}",
+                    plugin.name
+                );
+            }
+            if seen_excludes.insert(rule.clone()) {
+                extra_excludes.push(rule);
+            }
+        }
+
+        // 不变量 2（CPU 护栏）：zstdLevel 必须严格位于 1..=3
+        if let Some(lvl) = resp.zstd_level
+            && !(1..=3).contains(&lvl)
+        {
+            bail!(
+                "插件 `{}` 在 sync.plan 中返回了越界的 zstdLevel={lvl}（仅允许 1..=3）",
+                plugin.name
+            );
+        }
+
+        // 不变量 3（多插件冲突显式报错）：单值策略不同 Some 值立即报错点名两个插件与字段名
+        merge_plan_singleton(
+            &mut sync_engine_slot,
+            resp.sync_engine,
+            &plugin.name,
+            "syncEngine",
+            |v| format_sync_engine_mode(v).to_string(),
+        )?;
+        merge_plan_singleton(
+            &mut cas_encoding_slot,
+            resp.cas_encoding,
+            &plugin.name,
+            "casEncoding",
+            |v| v.as_str().to_string(),
+        )?;
+        merge_plan_singleton(
+            &mut zstd_level_slot,
+            resp.zstd_level,
+            &plugin.name,
+            "zstdLevel",
+            |v| v.to_string(),
+        )?;
+        merge_plan_singleton(
+            &mut directory_cache_slot,
+            resp.directory_cache,
+            &plugin.name,
+            "directoryCache",
+            |v| v.as_str().to_string(),
+        )?;
+
+        for note in resp.notes {
+            let trimmed = note.trim();
+            if !trimmed.is_empty() {
+                notes.push((plugin.name.clone(), trimmed.to_string()));
+            }
+        }
+    }
+
+    Ok(EffectiveSyncPlan {
+        extra_excludes,
+        sync_engine: sync_engine_slot.map(|(_, v)| v),
+        cas_encoding: cas_encoding_slot.map(|(_, v)| v),
+        zstd_level: zstd_level_slot.map(|(_, v)| v),
+        directory_cache: directory_cache_slot.map(|(_, v)| v),
+        notes,
+    })
 }
 
 // ── Capability 3：sync.audit（公共双入口 0 字节防泄漏审计门禁）──────────────────

@@ -642,9 +642,36 @@ async fn sync_now(path: &str, runner_id: &str, http_url: &str, watch_registry: &
         return protocol::err_response("daemon 启动目录不在已配置 token 的 forge 工程内，无法同步（sync 走 project token 鉴权，请检查工程 .forge/config.toml 的 token）");
     };
 
-    let (root, cfg) = match resolve_project_root(path).await {
+    let (root, base_cfg) = match resolve_project_root(path).await {
         Ok(v) => v,
         Err(resp) => return resp,
+    };
+    let cfg = if base_cfg.plugins.values().any(|p| p.enabled) {
+        match crate::plugins::run_sync_plans_for_context(
+            &root,
+            &base_cfg,
+            None,
+            None,
+            &base_cfg.tags,
+            None,
+        )
+        .await
+        {
+            Ok(plan) => {
+                for (plugin_name, note) in &plan.notes {
+                    eprintln!("· [plugin:{plugin_name}] {note}");
+                }
+                plan.apply_to_project(&base_cfg)
+            }
+            Err(err) => {
+                return protocol::err_response(format!(
+                    "同步规划失败（sync.plan, exit={}）: {err:#}",
+                    crate::cli::ExitCode::LocalActionFailed.as_i32()
+                ));
+            }
+        }
+    } else {
+        base_cfg
     };
     // 提前算好，整个函数接下来会用到两次：watch_disabled 时的全量重扫（下面），以及
     // git-base 对齐后 `diff_via_git_status` 的 forge 排除过滤（#30，见该函数文档）——
@@ -3525,5 +3552,93 @@ process.exit(2);
 
         srv.abort();
         let _ = std::fs::remove_dir_all(&root_git);
+    }
+
+    #[tokio::test]
+    async fn daemon_sync_now_rejects_invalid_sync_plan_with_zero_network_requests() {
+        use axum::{Json, Router, routing::put};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let init_calls = Arc::new(AtomicUsize::new(0));
+        let init_ctr = init_calls.clone();
+        let app = Router::new().route(
+            "/v1/sync/{project}/workspace-init",
+            put(move || {
+                let ctr = init_ctr.clone();
+                async move {
+                    ctr.fetch_add(1, Ordering::SeqCst);
+                    Json(serde_json::json!({"syncRulesHash": "sha256:test", "manifestVersion": 1, "rebuilt": false}))
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let srv = tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+        let http_url = format!("http://{addr}");
+
+        let root = std::env::temp_dir().join(format!(
+            "forge-client-test-daemon-sync-plan-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join(".forge/plugins/bad-plan")).unwrap();
+        std::fs::write(
+            root.join(".forge/config.toml"),
+            r#"name = "daemon-plan-demo"
+manager_url = "http://127.0.0.1:1"
+token = "fgp_test"
+[plugins.bad-plan]
+enabled = true
+source = "workspace"
+command = ["node", ".forge/plugins/bad-plan/plugin.cjs"]
+"#,
+        )
+        .unwrap();
+        std::fs::write(
+            root.join(".forge/plugins/bad-plan/plugin.cjs"),
+            r#"#!/usr/bin/env node
+const cmd = process.argv[2];
+if (cmd === "manifest") {
+  console.log(JSON.stringify({protocolVersion: 2, name: "bad-plan", version: "0.1.0", capabilities: ["sync.plan"], actions: [], tools: []}));
+  process.exit(0);
+}
+if (cmd === "invoke" && process.argv[3] === "sync.plan") {
+  console.log(JSON.stringify({zstdLevel: 4}));
+  process.exit(0);
+}
+process.exit(2);
+"#,
+        )
+        .unwrap();
+        std::fs::write(root.join("a.txt"), b"hello").unwrap();
+
+        let registry: WatchRegistry =
+            Arc::new(tokio::sync::Mutex::new(std::collections::HashMap::new()));
+        let ew = ensure_watch(&root.display().to_string(), &registry).await;
+        assert_eq!(ew["ok"], true, "{ew}");
+
+        let resp = sync_now(
+            &root.display().to_string(),
+            "run_1",
+            &http_url,
+            &registry,
+            Some("fgp_test"),
+            0.4,
+        )
+        .await;
+        assert_eq!(resp["ok"], false, "daemon sync_now 必须拦截越界 sync.plan: {resp}");
+        let err_msg = resp["error"].as_str().unwrap_or("");
+        assert!(err_msg.contains("exit=6"), "应报告 LocalActionFailed(6): {err_msg}");
+        assert!(err_msg.contains("bad-plan") && err_msg.contains("zstdLevel=4"), "{err_msg}");
+        assert_eq!(
+            init_calls.load(Ordering::SeqCst),
+            0,
+            "daemon sync_now 在 sync.plan 失败时必须 0 字节进网络"
+        );
+
+        srv.abort();
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

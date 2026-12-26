@@ -34,6 +34,10 @@ pub struct ArtifactManifest {
     /// workspace 的 src 目录绝对路径——跟 `JobSpec.workspace` 同一个值，`relative_path`
     /// 相对它解析。
     pub workspace: String,
+    /// 所属项目 ID：供 `ArtifactBaseStore` 按 `(project_id, sha256)` 严格隔离基线查询，
+    /// 绝不跨项目命中。加 `#[serde(default)]` 兼容升级前落盘的旧 manifest JSON（旧清单为空串）。
+    #[serde(default)]
+    pub project_id: String,
     /// 顺序即 index：下载端点的 `:index` 就是这个 `Vec` 的下标，不单独存一份 index 字段——
     /// 存了反而多一个"必须等于下标"的不变量，天生可能因为将来的改动悄悄破坏。
     pub artifacts: Vec<ArtifactManifestItem>,
@@ -44,6 +48,10 @@ pub struct ArtifactManifestItem {
     pub name: String,
     pub relative_path: String,
     pub size: u64,
+    /// 产物内容 SHA-256（64 位小写 hex），供 Spool 缓存键与基线匹配使用。
+    /// 加 `#[serde(default)]` 兼容升级前落盘的旧 manifest JSON。
+    #[serde(default)]
+    pub sha256: Option<String>,
 }
 
 fn path(log_dir: &Path, job_id: &str) -> PathBuf {
@@ -94,10 +102,12 @@ mod tests {
         ArtifactManifest {
             job_secret: "js_test1".to_string(),
             workspace: "/srv/forge/ws/dev_x/acme-app/src".to_string(),
+            project_id: "prj_test000001".to_string(),
             artifacts: vec![ArtifactManifestItem {
                 name: "app-debug.apk".to_string(),
                 relative_path: "main/build/outputs/apk/debug/app-debug.apk".to_string(),
                 size: 12_345,
+                sha256: Some("a".repeat(64)),
             }],
         }
     }
@@ -134,10 +144,42 @@ mod tests {
             name: "app-release.apk".to_string(),
             relative_path: "main/build/outputs/apk/release/app-release.apk".to_string(),
             size: 99_999,
+            sha256: Some("b".repeat(64)),
         });
         persist(&dir, "job_test1", &second).await.expect("第二次 persist 不应失败");
 
         let loaded = load(&dir, "job_test1").await.expect("load 不应失败").expect("应该能读到最新的清单");
         assert_eq!(loaded.artifacts.len(), 2, "重复 persist 同一个 job_id 应该覆盖，不是追加/报错");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn load_remains_backward_compatible_with_legacy_manifest_json_without_project_id_or_sha256() {
+        let dir = temp_dir("legacy-compat");
+        tokio::fs::create_dir_all(&dir).await.unwrap();
+        let legacy_json = r#"{
+            "job_secret": "js_legacy",
+            "workspace": "/srv/forge/ws/legacy/src",
+            "artifacts": [
+                {
+                    "name": "legacy.apk",
+                    "relative_path": "out/legacy.apk",
+                    "size": 4096
+                }
+            ]
+        }"#;
+        tokio::fs::write(path(&dir, "job_legacy"), legacy_json).await.unwrap();
+
+        let loaded = load(&dir, "job_legacy")
+            .await
+            .expect("旧版 manifest JSON 必须能够反序列化")
+            .expect("应该读到旧清单");
+        assert_eq!(loaded.job_secret, "js_legacy");
+        assert_eq!(loaded.project_id, "");
+        assert_eq!(loaded.artifacts.len(), 1);
+        assert_eq!(loaded.artifacts[0].name, "legacy.apk");
+        assert_eq!(loaded.artifacts[0].sha256, None);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -390,6 +390,9 @@ mod tests {
                     max_entries: 200_000,
                     max_expanded_bytes: 8 * 1024 * 1024 * 1024,
                 },
+                artifact_codec: Arc::new(crate::exec::artifact_codec::ArtifactCodec::with_defaults(
+                    &std::env::temp_dir().join(format!("forge-auth-test-codec-{}", std::process::id())),
+                )),
             }))),
         sessions: None,
         debug_endpoints: false,
