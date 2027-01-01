@@ -14,7 +14,7 @@ use super::executor::{ExecutionControl, ExecutionControlRef, ExecutionError, Exe
 use super::logs::JobLog;
 
 #[derive(Debug, Default)]
-pub struct DockerExecutor;
+pub struct DockerExecutor(pub crate::config::DockerConfig);
 
 #[async_trait]
 impl Executor for DockerExecutor {
@@ -30,10 +30,11 @@ impl Executor for DockerExecutor {
         container::docker_reachable().await
     }
 
-    async fn prepare(&self, request: &ExecutionRequest<'_>) -> Result<(), ExecutionError> {
+    async fn prepare(&self, request: &ExecutionRequest<'_>) -> Result<Option<String>, ExecutionError> {
         match request {
-            ExecutionRequest::DockerV1(request) => container::ensure_image_present(&request.spec.image, request.timeouts.image_pull)
+            ExecutionRequest::DockerV1(request) => container::ensure_image_present(&request.spec.image, request.timeouts.image_pull, &self.0)
                 .await
+                .map(Some)
                 .map_err(|err| ExecutionError::with_error_code(err.to_string(), forge_proto::generated::post_job_result_request::PostJobResultRequestErrorCode::ImageFailed)),
             ExecutionRequest::NativeV2(_) => Err(ExecutionError::new("docker executor 拒绝 native v2 请求")),
         }
@@ -59,6 +60,7 @@ impl Executor for DockerExecutor {
             request.runner_id,
             request.workspace_root,
             request.spec,
+            request.resolved_image.as_deref().ok_or_else(|| ExecutionError::new("Docker 执行前缺少已解析的镜像引用"))?,
             request.facts,
             log,
             cancel,
@@ -88,7 +90,7 @@ mod tests {
 
     #[test]
     fn docker_executor_advertises_retryable_startup_preflight() {
-        let executor = DockerExecutor;
+        let executor = DockerExecutor::default();
         assert!(executor.retry_preflight_failure());
         assert_eq!(executor.kind(), ExecutorKind::Docker);
     }

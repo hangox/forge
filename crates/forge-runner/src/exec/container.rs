@@ -20,7 +20,9 @@ use anyhow::{Context, Result, anyhow};
 use forge_proto::generated::job_spec::{JobSpec, JobSpecImage};
 use tokio::process::Command;
 use tokio::sync::mpsc;
+use tokio::time::Instant;
 
+use crate::config::DockerConfig;
 use super::logs::{JobLog, forward_lines};
 use super::timeout::{ExecutionTimeouts, TerminationLatch, TerminationReason, format_timeout_reason};
 
@@ -134,24 +136,32 @@ pub fn expand_env(env: &HashMap<String, String>, facts: &SlotFacts) -> HashMap<S
         .collect()
 }
 
-/// 取 `JobSpec.image` 里的镜像 tag 字符串。
-///
-/// `pub` 是为了计划路径（`exec/docker_plan.rs` 的计划容器要自己拼 `CreateContainerRequest`，
-/// 它拿不到 `docker run` 那条 argv 里的 image 尾参）——两条路径必须用**同一个**函数取镜像名，
-/// 否则"单发能跑、计划跑不了"这类差异会以"镜像名不一样"的形式出现，而报错文本不会提到这一点。
-pub fn image_tag(image: &JobSpecImage) -> &str {
+/// 仅替换首个斜杠前的完整仓库地址，保留仓库路径、标签和摘要。
+fn rewrite_image_for_mirror(
+    image_ref: &str,
+    mirrors: &HashMap<String, String>,
+) -> Option<(String, String)> {
+    let (host, rest) = image_ref.split_once('/')?;
+    if rest.is_empty() || rest.starts_with('/') {
+        return None;
+    }
+    let mirror = mirrors.get(&host.to_ascii_lowercase())?;
+    Some((mirror.clone(), format!("{mirror}/{rest}")))
+}
+
+fn is_digest_reference(image_ref: &str) -> bool {
+    image_ref.contains("@sha256:")
+}
+
+/// 只在准备阶段读取原始标签，后续执行统一使用准备结果。
+fn image_tag(image: &JobSpecImage) -> &str {
     // JobSpecImageTag 只实现 Deref<Target=String>（typify 的 newtype 风格）；返回类型标注为
     // &str 时编译器会自动做完 Deref 链（JobSpecImageTag -> String -> str），不用手写 `&**tag`。
     match image {
         JobSpecImage::Dockerfile { tag, .. } => tag,
         JobSpecImage::Archive { tag, .. } => tag,
         JobSpecImage::Registry { tag, .. } => tag,
-        // 🔴 2026-09-07 加：`JobSpecImage::None`（docs/design/26 backlog①，host executor
-        // 的 job 没有镜像）唯一的两个消费点都在这个文件里——`ensure_image_present` 和
-        // `run_container` 拼 `docker run` 参数——两处都只应该在 `DockerExecutor::prepare()`
-        // 已经放行之后才会被调用，而 `prepare()`（见 `ensure_image_present` 开头）会在
-        // 调 `image_tag()` 之前就先拒绝 None。走到这里说明 prepare/run 的调用顺序被破坏，
-        // 是编程错误，不是用户能触发的运行时状态——panic 而不是返回一个编造的空字符串。
+        // ensure_image_present 在取标签前已经拒绝无镜像的任务。
         JobSpecImage::None => {
             unreachable!(
                 "image_tag() 收到 JobSpecImage::None——DockerExecutor::prepare() 应该已经拒绝了这类 job，走到这里说明 executor 的 prepare/run 调用顺序被破坏"
@@ -187,7 +197,7 @@ pub fn image_tag(image: &JobSpecImage) -> &str {
 /// pull 一样会失败（同一个 socket 权限问题），而且会把一句清晰的"daemon 连不上"错误
 /// 变成一句含糊的"拉取失败/超时"，比不加这条修复还倒退一步（2026-08-27 那次事故的
 /// 教训会被原样重演，只是换了个新的失败点）。所以 `docker image inspect` 失败之后，
-/// 第一件事永远是先问 `docker_reachable()`，daemon 不可达就直接返回，不碰 pull——
+/// 本地原始标签和匹配的镜像站引用均未命中时先问 `docker_reachable()`，不可达就不碰 pull——
 /// 判断逻辑抽成下面的纯函数 `decide_image_absence_action`，不牵涉真实 docker 调用，
 /// 可以完全脱离 docker 环境单测（跟 `describe_docker_command_failure` 同一个理由）。
 ///
@@ -195,8 +205,75 @@ pub fn image_tag(image: &JobSpecImage) -> &str {
 /// 具体原因**，调用方把这段文本原样落进 job 日志（见 `exec/mod.rs::run_one`）。
 pub async fn ensure_image_present(
     image: &JobSpecImage,
-    pull_timeout: std::time::Duration,
-) -> Result<()> {
+    pull_timeout: Duration,
+    config: &DockerConfig,
+) -> Result<String> {
+    resolve_image(image, pull_timeout, config, &DockerCli).await
+}
+
+/// 将外部命令和探针隔离，测试可逐次核对命令顺序，无需改进程的 PATH。
+#[async_trait::async_trait]
+trait ImageIo: Sync {
+    async fn docker(&self, args: &[&str]) -> Result<std::process::Output>;
+
+    async fn probe(&self, host: &str, timeout: Duration) -> Result<()> {
+        probe_registry(&format!("https://{host}/v2/"), timeout).await
+    }
+
+    async fn docker_reachable(&self) -> Result<()> {
+        checked_docker(self, &["version"]).await
+    }
+}
+
+struct DockerCli;
+
+#[async_trait::async_trait]
+impl ImageIo for DockerCli {
+    async fn docker(&self, args: &[&str]) -> Result<std::process::Output> {
+        Command::new("docker")
+            .args(args)
+            .kill_on_drop(true)
+            .output()
+            .await
+            .with_context(|| format!("执行 docker {} 失败（docker 可执行文件本身没能启动，可能是 PATH 里找不到 docker）", args.join(" ")))
+    }
+}
+
+async fn checked_docker(io: &(impl ImageIo + ?Sized), args: &[&str]) -> Result<()> {
+    let output = io.docker(args).await?;
+    if !output.status.success() {
+        return Err(anyhow!(describe_docker_command_failure(
+            &format!("docker {}", args.join(" ")),
+            output.status,
+            &output.stderr,
+        )));
+    }
+    Ok(())
+}
+
+async fn probe_registry(url: &str, timeout: Duration) -> Result<()> {
+    let status = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(timeout)
+        .build()?
+        .get(url)
+        .send()
+        .await?
+        .status();
+    // 私有仓库要求认证时返回 401，实际认证交给 docker pull。
+    if !matches!(status, reqwest::StatusCode::OK | reqwest::StatusCode::UNAUTHORIZED) {
+        return Err(anyhow!("镜像站探针返回 HTTP {status}"));
+    }
+    Ok(())
+}
+
+async fn resolve_image(
+    image: &JobSpecImage,
+    pull_timeout: Duration,
+    config: &DockerConfig,
+    io: &impl ImageIo,
+) -> Result<String> {
     // 🔴 2026-09-07 加（docs/design/26 backlog①）：`JobSpecImage::None` 表示这个 job
     // 根本没有声明镜像——host executor 的 job 会长这样（`exec/host.rs` 从不读 `spec.image`），
     // 但如果这类 job 被错误地调度到了一台 docker runner 上（tags 配置错误，见准则3：
@@ -211,13 +288,20 @@ pub async fn ensure_image_present(
         ));
     }
     let tag = image_tag(image);
-    let output = Command::new("docker")
-        .args(["image", "inspect", tag])
-        .output()
-        .await
-        .context("执行 docker image inspect 失败（docker 可执行文件本身没能启动，可能是 PATH 里找不到 docker）")?;
+    let output = io.docker(&["image", "inspect", tag]).await?;
     if output.status.success() {
-        return Ok(());
+        return Ok(tag.to_owned());
+    }
+
+    // 摘要不能作为 docker tag 的目标，二次运行直接复用镜像站的本地引用。
+    let mirror = match image {
+        JobSpecImage::Registry { image, .. } => rewrite_image_for_mirror(image, &config.registry_mirrors),
+        _ => None,
+    };
+    if let Some((_, mirror_ref)) = &mirror
+        && io.docker(&["image", "inspect", mirror_ref]).await?.status.success()
+    {
+        return Ok(mirror_ref.clone());
     }
 
     let inspect_failure = describe_docker_command_failure(
@@ -227,7 +311,7 @@ pub async fn ensure_image_present(
     );
 
     // daemon 是否可达决定接下来能不能安全地尝试 pull——见上面函数文档「🔴」那一段。
-    let daemon_reachable = docker_reachable().await.is_ok();
+    let daemon_reachable = io.docker_reachable().await.is_ok();
 
     match decide_image_absence_action(image, daemon_reachable) {
         ImageAbsenceAction::DaemonUnreachable => Err(anyhow!(
@@ -240,9 +324,57 @@ pub async fn ensure_image_present(
              需要预先 docker build/load 好（见 docs/runner/03「镜像准备」）"
         )),
         ImageAbsenceAction::TryPull { registry_ref } => {
-            pull_and_tag(registry_ref, tag, pull_timeout).await
+            // 探针、镜像站下载和回源下载共用同一截止时间；未配置镜像站时原站独享预算。
+            let deadline = Instant::now().checked_add(pull_timeout)
+                .context("image_pull_timeout_secs 过大，无法计算拉取截止时间")?;
+            if let Some((host, mirror_ref)) = mirror
+                && let Some(resolved) = try_mirror(
+                    io, &host, mirror_ref, tag, config.mirror_probe_timeout_secs, deadline,
+                ).await
+            {
+                return Ok(resolved);
+            }
+            pull_and_tag(io, registry_ref, tag, deadline).await?;
+            Ok(tag.to_owned())
         }
     }
+}
+
+/// 只有探针或拉取失败才回源；拉取成功后即使无法补标签也能直接运行。
+async fn try_mirror(
+    io: &impl ImageIo,
+    host: &str,
+    mirror_ref: String,
+    tag: &str,
+    timeout_secs: u64,
+    deadline: Instant,
+) -> Option<String> {
+    let now = Instant::now();
+    let probe_timeout = Duration::from_secs(timeout_secs).min(deadline.saturating_duration_since(now));
+    if probe_timeout.is_zero() {
+        return None;
+    }
+    let probe = tokio::time::timeout_at(now + probe_timeout, io.probe(host, probe_timeout)).await;
+    if let Err(err) = probe.map_err(anyhow::Error::from).and_then(|result| result) {
+        tracing::warn!(host, ?probe_timeout, error = %err, "镜像站探针失败或超时，触发秒级熔断，跳过镜像站并回源");
+        return None;
+    }
+
+    // 探针结束后平分剩余预算，至少预留一半给原站。镜像站提前失败时余量全部用于回源。
+    let now = Instant::now();
+    let mirror_deadline = now + deadline.saturating_duration_since(now) / 2;
+    if let Err(err) = pull_image(io, &mirror_ref, mirror_deadline).await {
+        tracing::warn!(mirror_ref, error = %err, "镜像站拉取失败或超时，回源拉取");
+        return None;
+    }
+    if is_digest_reference(tag) {
+        return Some(mirror_ref);
+    }
+    if let Err(err) = checked_docker(io, &["tag", &mirror_ref, tag]).await {
+        tracing::warn!(mirror_ref, tag, error = %err, "恢复原始标签失败，直接使用镜像站引用");
+        return Some(mirror_ref);
+    }
+    Some(tag.to_owned())
 }
 
 /// 镜像在本机不存在时接下来该做什么——纯决策，不牵涉任何真实 docker 调用，完全脱离
@@ -295,59 +427,34 @@ fn decide_image_absence_action(
 /// `image_request`），这一步在今天是 no-op；不假设它们永远相等是为了不在协议未来演进
 /// （tag 变成内容 hash）时静默失效。
 async fn pull_and_tag(
+    io: &impl ImageIo,
     registry_ref: &str,
     tag: &str,
-    pull_timeout: std::time::Duration,
+    deadline: Instant,
 ) -> Result<()> {
-    tracing::info!(
-        registry_ref,
-        tag,
-        timeout_secs = pull_timeout.as_secs(),
-        "镜像本机不存在，来源是 registry，尝试 docker pull"
-    );
-
-    let pull = tokio::time::timeout(
-        pull_timeout,
-        Command::new("docker").args(["pull", registry_ref]).output(),
-    )
-    .await
-    .map_err(|_| {
-        anyhow!(
-            "docker pull {registry_ref} 超过 {}s 未完成，已放弃——镜像可能过大或 registry 不可达；\
-             可通过 runner.toml [limits].image_pull_timeout_secs 调整上限（大镜像建议上线前预热）",
-            pull_timeout.as_secs()
-        )
-    })?
-    .context(
-        "执行 docker pull 失败（docker 可执行文件本身没能启动，可能是 PATH 里找不到 docker）",
-    )?;
-
-    if !pull.status.success() {
-        return Err(anyhow!(describe_docker_command_failure(
-            &format!("docker pull {registry_ref}"),
-            pull.status,
-            &pull.stderr
-        )));
+    pull_image(io, registry_ref, deadline).await?;
+    if registry_ref != tag {
+        checked_docker(io, &["tag", registry_ref, tag]).await?;
     }
+    Ok(())
+}
 
-    if registry_ref == tag {
-        return Ok(());
+async fn pull_image(io: &impl ImageIo, registry_ref: &str, deadline: Instant) -> Result<()> {
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    // 即使截止时间已过，timeout_at 仍可能轮询一次内部任务，必须在启动子进程前拒绝。
+    if remaining.is_zero() {
+        return Err(anyhow!("docker pull {registry_ref} 超时：镜像拉取预算已耗尽，未启动拉取"));
     }
+    tracing::info!(registry_ref, ?remaining, "镜像本机不存在，来源是 registry，尝试 docker pull");
 
-    let retag = Command::new("docker")
-        .args(["tag", registry_ref, tag])
-        .output()
+    tokio::time::timeout_at(deadline, checked_docker(io, &["pull", registry_ref]))
         .await
-        .context("执行 docker tag 失败（docker 可执行文件本身没能启动）")?;
-    if retag.status.success() {
-        Ok(())
-    } else {
-        Err(anyhow!(describe_docker_command_failure(
-            &format!("docker tag {registry_ref} {tag}"),
-            retag.status,
-            &retag.stderr
-        )))
-    }
+        .map_err(|_| {
+            anyhow!(
+                "docker pull {registry_ref} 超过剩余预算 {remaining:?} 未完成，已放弃——镜像可能过大或 registry 不可达；\
+                 可通过 runner.toml [limits].image_pull_timeout_secs 调整总上限（大镜像建议上线前预热）"
+            )
+        })?
 }
 
 /// 【2026-08-27 新增，runner 启动自检用】只探测"能不能跟 Docker daemon 说上话"，不关心任何
@@ -355,20 +462,7 @@ async fn pull_and_tag(
 /// 说明连不上 daemon（权限/socket/daemon 没起来），退出码非零。跟 `ensure_image_present` 同一
 /// 个"把 docker 自己的 stderr 原样带回来"的原则，不在这层猜测具体原因。
 pub async fn docker_reachable() -> Result<()> {
-    let output = Command::new("docker")
-        .args(["version"])
-        .output()
-        .await
-        .context("执行 docker version 失败（docker 可执行文件本身没能启动，可能是 PATH 里找不到 docker）")?;
-    if output.status.success() {
-        Ok(())
-    } else {
-        Err(anyhow!(describe_docker_command_failure(
-            "docker version",
-            output.status,
-            &output.stderr
-        )))
-    }
+    DockerCli.docker_reachable().await
 }
 
 /// 把"一次 docker 子进程跑完了、但退出码非零"这个事实翻译成一句人话——拆成纯函数，不是
@@ -863,16 +957,15 @@ pub fn is_legacy_git_worktree_needing_root_mount(workspace_root: &Path, job_work
 }
 
 /// 通过 `docker image inspect` 读取构建镜像自身的原始 `PATH` 环境变量。
-pub async fn inspect_docker_image_path(image: &str) -> Option<String> {
-    let fut = Command::new("docker")
-        .args([
-            "image",
-            "inspect",
-            "--format",
-            "{{range .Config.Env}}{{println .}}{{end}}",
-            image,
-        ])
-        .output();
+async fn inspect_docker_image_path(io: &impl ImageIo, image: &str) -> Option<String> {
+    let args = [
+        "image",
+        "inspect",
+        "--format",
+        "{{range .Config.Env}}{{println .}}{{end}}",
+        image,
+    ];
+    let fut = io.docker(&args);
     let Ok(Ok(out)) = tokio::time::timeout(std::time::Duration::from_secs(5), fut).await else {
         return None;
     };
@@ -894,6 +987,16 @@ pub async fn inspect_docker_image_path(image: &str) -> Option<String> {
 pub async fn prepare_container_shim_context(
     workspace_root: &Path,
     spec: &JobSpec,
+    resolved_image: &str,
+) -> Option<ShimMountContext> {
+    prepare_shim_with_io(workspace_root, spec, resolved_image, &DockerCli).await
+}
+
+async fn prepare_shim_with_io(
+    workspace_root: &Path,
+    spec: &JobSpec,
+    resolved_image: &str,
+    io: &impl ImageIo,
 ) -> Option<ShimMountContext> {
     let runtime_dir = detect_active_runtime_dir(workspace_root, &spec.workspace)?;
     let forge_bin_dir = workspace_root.join(".forge-bin");
@@ -903,7 +1006,7 @@ pub async fn prepare_container_shim_context(
     let image_default_path = if spec.env.contains_key("PATH") {
         None
     } else {
-        inspect_docker_image_path(image_tag(&spec.image)).await
+        inspect_docker_image_path(io, resolved_image).await
     };
     Some(ShimMountContext {
         forge_bin_dir,
@@ -1050,6 +1153,7 @@ pub async fn run_container(
     runner_id: &str,
     workspace_root: &Path,
     spec: &JobSpec,
+    resolved_image: &str,
     facts: &SlotFacts,
     log: &mut JobLog<'_>,
     cancel: Arc<AtomicBool>,
@@ -1071,7 +1175,7 @@ pub async fn run_container(
     // 【#16】共享参数一律经 `build_run_spec`——计划执行路径用的是**同一个来源**，
     // 所以"单发路径加了个参数、计划路径没加"这类漏改不会再发生。
     // 顺序契约由 `docker_run_args_match_the_pre_extraction_order` 钉住。
-    let shim_ctx = prepare_container_shim_context(workspace_root, spec).await;
+    let shim_ctx = prepare_container_shim_context(workspace_root, spec, resolved_image).await;
     let run_spec = build_run_spec_with_sandbox(
         job_id,
         runner_id,
@@ -1087,7 +1191,7 @@ pub async fn run_container(
     }
 
     command.arg("-w").arg(&run_spec.working_dir);
-    command.arg(image_tag(&spec.image));
+    command.arg(resolved_image);
     // command 直接 argv，不过 shell——无注入面（docs 明确的安全属性，禁止改成 sh -c）。
     for arg in &spec.command {
         command.arg(arg);
@@ -2242,6 +2346,316 @@ mod tests {
     // `decide_image_absence_action` 的全部分支，且完全不需要真实 docker 就能跑（纯函数）。
     // ─────────────────────────────────────────────────────────────────────────
 
+    #[test]
+    fn mirror_rewrite_preserves_tag_port_path_and_digest() {
+        let mirrors = HashMap::from([
+            ("reg.test".into(), "mirror.test".into()),
+            ("reg.test:5000".into(), "mirror.test:8443".into()),
+        ]);
+        for (suffix, digest) in [
+            ("team/app", false),
+            ("team/app:v1", false),
+            ("team/app:sha256", false),
+            ("team/app@sha256:abc", true),
+            ("team/app:v1@sha256:abc", true),
+        ] {
+            for (host, mirror) in &mirrors {
+                let image = format!("{host}/{suffix}");
+                assert_eq!(is_digest_reference(&image), digest);
+                assert_eq!(
+                    rewrite_image_for_mirror(&image, &mirrors),
+                    Some((mirror.clone(), format!("{mirror}/{suffix}")))
+                );
+            }
+        }
+        assert_eq!(
+            rewrite_image_for_mirror("REG.test/Team/app:Tag", &mirrors),
+            Some(("mirror.test".into(), "mirror.test/Team/app:Tag".into()))
+        );
+        for image in ["app:v1", "reg.test/", "reg.test//app", "reg.test:5001/app", "other.reg.test/app", "reg.test.evil/app"] {
+            assert_eq!(rewrite_image_for_mirror(image, &mirrors), None, "{image}");
+        }
+    }
+
+    /// 每一步都要按顺序消费，意外的探针、拉取或打标签会直接报错。
+    struct MirrorIo<'a> {
+        steps: std::sync::Mutex<std::collections::VecDeque<(&'a str, bool)>>,
+        budget: Duration,
+        stall_probe: bool,
+        origin_started: std::sync::OnceLock<Instant>,
+    }
+
+    impl<'a> MirrorIo<'a> {
+        fn new(steps: &[(&'a str, bool)]) -> Self {
+            Self {
+                steps: std::sync::Mutex::new(steps.iter().copied().collect()),
+                budget: Duration::from_secs(3),
+                stall_probe: false,
+                origin_started: std::sync::OnceLock::new(),
+            }
+        }
+
+        fn assert_done(&self) {
+            let remaining = self.steps.lock().unwrap();
+            assert!(remaining.is_empty(), "未执行全部预期命令：{remaining:?}");
+        }
+
+        async fn resolve(&self, image: &str, tag: &str) -> Result<String> {
+            let config = DockerConfig {
+                mirror_probe_timeout_secs: 2,
+                registry_mirrors: HashMap::from([("reg.test".into(), "cache.test".into())]),
+            };
+            let spec = JobSpecImage::Registry {
+                image: image.parse().unwrap(),
+                tag: tag.parse().unwrap(),
+            };
+            resolve_image(&spec, self.budget, &config, self).await
+        }
+
+        fn next(&self, command: &str) -> bool {
+            let (expected, ok) = self.steps.lock().unwrap().pop_front()
+                .unwrap_or_else(|| panic!("意外执行：{command}"));
+            assert_eq!(command, expected);
+            ok
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl ImageIo for MirrorIo<'_> {
+        async fn docker(&self, args: &[&str]) -> Result<std::process::Output> {
+            use std::os::unix::process::ExitStatusExt;
+            let ok = self.next(&args.join(" "));
+            if args == ["pull", "reg.test/stuck:v1"] {
+                self.origin_started.set(Instant::now()).unwrap();
+            }
+            if matches!(args, ["pull", "cache.test/slow:v1" | "cache.test/stuck:v1" | "reg.test/stuck:v1"]) {
+                // 模拟探针正常、下载却停滞，必须由生产的 pull 超时取消本次请求。
+                std::future::pending::<()>().await;
+            }
+            Ok(std::process::Output {
+                status: std::process::ExitStatus::from_raw(if ok { 0 } else { 1 << 8 }),
+                stdout: b"PATH=/opt/cache/bin:/usr/bin\n".to_vec(),
+                stderr: format!("docker stderr: {}", args.join(" ")).into_bytes(),
+            })
+        }
+
+        async fn probe(&self, host: &str, timeout: Duration) -> Result<()> {
+            if self.budget > Duration::from_secs(2) {
+                assert_eq!(timeout, Duration::from_secs(2));
+            } else {
+                assert!(!timeout.is_zero() && timeout <= self.budget, "探针超出总预算：{timeout:?}");
+            }
+            anyhow::ensure!(self.next(&format!("probe {host}")), "探针失败");
+            if self.stall_probe {
+                std::future::pending::<()>().await;
+            }
+            Ok(())
+        }
+    }
+
+    async fn check_mirror(
+        image: &str,
+        tag: &str,
+        steps: &[(&str, bool)],
+    ) -> Result<String> {
+        let io = MirrorIo::new(steps);
+        let result = io.resolve(image, tag).await;
+        io.assert_done();
+        result
+    }
+
+    const ORIGIN: &str = "reg.test/app:v1";
+    const MISS: (&str, bool) = ("image inspect local:v1", false);
+    const CACHE_MISS: (&str, bool) = ("image inspect cache.test/app:v1", false);
+    const DAEMON: (&str, bool) = ("version", true);
+    const HEALTHY: (&str, bool) = ("probe cache.test", true);
+    const PULL: (&str, bool) = ("pull cache.test/app:v1", true);
+    const RETAG: (&str, bool) = ("tag cache.test/app:v1 local:v1", true);
+    const FALLBACK: [(&str, bool); 2] = [("pull reg.test/app:v1", true), ("tag reg.test/app:v1 local:v1", true)];
+
+    #[tokio::test]
+    async fn mirror_local_hits_precede_daemon_check_and_daemon_failure_blocks_all_pulls() {
+        let local = check_mirror(ORIGIN, "local:v1", &[(MISS.0, true)]).await.unwrap();
+        assert_eq!(local, "local:v1");
+        let cached = check_mirror(ORIGIN, "local:v1", &[MISS, (CACHE_MISS.0, true)]).await.unwrap();
+        assert_eq!(cached, "cache.test/app:v1");
+        let err = check_mirror(ORIGIN, "local:v1", &[MISS, CACHE_MISS, ("version", false)]).await.unwrap_err();
+        assert!(err.to_string().contains("daemon 本身不可达"));
+        assert!(err.to_string().contains("docker stderr"));
+    }
+
+    #[tokio::test]
+    async fn mirror_probe_and_pull_failures_fall_back_to_original_registry_and_tag() {
+        let mut steps = vec![MISS, CACHE_MISS, DAEMON, (HEALTHY.0, false)];
+        steps.extend(FALLBACK);
+        assert_eq!(check_mirror(ORIGIN, "local:v1", &steps).await.unwrap(), "local:v1");
+        let mut steps = vec![MISS, CACHE_MISS, DAEMON, HEALTHY, (PULL.0, false)];
+        steps.extend(FALLBACK);
+        assert_eq!(check_mirror(ORIGIN, "local:v1", &steps).await.unwrap(), "local:v1");
+    }
+
+    #[tokio::test]
+    async fn mirror_and_origin_failures_preserve_origin_stderr() {
+        let steps = [MISS, CACHE_MISS, DAEMON, HEALTHY, (PULL.0, false), (FALLBACK[0].0, false)];
+        let err = check_mirror(ORIGIN, "local:v1", &steps).await.unwrap_err().to_string();
+        assert!(err.contains("docker stderr: pull reg.test/app:v1"), "{err}");
+        assert!(!err.contains("cache.test"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn mirror_and_origin_stalls_share_one_pull_budget() {
+        let image = "reg.test/stuck:v1";
+        let mut io = MirrorIo::new(&[
+            ("image inspect reg.test/stuck:v1", false),
+            ("image inspect cache.test/stuck:v1", false),
+            DAEMON, HEALTHY,
+            ("pull cache.test/stuck:v1", true),
+            ("pull reg.test/stuck:v1", true),
+        ]);
+        io.budget = Duration::from_secs(1);
+        let start = Instant::now();
+        let err = tokio::time::timeout(Duration::from_millis(1400), io.resolve(image, image))
+            .await.expect("两次阻塞不能分别拿到完整预算").unwrap_err();
+        let elapsed = start.elapsed();
+        io.assert_done();
+        assert!(err.to_string().contains("docker pull reg.test/stuck:v1 超过剩余预算"), "{err}");
+        assert!(elapsed >= io.budget && elapsed < Duration::from_millis(1400), "{elapsed:?}");
+        let fallback_at = io.origin_started.get().unwrap().duration_since(start);
+        assert!((Duration::from_millis(450)..Duration::from_millis(800)).contains(&fallback_at),
+            "回源应在约半程开始，实际为 {fallback_at:?}");
+        eprintln!("镜像站和原站同时阻塞，总预算 {:?}，回源启动于 {fallback_at:?}，实际耗时 {elapsed:?}", io.budget);
+    }
+
+    #[tokio::test]
+    async fn mirror_probe_exhausting_budget_does_not_start_any_pull() {
+        let mut io = MirrorIo::new(&[MISS, CACHE_MISS, DAEMON, HEALTHY]);
+        io.budget = Duration::from_millis(100);
+        io.stall_probe = true;
+        let err = tokio::time::timeout(Duration::from_secs(1), io.resolve(ORIGIN, "local:v1"))
+            .await.expect("探针也受总预算限制").unwrap_err();
+        io.assert_done();
+        assert!(err.to_string().contains("预算已耗尽"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn mirror_stalled_pull_times_out_and_retries_origin() {
+        let image = "reg.test/slow:v1";
+        let steps = [
+            ("image inspect reg.test/slow:v1", false),
+            ("image inspect cache.test/slow:v1", false),
+            DAEMON,
+            HEALTHY,
+            ("pull cache.test/slow:v1", true),
+            ("pull reg.test/slow:v1", true),
+        ];
+        let result = tokio::time::timeout(Duration::from_secs(3), check_mirror(image, image, &steps))
+            .await.expect("镜像站下载超时后必须回源");
+        assert_eq!(result.unwrap(), image);
+    }
+
+    #[tokio::test]
+    async fn mirror_pull_retags_only_when_possible_and_keeps_usable_reference() {
+        for (ok, expected) in [(true, "local:v1"), (false, "cache.test/app:v1")] {
+            let steps = [MISS, CACHE_MISS, DAEMON, HEALTHY, PULL, (RETAG.0, ok)];
+            assert_eq!(check_mirror(ORIGIN, "local:v1", &steps).await.unwrap(), expected);
+        }
+    }
+
+    #[tokio::test]
+    async fn mirror_digest_second_resolution_only_inspects_local_images() {
+        for suffix in ["app@sha256:abc", "app:v1@sha256:abc"] {
+            let original = format!("reg.test/{suffix}");
+            let mirror = format!("cache.test/{suffix}");
+            let inspect = format!("image inspect {original}");
+            let inspect_mirror = format!("image inspect {mirror}");
+            let pull = format!("pull {mirror}");
+            let io = MirrorIo::new(&[
+                (&inspect, false), (&inspect_mirror, false), DAEMON, HEALTHY, (&pull, true),
+                (&inspect, false), (&inspect_mirror, true),
+            ]);
+            for _ in 0..2 {
+                assert_eq!(io.resolve(&original, &original).await.unwrap(), mirror);
+            }
+            io.assert_done();
+        }
+    }
+
+    #[tokio::test]
+    async fn mirror_shim_inspects_resolved_image_in_active_slot_without_path() {
+        let root = probe_dir("mirror-shim");
+        let slot = root.join("ws/prj_1/demo/tag1");
+        let src = slot.join("src");
+        let runtime = slot.join(".runtime");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::create_dir_all(runtime.join("bin")).unwrap();
+        std::fs::write(runtime.join("bin/git"), b"git").unwrap();
+        std::fs::create_dir_all(root.join(".forge-bin")).unwrap();
+        std::fs::write(root.join(".forge-bin/forge-shim"), b"shim").unwrap();
+
+        let mut spec = run_spec_sample();
+        spec.workspace = src.display().to_string().parse().unwrap();
+        assert!(!spec.env.contains_key("PATH"));
+        let resolved = "cache.test/app@sha256:abc";
+        assert_ne!(image_tag(&spec.image), resolved);
+        let io = MirrorIo::new(&[(
+            "image inspect --format {{range .Config.Env}}{{println .}}{{end}} cache.test/app@sha256:abc",
+            true,
+        )]);
+        let ctx = prepare_shim_with_io(&root, &spec, resolved, &io).await.unwrap();
+        io.assert_done();
+        assert_eq!(ctx.runtime_dir, runtime);
+        assert_eq!(ctx.image_default_path.as_deref(), Some("/opt/cache/bin:/usr/bin"));
+        spec.env.insert("PATH".into(), "/custom".into());
+        assert!(prepare_shim_with_io(&root, &spec, resolved, &io).await.unwrap().image_default_path.is_none());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn mirror_http_probe_accepts_only_ok_or_auth_challenge_and_times_out() {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        for status in [Some(200), Some(401), Some(503), Some(302), None] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}/v2/", listener.local_addr().unwrap());
+            let server = tokio::spawn(async move {
+                let (socket, _) = listener.accept().await.unwrap();
+                let mut socket = BufReader::new(socket);
+                let mut line = String::new();
+                socket.read_line(&mut line).await.unwrap();
+                assert_eq!(line, "GET /v2/ HTTP/1.1\r\n");
+                if let Some(code) = status {
+                    let location = if code == 302 {
+                        format!("Location: http://{}/redirected\r\n", listener.local_addr().unwrap())
+                    } else {
+                        String::new()
+                    };
+                    let response = format!("HTTP/1.1 {code} Test\r\n{location}Connection: close\r\nContent-Length: 0\r\n\r\n");
+                    socket.write_all(response.as_bytes()).await.unwrap();
+                    drop(socket);
+                    if code == 302 {
+                        assert!(tokio::time::timeout(Duration::from_millis(300), listener.accept()).await.is_err(),
+                            "禁止跟随镜像站的重定向");
+                    }
+                } else {
+                    tokio::time::sleep(Duration::from_secs(2)).await;
+                }
+            });
+            let result = tokio::time::timeout(
+                Duration::from_millis(1500),
+                probe_registry(&url, Duration::from_secs(1)),
+            ).await.expect("探针必须在秒级超时内返回");
+            if status.is_none() {
+                assert!(result.unwrap_err().downcast_ref::<reqwest::Error>().unwrap().is_timeout());
+                server.abort();
+            } else {
+                server.await.unwrap();
+                assert_eq!(result.is_ok(), matches!(status, Some(200 | 401)), "{status:?}: {result:?}");
+                if status == Some(302) {
+                    assert!(result.unwrap_err().to_string().contains("HTTP 302"));
+                }
+            }
+        }
+    }
+
     fn sample_images() -> (JobSpecImage, JobSpecImage, JobSpecImage) {
         use forge_proto::generated::job_spec::{
             JobSpecImageArchive, JobSpecImageDockerfile, JobSpecImageImage, JobSpecImageTag,
@@ -2354,6 +2768,7 @@ mod tests {
         let result = ensure_image_present(
             &spec,
             std::time::Duration::from_secs(crate::exec::timeout::DEFAULT_IMAGE_PULL_TIMEOUT_SECS),
+            &DockerConfig::default(),
         )
         .await;
         assert!(result.is_ok(), "pull+tag 应该成功，实际: {result:?}");
@@ -2395,6 +2810,7 @@ mod tests {
         let err = ensure_image_present(
             &spec,
             std::time::Duration::from_secs(crate::exec::timeout::DEFAULT_IMAGE_PULL_TIMEOUT_SECS),
+            &DockerConfig::default(),
         )
         .await
             .expect_err("拉一个不存在的 registry 主机应该失败");

@@ -196,7 +196,7 @@ async fn main() -> Result<()> {
         ExecutorKind::Docker | ExecutorKind::Host => None,
     };
     let executor: Arc<dyn Executor> = match config.runner.executor_kind {
-        ExecutorKind::Docker => Arc::new(exec::docker::DockerExecutor),
+        ExecutorKind::Docker => Arc::new(exec::docker::DockerExecutor(config.docker.clone())),
         ExecutorKind::Host => Arc::new(exec::host::HostExecutor),
         ExecutorKind::MacOSNative => Arc::new(exec::macos_native::MacOSNativeExecutor::new(
             native_catalog

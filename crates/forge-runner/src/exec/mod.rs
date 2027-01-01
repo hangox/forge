@@ -732,7 +732,8 @@ async fn run_one(env: &ExecEnv<'_>, spec: &JobSpec, handle: &ActiveJobHandle) ->
         return None;
     }
 
-    let docker_request = DockerExecutionRequest {
+    let mut request = ExecutionRequest::DockerV1(DockerExecutionRequest {
+        resolved_image: None,
         job_id: &job_id,
         runner_id,
         workspace_root,
@@ -742,15 +743,16 @@ async fn run_one(env: &ExecEnv<'_>, spec: &JobSpec, handle: &ActiveJobHandle) ->
         proxy_advertise_addr,
         timeouts,
         termination: Arc::clone(&handle.termination),
+    });
+    let resolved_image = match executor.prepare(&request).await {
+        Ok(image) => image,
+        Err(err) => {
+            // 保留 Docker 原始错误，使日志与上报的失败原因一致。
+            let reason = err.message;
+            log.append(&format!("[forge] {reason}")).await;
+            return Some(failed_outcome(execution_id, err.error_code, reason, started_at).with_log_truncated(finalize_log_truncated(&mut log).await));
+        }
     };
-    let prepare_request = ExecutionRequest::DockerV1(docker_request);
-    if let Err(err) = executor.prepare(&prepare_request).await {
-        // DockerExecutor 保留 docker 自己的 stderr；runner 主流程只记录执行器返回的同一条原因，
-        // 使日志与 result 的失败事实一致。native v2 adapter 将在此处传入 NativeV2 request。
-        let reason = err.message;
-        log.append(&format!("[forge] {reason}")).await;
-        return Some(failed_outcome(execution_id, err.error_code, reason, started_at).with_log_truncated(finalize_log_truncated(&mut log).await));
-    }
 
     if handle.cancel.load(std::sync::atomic::Ordering::SeqCst) {
         return Some(canceled_outcome(execution_id, started_at).with_log_truncated(finalize_log_truncated(&mut log).await));
@@ -791,19 +793,11 @@ async fn run_one(env: &ExecEnv<'_>, spec: &JobSpec, handle: &ActiveJobHandle) ->
     } else {
         None
     };
-    let relay_port = relay_session.as_ref().map(|(port, _)| *port);
-
-    let run_request = ExecutionRequest::DockerV1(DockerExecutionRequest {
-        job_id: &job_id,
-        runner_id,
-        workspace_root,
-        spec,
-        facts,
-        relay_port,
-        proxy_advertise_addr,
-        timeouts,
-        termination: Arc::clone(&handle.termination),
-    });
+    let ExecutionRequest::DockerV1(ref mut docker_request) = request else {
+        unreachable!("上面构造的是 v1 执行请求");
+    };
+    docker_request.relay_port = relay_session.as_ref().map(|(port, _)| *port);
+    docker_request.resolved_image = resolved_image;
     // 【32 号 §五】在飞记录：**写在容器可能被创建之前**，清在容器确认消失之后（见下面那个
     // `recovery::clear` 的位置）。写不进去不阻断构建——构建本身比审计重要——但必须响亮：
     // 少一条记录只影响下次启动时"这条残留是上次中断的"这个区分（容器照样会被标签扫到并清理）。
@@ -820,9 +814,9 @@ async fn run_one(env: &ExecEnv<'_>, spec: &JobSpec, handle: &ActiveJobHandle) ->
     // 两个分支都返回 `Option`（`None` = 某次上报被判 stale，放弃整个 job），好让**归档在飞
     // 记录**这件事只有一个出口、不必在每个提前 return 上各补一次。
     let dispatched: Option<JobResultOutcome> = if spec.execution_plan.is_some() {
-        run_planned_job(env, spec, handle, &mut log, execution_id, started_at, relay_port).await
+        run_planned_job(env, docker_request, handle, &mut log, execution_id, started_at).await
     } else {
-        let run_result = executor.run(run_request, &mut log, handle.cancel.clone(), handle.control.clone()).await;
+        let run_result = executor.run(request, &mut log, handle.cancel.clone(), handle.control.clone()).await;
 
         match run_result {
             Err(err) => {
@@ -895,14 +889,14 @@ const PLAN_STOP_GRACE_SECS: u32 = 10;
 /// 下游收尾也复用（`finish_successful_build`）。本函数只负责中间"怎么跑"的那一段。
 async fn run_planned_job(
     env: &ExecEnv<'_>,
-    spec: &JobSpec,
+    request: &DockerExecutionRequest<'_>,
     handle: &ActiveJobHandle,
     log: &mut JobLog<'_>,
     execution_id: String,
     started_at: Instant,
-    relay_port: Option<u16>,
 ) -> Option<JobResultOutcome> {
-    let plan = match execute_plan(env, spec, handle, log, relay_port).await {
+    let spec = request.spec;
+    let plan = match execute_plan(env, request, handle, log).await {
         Ok(plan) => plan,
         Err(reason) => {
             log.append(&format!("[forge] {reason}")).await;
@@ -978,11 +972,12 @@ fn plan_failure_result(
 /// （伪装会让日志说"某一步失败"，而真相是参数根本没能组装出来）。
 async fn execute_plan(
     env: &ExecEnv<'_>,
-    spec: &JobSpec,
+    request: &DockerExecutionRequest<'_>,
     handle: &ActiveJobHandle,
     log: &mut JobLog<'_>,
-    relay_port: Option<u16>,
 ) -> Result<PlanOutcome, String> {
+    let spec = request.spec;
+    let resolved_image = request.resolved_image.as_deref().ok_or("计划执行前缺少已解析的镜像引用")?;
     let plan_spec = spec.execution_plan.as_ref().expect("调用点已确认 execution_plan 是 Some");
     let job_id = (*spec.job_id).clone();
 
@@ -1007,21 +1002,21 @@ async fn execute_plan(
     .await;
 
     // #16：容器参数与单发路径**同一个来源**（所以将来往 FORGE_* 加一项，两条路径一起生效）。
-    let shim_ctx = container::prepare_container_shim_context(env.workspace_root, spec).await;
+    let shim_ctx = container::prepare_container_shim_context(env.workspace_root, spec, resolved_image).await;
     let run_spec = container::build_run_spec_with_sandbox(
         &job_id,
         env.runner_id,
         env.workspace_root,
         spec,
         env.facts,
-        relay_port,
+        request.relay_port,
         env.proxy_advertise_addr,
         shim_ctx.as_ref(),
     );
     // 标签**不在这里拼**：`run_spec.labels` 就是唯一来源（`container::build_container_labels`），
     // 单发路径经 `to_docker_run_args` 落到命令行、计划路径经 `container_from_run_spec` 落到
     // 请求体，两条路径读的是同一份值（§67）。
-    let plan_container = docker_plan::container_from_run_spec(&run_spec, container::image_tag(&spec.image).to_string(), &pause, PLAN_STOP_GRACE_SECS)?;
+    let plan_container = docker_plan::container_from_run_spec(&run_spec, resolved_image.to_owned(), &pause, PLAN_STOP_GRACE_SECS)?;
     let steps = docker_plan::steps_from_execution_plan(&plan_spec.before_script, &plan_spec.script);
     if steps.is_empty() {
         return Err("executionPlan 的 beforeScript 与 script 都是空的，没有任何步骤可执行，拒绝启动容器".to_string());
@@ -1457,7 +1452,7 @@ pub(crate) mod tests {
             proxy_advertise_addr: "host.docker.internal",
             owner: crate::ownership::WorkspaceOwner::default(),
             log_broadcast: &log_broadcast,
-            executor: std::sync::Arc::new(docker::DockerExecutor),
+            executor: std::sync::Arc::new(docker::DockerExecutor::default()),
             artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&workspace)),
         };
 
@@ -1572,7 +1567,7 @@ pub(crate) mod tests {
             proxy_advertise_addr: "host.docker.internal",
             owner: crate::ownership::WorkspaceOwner::default(),
             log_broadcast: &log_broadcast,
-            executor: std::sync::Arc::new(docker::DockerExecutor),
+            executor: std::sync::Arc::new(docker::DockerExecutor::default()),
             artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&workspace)),
         };
 
@@ -1719,7 +1714,7 @@ pub(crate) mod tests {
             proxy_advertise_addr: "host.docker.internal",
             log_broadcast: &log_broadcast,
             owner: crate::ownership::WorkspaceOwner::default(),
-            executor: std::sync::Arc::new(docker::DockerExecutor),
+            executor: std::sync::Arc::new(docker::DockerExecutor::default()),
             artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&tmp.join("ws"))),
         };
 
@@ -1859,7 +1854,7 @@ pub(crate) mod tests {
             proxy_advertise_addr: "host.docker.internal",
             owner: crate::ownership::WorkspaceOwner::default(),
             log_broadcast: &log_broadcast,
-            executor: std::sync::Arc::new(docker::DockerExecutor),
+            executor: std::sync::Arc::new(docker::DockerExecutor::default()),
             artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&workspace)),
         };
 
@@ -1995,7 +1990,7 @@ pub(crate) mod tests {
             proxy_advertise_addr: "host.docker.internal",
             owner: crate::ownership::WorkspaceOwner::default(),
             log_broadcast: &log_broadcast,
-            executor: std::sync::Arc::new(docker::DockerExecutor),
+            executor: std::sync::Arc::new(docker::DockerExecutor::default()),
             artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&workspace_root)),
         };
 
@@ -2132,7 +2127,7 @@ pub(crate) mod tests {
             proxy_advertise_addr: "host.docker.internal",
             owner: crate::ownership::WorkspaceOwner::default(),
             log_broadcast: &log_broadcast,
-            executor: std::sync::Arc::new(docker::DockerExecutor),
+            executor: std::sync::Arc::new(docker::DockerExecutor::default()),
             artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&workspace)),
         };
 
@@ -2262,7 +2257,7 @@ pub(crate) mod tests {
             proxy_advertise_addr: "host.docker.internal",
             owner,
             log_broadcast: &log_broadcast,
-            executor: std::sync::Arc::new(docker::DockerExecutor),
+            executor: std::sync::Arc::new(docker::DockerExecutor::default()),
             artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&workspace)),
         };
 
@@ -2387,7 +2382,7 @@ pub(crate) mod tests {
             proxy_advertise_addr: "host.docker.internal",
             owner: crate::ownership::WorkspaceOwner::default(),
             log_broadcast: &log_broadcast,
-            executor: std::sync::Arc::new(docker::DockerExecutor),
+            executor: std::sync::Arc::new(docker::DockerExecutor::default()),
             artifact_base_store: std::sync::Arc::new(artifact_base_store::ArtifactBaseStore::with_defaults(&workspace)),
         };
 
@@ -2650,7 +2645,7 @@ pub(crate) mod tests {
             "project": "forge-runner-unittest/host-phase-test",
             "workspace": workspace.to_string_lossy(),
             "reservationId": "rsv_hostphasetest001",
-            "image": { "source": "registry", "image": "unused-for-host-executor", "tag": image },
+            "image": { "source": "registry", "image": image, "tag": image },
             "command": command,
             "artifacts": artifacts,
             "mounts": [],
@@ -2730,8 +2725,8 @@ pub(crate) mod tests {
             Ok(())
         }
 
-        async fn prepare(&self, _request: &ExecutionRequest<'_>) -> Result<(), ExecutionError> {
-            Ok(())
+        async fn prepare(&self, _request: &ExecutionRequest<'_>) -> Result<Option<String>, ExecutionError> {
+            Ok(None)
         }
 
         async fn run(
@@ -3211,6 +3206,53 @@ pub(crate) mod tests {
         );
     }
 
+    /// 让本地已有的 Docker Hub 摘要充当镜像站缓存。原地址不可用，任何一步重新读取
+    /// 原始 tag 都会失败。覆盖从 prepare 到真实 docker run 和计划容器创建的接线。
+    async fn run_with_cached_mirror_digest(job_id: &str, planned: bool) {
+        if !docker_available_for_tests() {
+            eprintln!("SKIP {job_id}：本环境没有可用的 docker daemon");
+            return;
+        }
+        let inspect = std::process::Command::new("docker")
+            .args(["image", "inspect", "--format", "{{index .RepoDigests 0}}", "alpine:3.19"])
+            .output().unwrap();
+        if !inspect.status.success() {
+            eprintln!("SKIP {job_id}：需要本地 alpine:3.19 摘要，{}", String::from_utf8_lossy(&inspect.stderr));
+            return;
+        }
+        let local = String::from_utf8(inspect.stdout).unwrap();
+        let (_, digest) = local.trim().split_once("@sha256:").unwrap();
+        let original = format!("origin.invalid/library/alpine@sha256:{digest}");
+        let config = crate::config::DockerConfig {
+            registry_mirrors: HashMap::from([("origin.invalid".into(), "docker.io".into())]),
+            ..Default::default()
+        };
+        let command = vec!["sh", "-c", "printf hi > out.txt"];
+        let plan = planned.then(|| json!({"beforeScript": [], "script": [command]}));
+        let (_, body, _) = run_job_and_capture_result(
+            Arc::new(docker::DockerExecutor(config)),
+            if planned { vec![] } else { command },
+            vec!["out.txt"], u64::MAX, plan, job_id, &original,
+        ).await;
+        let result: serde_json::Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(result["status"], "succeeded", "{body}");
+        assert_eq!(result["artifacts"][0]["sha256"], "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4", "{body}");
+    }
+
+    #[tokio::test]
+    async fn mirror_digest_runs_single_container() {
+        run_with_cached_mirror_digest("job_mirror_single", false).await;
+    }
+
+    #[tokio::test]
+    async fn mirror_digest_runs_planned_container() {
+        if ensure_pause_binary_next_to_test_executable().is_none() {
+            eprintln!("SKIP 计划镜像站测试：找不到 forge-pause 二进制");
+            return;
+        }
+        run_with_cached_mirror_digest("job_mirror_plan", true).await;
+    }
+
     /// 🔴 **端到端**：一个真的带 `executionPlan` 的 job，经 `run_one` 完整跑通——
     /// 建计划容器（PID1 = forge-pause）→ 逐步 `docker exec` → 收尾 → 收集产物 → 上报。
     ///
@@ -3232,7 +3274,7 @@ pub(crate) mod tests {
         };
 
         let (phases, body, _log_dir) = run_job_and_capture_result(
-            std::sync::Arc::new(docker::DockerExecutor),
+            std::sync::Arc::new(docker::DockerExecutor::default()),
             // command 故意为空：计划路径**不看**它（看了就等于退回单发语义，正是要防的）
             vec![],
             vec!["out.txt"],
@@ -3292,7 +3334,7 @@ pub(crate) mod tests {
         }
 
         let (_, body, log_dir) = run_job_and_capture_result_keep(
-            std::sync::Arc::new(docker::DockerExecutor),
+            std::sync::Arc::new(docker::DockerExecutor::default()),
             vec![],
             vec![],
             u64::MAX,
@@ -3557,7 +3599,7 @@ pub(crate) mod tests {
             Ok(())
         }
 
-        async fn prepare(&self, _request: &ExecutionRequest<'_>) -> Result<(), ExecutionError> {
+        async fn prepare(&self, _request: &ExecutionRequest<'_>) -> Result<Option<String>, ExecutionError> {
             Err(ExecutionError::new(
                 "NeverTouchesDockerExecutor 故意让 prepare 失败——纯测试哑元，不做任何真实 IO，只用来验证探针跳过文案",
             ))

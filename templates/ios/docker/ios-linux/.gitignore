@@ -1,0 +1,7 @@
+# 仅收录轻量维护脚本与依赖清单；数十 GB 离线工具归档与 deb 套件始终保存在仓库外。
+*
+!.gitignore
+!.dockerignore
+!Dockerfile
+!packages.txt
+!README.md

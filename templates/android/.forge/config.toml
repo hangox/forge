@@ -1,0 +1,65 @@
+# Forge Android 工程接入配置模板。
+# 完整 schema 见 Forge 主仓库 https://github.com/hangox/forge/wiki/Client-CLI-and-Observatory。
+
+# Manager 侧唯一项目标识（必填）
+name = "<PROJECT_NAME>"
+
+# 项目 token（必填，可提交进业务仓库）
+token = "<PROJECT_TOKEN>"
+
+# Forge Manager 地址（必填）
+manager_url = "https://forge.example.com"
+
+# 调度标签：job.tags ⊆ runner.tags 才会被派发，必须显式限定目标构建池。
+tags = ["android", "linux"]
+
+# 最低客户端版本要求（按需调整）
+min_forge_version = "0.30.0"
+
+[images.build]
+source = "registry"
+# 建议生产环境使用不可变摘要（@sha256:...）以确保跨机一致与缓存命中
+image = "registry.example.com/team/android-builder:latest"
+
+[sync]
+# 同步排除规则（glob 语法）。
+# 注意：排除目录必须写 `dir/**`；Forge 默认同步 .gitignore 忽略文件以保留 local.properties，
+# 因此必须显式排除构建输出、IDE 缓存与 AI 工具工作目录。
+exclude = [
+  ".git",
+  ".git/**",
+  "**/.git",
+  "**/.git/**",
+  "**/build/**",
+  "**/.gradle/**",
+  "**/.kotlin/**",
+  "**/.DS_Store",
+  "**/node_modules/**",
+  "**/.idea/**",
+  "**/.venv/**",
+  "**/__pycache__/**",
+  "**/*.pyc",
+  # AI 编程助手 / 临时 worktree 目录（避免把无关大目录同步上构建机）
+  "**/.claude/**",
+  "**/.agents/**",
+  "**/.codex/**",
+  "**/.opencode/**",
+  "**/.cursor/**",
+  "**/*worktrees*/**",
+  # 本地文档与报告（若 Gradle 构建完全不引用可排除以加速冷同步）
+  "docs/**",
+  "reports/**",
+]
+
+# 跨构建复用的 Gradle 依赖缓存卷（各 Runner 宿主机需预先创建并 chown 1000:1000）
+[[cache]]
+volume = "/srv/forge/cache/<PROJECT_CACHE_DIR>"
+mount = "/gradle-cache"
+
+[run]
+image = "build"
+user = "1000:1000"
+network = "host"
+env = { HOME = "/gradle-cache", GRADLE_USER_HOME = "/gradle-cache/.gradle" }
+# 按需精确限定渠道目录，避免多渠道同名 APK 互相覆盖
+artifacts = ["**/build/outputs/apk/debug/**/*.apk"]

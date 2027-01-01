@@ -1,0 +1,5 @@
+# 默认忽略运行时产物与日志，仅显式追踪配置与工程说明书。
+*
+!.gitignore
+!config.toml
+!recipe.md

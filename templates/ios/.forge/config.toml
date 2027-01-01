@@ -1,0 +1,136 @@
+# Forge iOS 工程多后端接入配置模板（FPP v2，要求 forge >= 0.30.0）。
+# 完整 schema 见 Forge 主仓库 https://github.com/hangox/forge/wiki/Client-CLI-and-Observatory。
+
+name = "<PROJECT_NAME>"
+token = "<PROJECT_TOKEN>"
+manager_url = "https://forge.example.com"
+
+# 默认调度标签（指向 macOS Xcode 构建池；具体 variant 可按需覆盖）
+tags = ["ios-macos"]
+min_forge_version = "0.30.0"
+sync_engine = "cas"
+
+[sync]
+max_materialized_bytes = "12GiB"
+# 故意保留 Pods/ 以免构建机重复 pod install 或访问私有 Pod 源；
+# 同时强制排除签名材料、嵌套 .git、构建中间产物及本地 AI / IDE 工具目录。
+exclude = [
+  "docker/ios-linux/**",
+  "**/*.p12",
+  "**/*.p8",
+  "**/*.mobileprovision",
+  "**/*.provisionprofile",
+  "**/*.keychain*",
+  "**/*.ipa",
+  "**/*.xcarchive/**",
+  "forge-output/**",
+  ".git",
+  ".git/**",
+  "**/.git",
+  "**/.git/**",
+  "**/DerivedData/**",
+  "**/xcuserdata/**",
+  "**/.DS_Store",
+  "**/.claude/**",
+  "**/.agents/**",
+  "**/.codex/**",
+  "**/.opencode/**",
+  "**/.cursor/**",
+  "**/.idea/**",
+  "**/*worktrees*/**",
+]
+
+# 可选：Linux 容器构建镜像（仅在启用 linux variant 时需要）
+[images.ios-sim-linux]
+source = "registry"
+image = "registry.example.com/team/ios-linux-builder@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+
+# 仓内开放插件（FPP v2）：提供前置校验、敏感文件 0 字节拦截与本机签名后处理
+[plugins.ios-project]
+enabled = true
+source = "workspace"
+command = ["python3", ".forge/plugins/ios-project/plugin.py"]
+bundleId = "com.example.myapp"
+teamId = "<APPLE_TEAM_ID>"
+podfileLock = "Podfile.lock"
+podsManifestLock = "Pods/Manifest.lock"
+
+# ── 任务 1：模拟器构建 ───────────────────────────────────────────────────────
+[tasks.ios-sim]
+# 如暂未部署 Linux iOS 构建池，改为 ["macos"] 即可
+default_variants = ["linux", "macos"]
+
+[tasks.ios-sim.variants.linux]
+image = "ios-sim-linux"
+tags = ["linux", "ios-linux"]
+user = "1000:1000"
+network = "none"
+script = [["bash", ".forge/build-ios-sim-linux.sh", "simulator"]]
+artifacts = [
+  "forge-output/app-sim-x86_64.app.tar",
+  "forge-output/app-sim-x86_64.dSYM.tar",
+]
+
+[[tasks.ios-sim.variants.linux.cache]]
+volume = "/srv/forge/cache/<PROJECT_CACHE_DIR>"
+mount = "/ic"
+
+[tasks.ios-sim.variants.macos]
+tags = ["ios-macos"]
+script = [["bash", ".forge/build-ios-macos.sh", "simulator"]]
+artifacts = [
+  "forge-output/app-sim.app.tar",
+  "forge-output/app-sim.app.zip",
+]
+
+[[tasks.ios-sim.hooks]]
+on = "client"
+phase = "after"
+plugin = "ios-project"
+action = "finalize-simulator"
+timeout_secs = 300
+
+# ── 任务 2：真机未签名归档 ──────────────────────────────────────────────────
+[tasks.ios-device-archive]
+default_variants = ["linux", "macos"]
+
+[tasks.ios-device-archive.variants.linux]
+image = "ios-sim-linux"
+tags = ["linux", "ios-linux"]
+user = "1000:1000"
+network = "none"
+script = [["bash", ".forge/build-ios-sim-linux.sh", "device"]]
+artifacts = [
+  "forge-output/app-device-arm64.xcarchive.tar",
+  "forge-output/app-device-arm64.dSYMs.tar",
+]
+
+[[tasks.ios-device-archive.variants.linux.cache]]
+volume = "/srv/forge/cache/<PROJECT_CACHE_DIR>"
+mount = "/ic"
+
+[tasks.ios-device-archive.variants.macos]
+tags = ["ios-macos"]
+script = [["bash", ".forge/build-ios-macos.sh", "device"]]
+artifacts = [
+  "forge-output/app-device.xcarchive.tar",
+  "forge-output/app-device.xcarchive.zip",
+]
+
+[[tasks.ios-device-archive.hooks]]
+on = "client"
+phase = "after"
+plugin = "ios-project"
+action = "verify-archive"
+timeout_secs = 120
+
+# ── 任务 3：真机开发签名 IPA（远端归档 + Mac 本机签名导出） ─────────────────
+[tasks.ios-device-ipa]
+extends = "ios-device-archive"
+
+[[tasks.ios-device-ipa.hooks]]
+on = "client"
+phase = "after"
+plugin = "ios-project"
+action = "export-dev-ipa"
+timeout_secs = 1800

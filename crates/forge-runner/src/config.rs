@@ -5,6 +5,7 @@
 //! `deny_unknown_fields`，所以未来补全字段的真实 runner.toml 现在也能正常解析，只是
 //! 多余字段先被忽略。
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
@@ -20,6 +21,8 @@ pub struct RunnerConfig {
     pub resources: ResourcesConfig,
     #[serde(default)]
     pub limits: LimitsConfig,
+    #[serde(default)]
+    pub docker: DockerConfig,
     /// D 档 T12：Iroh 网络层配置。`#[serde(default)]`——老 runner.toml 没有 `[iroh]` 段时
     /// 落到默认值（mode=prefer、bind 0.0.0.0:0），不破坏现有配置的解析。
     #[serde(default)]
@@ -40,6 +43,82 @@ pub struct RunnerConfig {
     /// `#[serde(default)]`——老 `runner.toml` 不写 `[artifacts]` 段时使用默认有界上限（8 GiB/6 份基线，4 GiB Spool，2 并发 patch）。
     #[serde(default)]
     pub artifacts: ArtifactsConfig,
+}
+
+/// 仅 Docker 执行器使用。旧配置不探测也不改写镜像。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct DockerConfig {
+    #[serde(deserialize_with = "deserialize_nonzero_secs")]
+    pub mirror_probe_timeout_secs: u64,
+    #[serde(deserialize_with = "deserialize_registry_mirrors")]
+    pub registry_mirrors: HashMap<String, String>,
+}
+
+impl Default for DockerConfig {
+    fn default() -> Self {
+        Self {
+            mirror_probe_timeout_secs: 3,
+            registry_mirrors: HashMap::new(),
+        }
+    }
+}
+
+fn deserialize_registry_mirrors<'de, D>(deserializer: D) -> Result<HashMap<String, String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = HashMap::<String, String>::deserialize(deserializer)?;
+    let mut mirrors = HashMap::with_capacity(raw.len());
+    let mut targets = std::collections::HashSet::with_capacity(raw.len());
+    for (source, target) in raw {
+        for host in [&source, &target] {
+            if !is_registry_address(host) {
+                return Err(serde::de::Error::custom(
+                    "docker.registry_mirrors 的键和值必须是带点的域名、带端口的主机或 localhost，不能含协议、路径、空白、查询或片段",
+                ));
+            }
+        }
+        // 只替换主机时，同一镜像站上的同名仓库和标签无法区分上游来源。
+        let target = target.to_ascii_lowercase();
+        if !targets.insert(target.clone()) {
+            return Err(serde::de::Error::custom(format!(
+                "docker.registry_mirrors 不允许多个源仓库共用镜像站 {target}，同名镜像会发生冲突"
+            )));
+        }
+        if mirrors.insert(source.to_ascii_lowercase(), target).is_some() {
+            return Err(serde::de::Error::custom("docker.registry_mirrors 中的源仓库地址重复（忽略大小写）"));
+        }
+    }
+    Ok(mirrors)
+}
+
+fn is_registry_address(value: &str) -> bool {
+    let Ok(addr) = value.parse::<http::uri::Authority>() else {
+        return false;
+    };
+    let host = addr.host();
+    // Authority 能分别解析主机和末尾端口，仍须验证两者之间没有多余字符或正负号。
+    let has_port = value.strip_prefix(host)
+        .and_then(|suffix| suffix.strip_prefix(':'))
+        .is_some_and(|port| {
+            port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok_and(|p| p > 0)
+        });
+    // Docker 会把裸短名当作 Docker Hub 的命名空间，探针却会直连该短名。
+    if value.contains('@') || (host != value && !has_port)
+        || !(host.contains('.') || has_port || host == "localhost")
+    {
+        return false;
+    }
+    if let Some(ip) = host.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+        return ip.parse::<std::net::Ipv6Addr>().is_ok();
+    }
+    host.split('.').all(|label| {
+        !label.is_empty()
+            && !label.starts_with('-')
+            && !label.ends_with('-')
+            && label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    })
 }
 
 /// 产物 `zstd` / `zstd-patch` 编码存储与并发配置（`[artifacts]` 段）。
@@ -693,6 +772,62 @@ pub fn parse_config_path() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn docker_mirrors_are_opt_in_and_allow_ports() {
+        let old: RunnerConfig = toml::from_str(MINIMAL_TOML).unwrap();
+        assert!(old.docker.registry_mirrors.is_empty());
+        assert_eq!(old.docker.mirror_probe_timeout_secs, 3);
+        let configured: RunnerConfig = toml::from_str(&format!(
+            "{MINIMAL_TOML}\n[docker]\nmirror_probe_timeout_secs = 5\n\
+             [docker.registry_mirrors]\n\"origin.test:5000\" = \"cache.test:8443\""
+        )).unwrap();
+        assert_eq!(configured.docker.mirror_probe_timeout_secs, 5);
+        assert_eq!(configured.docker.registry_mirrors["origin.test:5000"], "cache.test:8443");
+    }
+
+    #[test]
+    fn docker_mirrors_reject_zero_timeout_and_invalid_hosts_on_both_sides() {
+        let err = toml::from_str::<DockerConfig>("mirror_probe_timeout_secs = 0").unwrap_err();
+        assert!(err.to_string().contains("大于 0"));
+        for bad in [
+            "", "cache", "org", "LOCALHOST", "https://cache.test", "host/repo", "host ", "a b",
+            "a@b", "a:bad", "a:65536", "a?b", "host.test/repo", "host.test?x", "host.test#tag",
+            "host.test:0", "host.test:", "a@b.test:5000", "cache..test", "a.test:bad",
+            "cache.test:+5000", "[::1]junk:5000",
+        ] {
+            for (from, to) in [(bad, "ok.test"), ("ok.test", bad)] {
+                let raw = format!("[registry_mirrors]\n{from:?} = {to:?}");
+                let err = toml::from_str::<DockerConfig>(&raw).unwrap_err();
+                assert!(err.to_string().contains("docker.registry_mirrors"), "{raw}: {err}");
+            }
+        }
+    }
+
+    #[test]
+    fn docker_mirrors_accept_explicit_registry_hosts_on_both_sides() {
+        for host in ["reg-cache.example.com", "localhost:5000", "localhost", "192.0.2.48:5000", "cache:5000", "[::1]:5000"] {
+            for (source, target) in [(host, "other.test"), ("other.test", host)] {
+                let raw = format!("[registry_mirrors]\n{source:?} = {target:?}");
+                let cfg: DockerConfig = toml::from_str(&raw).unwrap();
+                assert_eq!(cfg.registry_mirrors[source], target);
+            }
+        }
+    }
+
+    #[test]
+    fn docker_mirrors_reject_target_collisions_even_when_case_differs() {
+        // a.test/app:v1 和 b.test/app:v1 不能都改写为 cache.test/app:v1。
+        for target in ["cache.test", "CaChE.TeSt"] {
+            let raw = format!("[registry_mirrors]\n\"a.test\" = \"cache.test\"\n\"b.test\" = {target:?}");
+            let err = toml::from_str::<DockerConfig>(&raw).unwrap_err();
+            assert!(err.to_string().contains("共用镜像站 cache.test"), "{err}");
+        }
+        let separate = "[registry_mirrors]\n\"a.test\" = \"CACHE.test:5000\"\n\"b.test\" = \"cache.test:5001\"";
+        let cfg: DockerConfig = toml::from_str(separate).unwrap();
+        assert_eq!(cfg.registry_mirrors["a.test"], "cache.test:5000");
+        assert_eq!(cfg.registry_mirrors["b.test"], "cache.test:5001");
+    }
 
     const MINIMAL_TOML: &str = r#"
 [manager]

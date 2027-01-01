@@ -119,6 +119,8 @@ pub struct DockerExecutionRequest<'a> {
     pub runner_id: &'a str,
     pub workspace_root: &'a Path,
     pub spec: &'a JobSpec,
+    /// 由本次任务的 prepare 返回；准备前和宿主机执行时为空。
+    pub resolved_image: Option<String>,
     pub facts: &'a SlotFacts,
     pub relay_port: Option<u16>,
     pub proxy_advertise_addr: &'a str,
@@ -191,8 +193,8 @@ pub trait Executor: Send + Sync {
 
     /// 某次 job 的执行前检查（如 Docker 镜像是否存在）。它晚于通用 workspace 准备，早于
     /// `running` 状态；native v2 adapter 接入后会在这里校验其受控 target 执行快照。
-    async fn prepare(&self, _request: &ExecutionRequest<'_>) -> Result<(), ExecutionError> {
-        Ok(())
+    async fn prepare(&self, _request: &ExecutionRequest<'_>) -> Result<Option<String>, ExecutionError> {
+        Ok(None)
     }
 
     async fn run(

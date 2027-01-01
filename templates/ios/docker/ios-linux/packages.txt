@@ -1,0 +1,6 @@
+build-essential file git libarchive-dev libcurl4-openssl-dev libicu-dev libxml2-dev
+libsqlite3-0 libncurses6 libpython3.12t64 libedit2 libnss3 libglib2.0-dev
+libpng-dev libjpeg-dev libheif-examples libheif-plugin-libde265 librsvg2-bin libplist-dev libimobiledevice-dev
+libssl-dev libgcrypt20-dev libtasn1-6-dev libzstd-dev liblz4-dev zlib1g-dev libdrm2
+libvulkan1 libx11-6 libxext6 libwayland-client0 fontconfig python3 python3-packaging
+ruby rsync unzip zip xz-utils zstd jq poppler-utils ca-certificates ripgrep

@@ -226,11 +226,11 @@ impl Executor for HostExecutor {
         Ok(())
     }
 
-    async fn prepare(&self, request: &ExecutionRequest<'_>) -> Result<(), ExecutionError> {
+    async fn prepare(&self, request: &ExecutionRequest<'_>) -> Result<Option<String>, ExecutionError> {
         // 显式匹配、显式拒绝——不用 trait 默认的"什么都不做"，跟 docker.rs 同一个理由：
         // 一旦将来哪里接线接错、把 NativeV2 请求送到这个执行器，必须当场报错，不能安静通过。
         match request {
-            ExecutionRequest::DockerV1(_) => Ok(()),
+            ExecutionRequest::DockerV1(_) => Ok(None),
             ExecutionRequest::NativeV2(_) => Err(ExecutionError::new("host executor 拒绝 native v2 请求；host 只接 v1 JobSpec")),
         }
     }
@@ -667,6 +667,7 @@ mod tests {
             workspace_root: &workspace,
             spec: &spec,
             facts: &facts,
+            resolved_image: None,
             relay_port: None,
             proxy_advertise_addr: "unused",
             timeouts: super::super::timeout::ExecutionTimeouts::default(),
@@ -774,6 +775,7 @@ mod tests {
                     workspace_root: &tmp,
                     spec: &spec,
                     facts: &facts,
+                    resolved_image: None,
                     relay_port: None,
                     proxy_advertise_addr: "unused",
                     timeouts,
@@ -840,6 +842,7 @@ mod tests {
                     workspace_root: &tmp,
                     spec: &spec,
                     facts: &facts,
+                    resolved_image: None,
                     relay_port: None,
                     proxy_advertise_addr: "unused",
                     timeouts,
@@ -902,6 +905,7 @@ mod tests {
                     workspace_root: &tmp,
                     spec: &spec,
                     facts: &facts,
+                    resolved_image: None,
                     relay_port: None,
                     proxy_advertise_addr: "unused",
                     timeouts,
@@ -959,6 +963,7 @@ mod tests {
                     workspace_root: &tmp,
                     spec: &spec,
                     facts: &facts,
+                    resolved_image: None,
                     relay_port: None,
                     proxy_advertise_addr: "unused",
                     timeouts,
@@ -1018,6 +1023,7 @@ mod tests {
                     workspace_root: &tmp,
                     spec: &spec,
                     facts: &facts,
+                    resolved_image: None,
                     relay_port: None,
                     proxy_advertise_addr: "unused",
                     timeouts,
@@ -1133,6 +1139,7 @@ mod tests {
                     workspace_root: &tmp,
                     spec: &spec,
                     facts: &facts,
+                    resolved_image: None,
                     relay_port: None,
                     proxy_advertise_addr: "unused",
                     timeouts,
@@ -1207,6 +1214,7 @@ mod tests {
                         workspace_root: &ws_root,
                         spec: &spec,
                         facts: &facts,
+                        resolved_image: None,
                         relay_port: None,
                         proxy_advertise_addr: "unused",
                         timeouts,
@@ -1273,6 +1281,7 @@ mod tests {
                     workspace_root: &tmp,
                     spec: &spec,
                     facts: &facts,
+                    resolved_image: None,
                     relay_port: None,
                     proxy_advertise_addr: "unused",
                     timeouts,

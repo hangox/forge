@@ -1,0 +1,9 @@
+# 默认忽略运行时产物与缓存，仅显式追踪配置、插件与构建脚本。
+*
+!.gitignore
+!config.toml
+!recipe.md
+!build-ios-macos.sh
+!build-ios-sim-linux.sh
+!plugins/
+!plugins/**
